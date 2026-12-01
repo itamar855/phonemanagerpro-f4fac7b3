@@ -2,6 +2,7 @@ import { useState, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { createPendingCashEntry } from "@/lib/services/salesService";
+import { formatPhoneBr, normalizePhoneBr } from "@/utils/phoneBr";
 import { gerarNotaFiscalInterna, type NotaFiscalData } from "@/utils/notaFiscalInterna";
 
 type Accessory = { id: string; store_id: string; name: string; category: string; brand: string | null; quantity: number; cost_price: number; sale_price: number | null };
@@ -20,7 +21,7 @@ export const useCartManager = (
   const [cart, setCart] = useState<CartItem[]>([]);
   const [accSearch, setAccSearch] = useState("");
   const [pdvOpen, setPdvOpen] = useState(false);
-  const [pdvPayment, setPdvPayment] = useState({ cash: "", card: "", pix: "", customer: "", cpfCnpj: "", store_id: "" });
+  const [pdvPayment, setPdvPayment] = useState({ cash: "", card: "", pix: "", customer: "", phone: "", cpfCnpj: "", store_id: "" });
   
   const isPdvSubmitting = useRef(false);
 
@@ -37,7 +38,7 @@ export const useCartManager = (
   const updateCartQty = (id: string, qty: number) => qty <= 0 ? setCart(p => p.filter(i => i.acc.id !== id)) : setCart(p => p.map(i => i.acc.id === id ? { ...i, qty } : i));
   const updateCartPrice = (id: string, price: number) => setCart(p => p.map(i => i.acc.id === id ? { ...i, price } : i));
   
-  const resetPdv = () => { setCart([]); setPdvPayment({ cash: "", card: "", pix: "", customer: "", cpfCnpj: "", store_id: activeStoreId || "" }); setAccSearch(""); };
+  const resetPdv = () => { setCart([]); setPdvPayment({ cash: "", card: "", pix: "", customer: "", phone: "", cpfCnpj: "", store_id: activeStoreId || "" }); setAccSearch(""); };
 
   const handlePdvSubmit = async (
     gerarNotinha = false,
@@ -58,6 +59,12 @@ export const useCartManager = (
       toast.error("Por favor, selecione a Loja da Venda antes de registrar!");
       return;
     }
+    const customerPhone = normalizePhoneBr(pdvPayment.phone);
+    if (pdvPayment.phone.trim() && !customerPhone) {
+      toast.error("Telefone do cliente inválido. Use DDD + número, ex.: (87) 99999-9999.");
+      return;
+    }
+    const customerName = pdvPayment.customer.trim();
     
     isPdvSubmitting.current = true;
     setLoading(true);
@@ -96,6 +103,9 @@ export const useCartManager = (
         subtotal: subtotal ?? cartTotal,
         discount: discount ?? 0,
         discount_type: discountType ?? "fixed",
+        // cliente da venda (usado pela integração do sorteio)
+        ...(customerName ? { customer_name: customerName } : {}),
+        ...(customerPhone ? { customer_phone: customerPhone } : {}),
       };
 
       // Garante que uma falha ao lançar no caixa nunca deixe uma transação órfã:
@@ -177,6 +187,7 @@ export const useCartManager = (
             lojaLogoUrl: store?.logo_url,
             clienteNome: pdvPayment.customer || undefined,
             clienteCpf: pdvPayment.cpfCnpj || undefined,
+            clienteTelefone: customerPhone ? formatPhoneBr(customerPhone) : undefined,
             produtoNome: "Venda Rápida (Acessórios)",
             produtoMarca: "",
             observacoes: cart.map(i => `${i.qty}x ${i.acc.name} (${formatCurrency(i.price)})`).join("\n"),

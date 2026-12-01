@@ -204,9 +204,13 @@ export const PdvFormModal: React.FC<PdvFormModalProps> = ({
                   </Select>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
+                  <div className="col-span-2 space-y-1.5">
+                    <Label htmlFor="pdv-cliente" className="text-xs">Cliente / Empresa (Opcional)</Label>
+                    <Input id="pdv-cliente" value={pdvPayment.customer} onChange={e => setPdvPayment({ ...pdvPayment, customer: e.target.value })} placeholder="Nome do cliente/empresa" autoComplete="off" className="h-9" />
+                  </div>
                   <div className="space-y-1.5">
-                    <Label className="text-xs">Cliente / Empresa (Opcional)</Label>
-                    <Input value={pdvPayment.customer} onChange={e => setPdvPayment({ ...pdvPayment, customer: e.target.value })} placeholder="Nome do cliente/empresa" className="h-9" />
+                    <Label htmlFor="pdv-telefone" className="text-xs">Telefone / WhatsApp (Opcional)</Label>
+                    <Input id="pdv-telefone" type="tel" inputMode="tel" autoComplete="off" value={pdvPayment.phone ?? ""} onChange={e => setPdvPayment({ ...pdvPayment, phone: e.target.value })} placeholder="(87) 99999-9999" className="h-9" />
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-xs">CPF / CNPJ (Opcional)</Label>
