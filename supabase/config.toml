@@ -38,3 +38,6 @@ verify_jwt = false
 # cabeçalho x-evolution-webhook-secret; a leitura de configuração (GET) exige login de admin
 [functions.whatsapp-financial-assistant]
 verify_jwt = false
+
+[functions.sorteio-sync]
+verify_jwt = false
