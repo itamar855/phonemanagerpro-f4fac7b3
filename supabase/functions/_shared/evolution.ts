@@ -136,6 +136,16 @@ export function evolution(cfg: EvolutionConfig) {
       return typeof url === "string" && /^https:\/\//.test(url) ? url : null;
     },
     /** Contatos da instância filtrados (ex.: { remoteJid: "123@lid" }); [] se a Evolution falhar. */
+    /** Últimas mensagens de uma conversa, sem lançar: [] se a Evolution falhar ou demorar. */
+    async conversationMessages(remoteJid: string, limit = 50): Promise<any[]> {
+      try {
+        const r = await call("POST", `/chat/findMessages/${instance}`, { where: { key: { remoteJid } }, page: 1, limit }, 8000);
+        const records = r.ok ? r.data?.messages?.records : null;
+        return Array.isArray(records) ? records : [];
+      } catch {
+        return [];
+      }
+    },
     async findContacts(where: Record<string, unknown>): Promise<any[]> {
       const r = await call("POST", `/chat/findContacts/${instance}`, { where }, 6000);
       if (!r.ok) return [];
