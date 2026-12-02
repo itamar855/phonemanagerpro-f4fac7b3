@@ -6,6 +6,7 @@ import {
   namesFromEvolutionContacts,
   normalizeName,
   phoneFromEvolutionContacts,
+  phoneFromEvolutionMessages,
   phoneJidFrom,
   resolveContactJid,
   stripBase64,
@@ -77,6 +78,34 @@ describe("phoneFromEvolutionContacts (/chat/findContacts)", () => {
     expect(phoneFromEvolutionContacts([
       { remoteJid: LID, remoteJidAlt: PHONE },
       { remoteJid: LID, remoteJidAlt: "5587988887777@s.whatsapp.net" },
+    ], LID)).toBeNull();
+  });
+});
+
+describe("phoneFromEvolutionMessages (/chat/findMessages da conversa)", () => {
+  // Formato real da Evolution 2.3.x: o cliente manda com lid + número; a loja manda só com o lid.
+  const doCliente = { key: { id: "A1", fromMe: false, remoteJid: LID, remoteJidAlt: PHONE, addressingMode: "lid", participant: "" } };
+  const daLoja = { key: { id: "B1", fromMe: true, remoteJid: LID } };
+
+  it("acha o número nas mensagens do cliente guardadas na conversa", () => {
+    expect(phoneFromEvolutionMessages([daLoja, doCliente, daLoja], LID)).toBe(PHONE);
+    expect(phoneFromEvolutionMessages([{ key: { remoteJid: PHONE, remoteJidAlt: LID, fromMe: false } }], LID)).toBe(PHONE);
+    expect(phoneFromEvolutionMessages([{ key: { remoteJid: LID, fromMe: false }, senderPn: PHONE }], LID)).toBe(PHONE);
+  });
+
+  it("só mensagens da loja, de outra conversa ou de grupo → null", () => {
+    expect(phoneFromEvolutionMessages([daLoja, daLoja], LID)).toBeNull();
+    expect(phoneFromEvolutionMessages([{ key: { remoteJid: "999999999999999@lid", remoteJidAlt: PHONE } }], LID)).toBeNull();
+    expect(phoneFromEvolutionMessages([{ key: { remoteJid: LID, remoteJidAlt: PHONE, participant: "5587911112222@s.whatsapp.net" } }], LID)).toBeNull();
+    expect(phoneFromEvolutionMessages([{ key: { remoteJid: LID, remoteJidAlt: LID } }], LID)).toBeNull();
+    expect(phoneFromEvolutionMessages(null, LID)).toBeNull();
+    expect(phoneFromEvolutionMessages({ raw: "erro" }, LID)).toBeNull();
+  });
+
+  it("números diferentes na mesma conversa → não arrisca", () => {
+    expect(phoneFromEvolutionMessages([
+      doCliente,
+      { key: { remoteJid: LID, remoteJidAlt: "5587988887777@s.whatsapp.net" } },
     ], LID)).toBeNull();
   });
 });
