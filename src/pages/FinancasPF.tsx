@@ -4,6 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -461,8 +462,7 @@ const FinancasPF = () => {
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs font-semibold">Valor (R$)</Label>
-                  <Input
-                    type="number" step="0.01" value={form.amount}
+                  <CurrencyInput value={form.amount}
                     onChange={(e) => setForm({ ...form, amount: e.target.value })}
                     placeholder="0.00" required className="h-10"
                   />
@@ -872,7 +872,7 @@ const FinancasPF = () => {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label className="text-xs">Valor (R$)</Label>
-                <Input type="number" step="0.01" value={fixedForm.amount} onChange={e => setFixedForm({ ...fixedForm, amount: e.target.value })} placeholder="0.00" required />
+                <CurrencyInput value={fixedForm.amount} onChange={e => setFixedForm({ ...fixedForm, amount: e.target.value })} placeholder="0.00" required />
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs">Dia do Vencimento</Label>

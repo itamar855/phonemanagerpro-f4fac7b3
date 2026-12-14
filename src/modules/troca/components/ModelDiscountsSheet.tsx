@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { saveModelRules } from "../api/db";
@@ -136,10 +137,9 @@ export function ModelDiscountsSheet({ model, models, rules, overrides, onClose, 
                       ) : !r.amount && !draft[r.id] ? (
                         <span className="shrink-0 text-xs text-muted-foreground">sem desconto</span>
                       ) : (
-                        <div className="relative w-28 shrink-0">
-                          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">R$</span>
-                          <Input aria-label={`Desconto de ${r.label} no ${label(model)}`} inputMode="decimal" placeholder="padrão"
-                            className="h-10 pl-8 text-right tabular-nums" value={draft[r.id] ?? ""}
+                        <div className="w-32 shrink-0">
+                          <CurrencyInput emit="br" aria-label={`Desconto de ${r.label} no ${label(model)}`} placeholder="padrão"
+                            className="h-10 text-right" value={draft[r.id] ?? ""}
                             onChange={(e) => setDraft((d) => ({ ...d, [r.id]: e.target.value }))} />
                         </div>
                       )}

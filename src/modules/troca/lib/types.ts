@@ -55,6 +55,8 @@ export interface TradeEvaluation {
   id: string;
   store_id: string;
   created_by: string | null;
+  /** cadastro do cliente (opcional; avaliações antigas ficam só com nome e telefone) */
+  customer_id?: string | null;
   customer_name: string | null;
   customer_phone: string | null;
   customer_email: string | null;

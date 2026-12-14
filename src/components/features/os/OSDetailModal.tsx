@@ -8,6 +8,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Label } from "@/components/ui/label";
 import { ServicesPerformedEditor } from "./ServicesPerformedEditor";
 import { recalcFinalPrice, type ServiceFormRow } from "./osPdfRules";
@@ -480,9 +481,7 @@ export const OSDetailModal: React.FC<OSDetailModalProps> = ({
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">
                       <Label className="text-xs">Valor Final (R$)</Label>
-                      <Input
-                        type="number"
-                        step="0.01"
+                      <CurrencyInput
                         value={updateForm.final_price}
                         onChange={(e) =>
                           setUpdateForm((f: any) => ({ ...f, final_price: e.target.value }))
@@ -548,9 +547,7 @@ export const OSDetailModal: React.FC<OSDetailModalProps> = ({
                       <Label className="text-[10px] flex items-center gap-1">
                         <Banknote className="h-3 w-3" /> Dinheiro
                       </Label>
-                      <Input
-                        type="number"
-                        step="0.01"
+                      <CurrencyInput
                         value={updateForm.payment_cash}
                         onChange={(e) =>
                           setUpdateForm((f: any) => ({ ...f, payment_cash: e.target.value }))
@@ -563,9 +560,7 @@ export const OSDetailModal: React.FC<OSDetailModalProps> = ({
                       <Label className="text-[10px] flex items-center gap-1">
                         <CreditCard className="h-3 w-3" /> Cartão
                       </Label>
-                      <Input
-                        type="number"
-                        step="0.01"
+                      <CurrencyInput
                         value={updateForm.payment_card}
                         onChange={(e) =>
                           setUpdateForm((f: any) => ({ ...f, payment_card: e.target.value }))
@@ -578,9 +573,7 @@ export const OSDetailModal: React.FC<OSDetailModalProps> = ({
                       <Label className="text-[10px] flex items-center gap-1">
                         <QrCode className="h-3 w-3" /> PIX
                       </Label>
-                      <Input
-                        type="number"
-                        step="0.01"
+                      <CurrencyInput
                         value={updateForm.payment_pix}
                         onChange={(e) =>
                           setUpdateForm((f: any) => ({ ...f, payment_pix: e.target.value }))
@@ -593,9 +586,7 @@ export const OSDetailModal: React.FC<OSDetailModalProps> = ({
                       <Label className="text-[10px] flex items-center gap-1">
                         <DollarSign className="h-3 w-3" /> Outro
                       </Label>
-                      <Input
-                        type="number"
-                        step="0.01"
+                      <CurrencyInput
                         value={updateForm.payment_other}
                         onChange={(e) =>
                           setUpdateForm((f: any) => ({ ...f, payment_other: e.target.value }))

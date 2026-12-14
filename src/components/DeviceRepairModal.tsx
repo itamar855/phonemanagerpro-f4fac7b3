@@ -4,6 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
@@ -645,15 +646,14 @@ export default function DeviceRepairModal({ product, isOpen, onClose, onSuccess 
                             placeholder="Nome da peça (ex: Tela iPhone 13)"
                             className="flex-1 h-9 rounded-md border border-input bg-background px-3 text-xs shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                           />
-                          <input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            value={manualPartCost}
-                            onChange={e => setManualPartCost(e.target.value)}
-                            placeholder="R$ Custo"
-                            className="w-24 h-9 rounded-md border border-input bg-background px-3 text-xs shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                          />
+                          <div className="w-32 shrink-0">
+                            <CurrencyInput
+                              value={manualPartCost}
+                              onChange={e => setManualPartCost(e.target.value)}
+                              placeholder="Custo"
+                              className="h-9 text-xs"
+                            />
+                          </div>
                           <Button
                             className="h-9 px-3 shrink-0"
                             onClick={handleAddManualPart}

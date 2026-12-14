@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -1085,10 +1086,7 @@ export default function NotasFiscais() {
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs">Valor Total (R$)</Label>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    min="0.01"
+                  <CurrencyInput
                     placeholder="0,00"
                     value={newInvoiceForm.unitPrice || ""}
                     onChange={(e) => setNewInvoiceForm({ ...newInvoiceForm, unitPrice: Number(e.target.value) || 0 })}

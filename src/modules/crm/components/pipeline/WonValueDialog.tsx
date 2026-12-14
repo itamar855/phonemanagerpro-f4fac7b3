@@ -3,6 +3,7 @@ import { Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 
 interface Props {
   open: boolean;
@@ -28,7 +29,7 @@ export function WonValueDialog({ open, dealTitle, onCancel, onConfirm }: Props) 
           </DialogDescription>
         </DialogHeader>
         <form id="won-value" onSubmit={(e) => { e.preventDefault(); if (value > 0) onConfirm(value); }}>
-          <Input inputMode="decimal" autoFocus value={v} onChange={(e) => setV(e.target.value.replace(/[^\d.,]/g, ""))} placeholder="R$ 0,00"
+          <CurrencyInput emit="br" autoFocus value={v} onChange={(e) => setV(e.target.value)} placeholder="0,00"
             aria-label="Valor da venda" className="h-12 text-lg" />
         </form>
         <DialogFooter className="gap-2">

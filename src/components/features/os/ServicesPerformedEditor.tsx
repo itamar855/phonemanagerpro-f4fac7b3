@@ -1,6 +1,7 @@
 import { Plus, Trash2, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { ServiceFormRow } from "./osPdfRules";
@@ -47,12 +48,8 @@ export function ServicesPerformedEditor({ services, discount, partsTotal, finalP
               className="min-h-[40px] flex-1 text-sm"
               rows={1}
             />
-            <Input
+            <CurrencyInput
               aria-label={`Valor do serviço ${i + 1} (opcional)`}
-              type="number"
-              inputMode="decimal"
-              step="0.01"
-              min="0"
               value={r.price}
               onChange={(e) => set(i, { price: e.target.value })}
               placeholder="R$ (opc.)"
@@ -80,12 +77,8 @@ export function ServicesPerformedEditor({ services, discount, partsTotal, finalP
       <div className="flex flex-wrap items-end gap-3 pt-1">
         <div className="space-y-1.5">
           <Label htmlFor="os-discount" className="text-xs">Desconto (R$)</Label>
-          <Input
+          <CurrencyInput
             id="os-discount"
-            type="number"
-            inputMode="decimal"
-            step="0.01"
-            min="0"
             value={discount}
             onChange={(e) => onChange({ services: rows, discount_amount: e.target.value })}
             placeholder="0,00"

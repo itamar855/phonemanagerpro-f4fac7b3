@@ -17,5 +17,7 @@ export function buildHandoff(e: TradeEvaluation): TradeInHandoff | null {
     imei: e.imei ?? "",
     value: e.agreed_value ?? e.offer_max,
     customerName: e.customer_name,
+    customerId: e.customer_id ?? null,
+    offerMax: e.offer_max,
   };
 }

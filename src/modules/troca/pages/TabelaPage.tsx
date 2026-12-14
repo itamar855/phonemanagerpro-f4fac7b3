@@ -4,6 +4,7 @@ import { ClipboardPaste, Copy, Plus, Search, SlidersHorizontal, Smartphone, Tras
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -26,7 +27,8 @@ import { storageSize } from "../lib/wizard";
 const card = "glass rounded-2xl border border-border/50 bg-card/70 p-4";
 
 /** Campo que salva ao sair (ou Enter); volta ao valor salvo se der erro. */
-function CommitInput({ value, onCommit, className, label, inputMode, money, placeholder }: {
+function CommitInput({ value, onCommit, className, label, inputMode, money, placeholder, currency }: {
+  currency?: boolean;
   value: string;
   placeholder?: string;
   onCommit: (v: string) => Promise<void>;
@@ -38,10 +40,16 @@ function CommitInput({ value, onCommit, className, label, inputMode, money, plac
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
   const commit = async () => {
-    if (text.trim() === value) return;
+    if (currency ? parseMoney(text) === parseMoney(value) : text.trim() === value) return;
     if (money && parseMoney(text) === null) { toast.error("Valor inválido"); setText(value); return; }
     try { await onCommit(text.trim()); } catch (e) { toast.error((e as Error).message); setText(value); }
   };
+  if (currency) {
+    return (
+      <CurrencyInput emit="br" aria-label={label} value={text} placeholder={placeholder} onChange={(e) => setText(e.target.value)}
+        onBlur={commit} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} className={cn("h-10", className)} />
+    );
+  }
   return (
     <Input aria-label={label} value={text} inputMode={inputMode} placeholder={placeholder} onChange={(e) => setText(e.target.value)}
       onBlur={commit} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
@@ -142,7 +150,7 @@ function AddModelDialog({ open, onOpenChange, existing }: { open: boolean; onOpe
           </div>
           <div className="col-span-2 space-y-1.5">
             <Label htmlFor="am-price">Valor base (R$)</Label>
-            <Input id="am-price" className="h-11" inputMode="decimal" placeholder="2000" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} />
+            <CurrencyInput id="am-price" emit="br" className="h-11" placeholder="2000" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} />
           </div>
         </div>
         <DialogFooter><Button className="h-11 w-full" onClick={save}>Salvar</Button></DialogFooter>
@@ -312,10 +320,9 @@ function ModelsCard() {
               {list.map((m) => (
                 <li key={m.id} className={cn("flex items-center gap-2 px-3 py-1.5", !m.active && "opacity-50")}>
                   <span className="w-16 shrink-0 text-sm tabular-nums">{m.storage || "—"}</span>
-                  <div className="relative flex-1 sm:max-w-[160px]">
-                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">R$</span>
+                  <div className="relative flex-1 sm:max-w-[170px]">
                     <CommitInput label={`Valor de ${m.model} ${m.storage}`} value={m.base_price ? String(m.base_price) : ""} placeholder="sem preço"
-                      inputMode="decimal" money className={cn("pl-8 tabular-nums", !m.base_price && "border-amber-500/60")}
+                      inputMode="decimal" money currency className={cn(!m.base_price && "border-amber-500/60")}
                       onCommit={async (v) => { await updateModel(m.id, { base_price: parseMoney(v)! }); invalidate("models"); }} />
                   </div>
                   <Button variant={ownCount.get(m.id) ? "secondary" : "ghost"} size="sm" className="ml-auto h-10 shrink-0 px-2.5"

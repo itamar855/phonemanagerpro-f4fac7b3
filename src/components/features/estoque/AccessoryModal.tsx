@@ -7,7 +7,10 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { useAuth } from "@/contexts/AuthContext";
 import {
   Select,
   SelectContent,
@@ -31,6 +34,7 @@ interface AccessoryModalProps {
     store_id: string;
     description: string;
     justification: string;
+    is_premium?: boolean;
   };
   setAccForm: React.Dispatch<React.SetStateAction<any>>;
   activeStoreId: string;
@@ -50,6 +54,8 @@ export const AccessoryModal: React.FC<AccessoryModalProps> = ({
   onSubmit,
   loading,
 }) => {
+  const { userRole } = useAuth();
+  const canMarkPremium = userRole === "admin" || userRole === "dono"; // metas em teste: escondido da equipe
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg max-h-[90dvh] overflow-y-auto">
@@ -145,9 +151,7 @@ export const AccessoryModal: React.FC<AccessoryModalProps> = ({
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label className="text-xs">Custo (R$)</Label>
-              <Input
-                type="number"
-                step="0.01"
+              <CurrencyInput
                 value={accForm.cost_price}
                 onChange={(e) =>
                   setAccForm((f: any) => ({ ...f, cost_price: e.target.value }))
@@ -159,9 +163,7 @@ export const AccessoryModal: React.FC<AccessoryModalProps> = ({
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs">Venda (R$)</Label>
-              <Input
-                type="number"
-                step="0.01"
+              <CurrencyInput
                 value={accForm.sale_price}
                 onChange={(e) =>
                   setAccForm((f: any) => ({ ...f, sale_price: e.target.value }))
@@ -171,6 +173,18 @@ export const AccessoryModal: React.FC<AccessoryModalProps> = ({
               />
             </div>
           </div>
+          {canMarkPremium && (
+          <div className="flex items-center justify-between rounded-lg border border-border/60 px-3 py-2">
+            <div>
+              <Label className="text-xs font-semibold">Acessório premium</Label>
+              <p className="text-[11px] text-muted-foreground">Conta na meta de acessório premium.</p>
+            </div>
+            <Switch
+              checked={accForm.is_premium === true}
+              onCheckedChange={(v) => setAccForm((f: any) => ({ ...f, is_premium: v }))}
+            />
+          </div>
+          )}
           {editAcc && (
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-primary">Motivo da Alteração</Label>

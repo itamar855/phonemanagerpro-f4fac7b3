@@ -2,6 +2,7 @@ import React from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
@@ -177,9 +178,7 @@ export const EditarVendaModal: React.FC<EditarVendaModalProps> = ({
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold">Custo do Aparelho (R$)</Label>
-                <Input
-                  type="number"
-                  step="0.01"
+                <CurrencyInput
                   value={editForm.product_cost}
                   onChange={(e) => setEditForm({ ...editForm, product_cost: e.target.value })}
                   placeholder="0.00"
@@ -201,9 +200,7 @@ export const EditarVendaModal: React.FC<EditarVendaModalProps> = ({
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold">Valor Bruto da Venda (R$)</Label>
-              <Input
-                type="number"
-                step="0.01"
+              <CurrencyInput
                 value={editForm.sale_price}
                 onChange={(e) => setEditForm({ ...editForm, sale_price: e.target.value })}
                 placeholder="0.00"
@@ -213,9 +210,7 @@ export const EditarVendaModal: React.FC<EditarVendaModalProps> = ({
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold">Desconto (R$)</Label>
-              <Input
-                type="number"
-                step="0.01"
+              <CurrencyInput
                 value={editForm.discount}
                 onChange={(e) => setEditForm({ ...editForm, discount: e.target.value })}
                 placeholder="0.00"
@@ -233,9 +228,7 @@ export const EditarVendaModal: React.FC<EditarVendaModalProps> = ({
                 <Label className="text-[11px] text-muted-foreground flex items-center gap-1">
                   <Banknote className="h-3 w-3" /> Dinheiro
                 </Label>
-                <Input
-                  type="number"
-                  step="0.01"
+                <CurrencyInput
                   value={editForm.payment_cash}
                   onChange={(e) => setEditForm({ ...editForm, payment_cash: e.target.value })}
                   placeholder="0.00"
@@ -246,9 +239,7 @@ export const EditarVendaModal: React.FC<EditarVendaModalProps> = ({
                 <Label className="text-[11px] text-muted-foreground flex items-center gap-1">
                   <CreditCard className="h-3 w-3" /> Cartão
                 </Label>
-                <Input
-                  type="number"
-                  step="0.01"
+                <CurrencyInput
                   value={editForm.payment_card}
                   onChange={(e) => setEditForm({ ...editForm, payment_card: e.target.value })}
                   placeholder="0.00"
@@ -259,9 +250,7 @@ export const EditarVendaModal: React.FC<EditarVendaModalProps> = ({
                 <Label className="text-[11px] text-muted-foreground flex items-center gap-1">
                   <QrCode className="h-3 w-3" /> PIX
                 </Label>
-                <Input
-                  type="number"
-                  step="0.01"
+                <CurrencyInput
                   value={editForm.payment_pix}
                   onChange={(e) => setEditForm({ ...editForm, payment_pix: e.target.value })}
                   placeholder="0.00"
@@ -380,9 +369,7 @@ export const EditarVendaModal: React.FC<EditarVendaModalProps> = ({
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs">Valor da troca (R$)</Label>
-                <Input
-                  type="number"
-                  step="0.01"
+                <CurrencyInput
                   value={editForm.trade_in_value}
                   onChange={(e) => setEditForm({ ...editForm, trade_in_value: e.target.value })}
                   placeholder="1500.00"

@@ -7,6 +7,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
@@ -1963,11 +1964,7 @@ const OrdensServico = () => {
             <div className="space-y-2">
               <Label className="text-xs font-semibold">Valor Final Cobrado do Cliente (R$) *</Label>
               <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-muted-foreground">R$</span>
-                <Input
-                  type="number"
-                  step="0.01"
-                  min="0.01"
+                <CurrencyInput
                   autoFocus
                   placeholder="0,00"
                   value={finalPriceInputValue}

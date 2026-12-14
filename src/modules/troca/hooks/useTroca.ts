@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
-import { fetchEvaluations, fetchModelRules, fetchModels, fetchNames, fetchRules, fetchSettings, fetchStores } from "../api/db";
+import { fetchCustomers, fetchEvaluations, fetchModelRules, fetchModels, fetchNames, fetchRules, fetchSettings, fetchStores } from "../api/db";
 
 /** "Restaura Phone Brasil (Santa Luzia)" → "Santa Luzia" */
 export function storeLabel(name: string): string {
@@ -39,6 +39,10 @@ export function useTrocaStore() {
     try { localStorage.setItem(KEY, id); } catch { /* sem armazenamento: vale só nesta aba */ }
   };
   return { stores, storeId, pick, loading: q.isLoading };
+}
+
+export function useCustomers() {
+  return useQuery({ queryKey: ["troca", "customers"], queryFn: fetchCustomers, staleTime: 2 * 60_000 });
 }
 
 export function useSettings(storeId: string | null) {

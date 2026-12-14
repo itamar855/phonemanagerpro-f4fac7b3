@@ -4,6 +4,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
@@ -11,13 +12,21 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue
 } from "@/components/ui/select";
 import {
-  Plus, Search, User as UserIcon, UserPlus, History, ChevronDown, ChevronUp,
+  Plus, User as UserIcon, History, ChevronDown, ChevronUp,
   Smartphone, Store, Tag, Trash2, Banknote, CreditCard, QrCode, Landmark,
   Shield, Percent, CalendarDays
 } from "lucide-react";
 import { Customer } from "./types";
+import { useCardRates, useCashFee } from "@/hooks/features/commission/useCommission";
+import { NegotiationCard } from "./NegotiationCard";
+import { CommissionSummary } from "./CommissionSummary";
+import { listPrice } from "@/lib/savingCommission";
+import { ProductPicker } from "./ProductPicker";
+import { CustomerPicker } from "@/components/features/customers/CustomerPicker";
 
 interface NovaVendaModalProps {
+  /** true: mostra só o formulário, sem a janela (usado no Balcão) */
+  inline?: boolean;
   dialogOpen: boolean;
   setDialogOpen: (open: boolean) => void;
   resetForm: () => void;
@@ -65,6 +74,7 @@ interface NovaVendaModalProps {
 }
 
 export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
+  inline,
   dialogOpen,
   setDialogOpen,
   resetForm,
@@ -109,17 +119,9 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
   setNewCustomerForm,
   handleCreateCustomer,
 }) => {
-  return (
-    <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) resetForm(); }}>
-      <DialogTrigger asChild>
-        <Button className="gap-2 h-10" disabled={activeStoreId === "all"}>
-          <Plus className="h-4 w-4" /> Nova Venda
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-w-lg max-h-[90dvh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="font-display">Registrar Venda</DialogTitle>
-        </DialogHeader>
+  const cardRates = useCardRates(selectedProduct?.store_id).data ?? {};
+  const refFee = useCashFee(selectedProduct?.store_id).data ?? null;
+  const formEl = (
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* ── Cliente ── */}
           <div className="space-y-3">
@@ -134,214 +136,58 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
               )}
             </div>
 
-            {selectedCustomer ? (
-              <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 space-y-2">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <div className="h-8 w-8 rounded-full bg-primary/20 flex items-center justify-center text-xs font-bold text-primary shrink-0">
-                      {selectedCustomer.name.charAt(0).toUpperCase()}
-                    </div>
-                    <div>
-                      <p className="text-sm font-semibold">{selectedCustomer.name}</p>
-                      <div className="flex gap-2 flex-wrap">
-                        {selectedCustomer.phone && <p className="text-[10px] text-muted-foreground">{selectedCustomer.phone}</p>}
-                        {selectedCustomer.cpf && <p className="text-[10px] text-muted-foreground">CPF: {selectedCustomer.cpf}</p>}
-                      </div>
-                    </div>
-                  </div>
-                  <Button
-                    className="h-7 px-2 bg-transparent border border-border text-foreground hover:bg-muted text-[10px]"
-                    onClick={clearCustomer}
+            <CustomerPicker
+              selected={selectedCustomer}
+              search={customerSearch}
+              onSearch={setCustomerSearch}
+              results={customerResults}
+              onSelect={selectCustomer}
+              onClear={clearCustomer}
+              showNew={showNewCustomerForm}
+              onToggleNew={() => setShowNewCustomerForm((v) => !v)}
+              newForm={newCustomerForm}
+              onNewFormChange={setNewCustomerForm}
+              onCreate={handleCreateCustomer}
+              creating={loading}
+              selectedExtra={customerSalesHistory.length > 0 && (
+                <div>
+                  <button
+                    type="button"
+                    className="flex min-h-[44px] items-center gap-1 text-xs font-medium text-primary"
+                    aria-expanded={showCustomerHistory}
+                    onClick={() => setShowCustomerHistory((v) => !v)}
                   >
-                    Trocar
-                  </Button>
+                    <History className="h-3 w-3" /> {customerSalesHistory.length} compra(s) anterior(es)
+                    {showCustomerHistory ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                  </button>
+                  {showCustomerHistory && (
+                    <div className="mt-1 space-y-1">
+                      {customerSalesHistory.map((s) => {
+                        const p = productMap.get(s.product_id) as any;
+                        return (
+                          <div key={s.id} className="flex justify-between rounded bg-muted/50 px-2 py-1 text-xs">
+                            <span className="truncate">{p?.name ?? "Produto"}</span>
+                            <span className="ml-2 shrink-0 font-semibold text-primary">{formatCurrency(Number(s.sale_price))}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
-                {selectedCustomer.address && <p className="text-[10px] text-muted-foreground">📍 {selectedCustomer.address}</p>}
-
-                {/* Histórico */}
-                {customerSalesHistory.length > 0 && (
-                  <div>
-                    <button
-                      type="button"
-                      className="flex items-center gap-1 text-[10px] text-primary font-medium"
-                      onClick={() => setShowCustomerHistory((v) => !v)}
-                    >
-                      <History className="h-3 w-3" /> {customerSalesHistory.length} compra(s) anterior(es)
-                      {showCustomerHistory ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-                    </button>
-                    {showCustomerHistory && (
-                      <div className="mt-2 space-y-1">
-                        {customerSalesHistory.map((s) => {
-                          const p = productMap.get(s.product_id) as any;
-                          return (
-                            <div key={s.id} className="flex justify-between rounded bg-muted/50 px-2 py-1 text-[10px]">
-                              <span className="truncate">{p?.name ?? "Produto"}</span>
-                              <span className="text-primary font-semibold shrink-0 ml-2">{formatCurrency(Number(s.sale_price))}</span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="space-y-2">
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    value={customerSearch}
-                    onChange={(e) => setCustomerSearch(e.target.value)}
-                    placeholder="Buscar cliente por nome, telefone ou CPF..."
-                    className="pl-9 h-10"
-                  />
-                </div>
-                {customerResults.length > 0 && (
-                  <div className="rounded-lg border border-border bg-card shadow-lg overflow-hidden">
-                    {customerResults.map((c) => (
-                      <button
-                        key={c.id}
-                        type="button"
-                        className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-muted/50 transition-colors text-left border-b border-border/50 last:border-0"
-                        onClick={() => selectCustomer(c)}
-                      >
-                        <div className="h-7 w-7 rounded-full bg-primary/20 flex items-center justify-center text-xs font-bold text-primary shrink-0">
-                          {c.name.charAt(0).toUpperCase()}
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-sm font-medium truncate">{c.name}</p>
-                          <p className="text-[10px] text-muted-foreground">{c.phone ?? ""}{c.cpf ? ` · ${c.cpf}` : ""}</p>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <Button
-                  type="button"
-                  className="w-full gap-2 h-9 text-xs border border-dashed bg-transparent text-foreground hover:bg-muted"
-                  onClick={() => setShowNewCustomerForm((v) => !v)}
-                >
-                  <UserPlus className="h-3.5 w-3.5" /> Cadastrar novo cliente
-                </Button>
-                {showNewCustomerForm && (
-                  <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 space-y-3">
-                    <p className="text-xs font-semibold text-primary">Novo Cliente</p>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs">Nome *</Label>
-                      <Input
-                        value={newCustomerForm.name}
-                        onChange={(e) => setNewCustomerForm((f: any) => ({ ...f, name: e.target.value }))}
-                        placeholder="Nome completo"
-                        className="h-9"
-                      />
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div className="space-y-1.5">
-                        <Label className="text-xs">Telefone</Label>
-                        <Input
-                          value={newCustomerForm.phone}
-                          onChange={(e) => setNewCustomerForm((f: any) => ({ ...f, phone: e.target.value }))}
-                          placeholder="(87) 99999-9999"
-                          className="h-9"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label className="text-xs">CPF</Label>
-                        <Input
-                          value={newCustomerForm.cpf}
-                          onChange={(e) => setNewCustomerForm((f: any) => ({ ...f, cpf: e.target.value }))}
-                          placeholder="000.000.000-00"
-                          className="h-9"
-                        />
-                      </div>
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs">Endereço</Label>
-                      <Input
-                        value={newCustomerForm.address}
-                        onChange={(e) => setNewCustomerForm((f: any) => ({ ...f, address: e.target.value }))}
-                        placeholder="Rua, número, bairro..."
-                        className="h-9"
-                      />
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div className="space-y-1.5">
-                        <Label className="text-xs">E-mail</Label>
-                        <Input
-                          type="email"
-                          value={newCustomerForm.email}
-                          onChange={(e) => setNewCustomerForm((f: any) => ({ ...f, email: e.target.value }))}
-                          placeholder="email@exemplo.com"
-                          className="h-9"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label className="text-xs">Data de Nascimento</Label>
-                        <Input
-                          type="date"
-                          value={newCustomerForm.birth}
-                          onChange={(e) => setNewCustomerForm((f: any) => ({ ...f, birth: e.target.value }))}
-                          className="h-9"
-                        />
-                      </div>
-                    </div>
-                    <Button
-                      type="button"
-                      className="w-full h-9"
-                      onClick={handleCreateCustomer}
-                      disabled={loading || !newCustomerForm.name}
-                    >
-                      {loading ? "Salvando..." : "Salvar e Selecionar"}
-                    </Button>
-                  </div>
-                )}
-              </div>
-            )}
+              )}
+            />
           </div>
 
           {/* ── Produto ── */}
           <div className="space-y-1.5">
             <Label className="text-xs">Produto</Label>
-            <Select
-              value={form.product_id}
-              onValueChange={(v) => {
+            <ProductPicker
+              products={availableProducts as any} storeName={(id) => (storeMap.get(id) as any)?.name || "?"} value={form.product_id}
+              onChange={(v) => {
                 const prod = products.find((p) => p.id === v);
-                setForm({ ...form, product_id: v, sale_price: prod?.sale_price ? String(prod.sale_price) : "" });
+                setForm({ ...form, product_id: v, discount: "0", sale_price: prod?.sale_price ? String(listPrice(Number(prod.sale_price), refFee)) : "" });
               }}
-            >
-              <SelectTrigger className="h-10">
-                <SelectValue placeholder="Selecione o aparelho" />
-              </SelectTrigger>
-              <SelectContent>
-                {availableProducts.map((p) => {
-                  const storeName = (storeMap.get(p.store_id) as any)?.name || "?";
-                  return (
-                    <SelectItem key={p.id} value={p.id} className="py-2.5 focus:bg-accent">
-                      <div className="flex flex-col gap-1 w-full text-left">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-sm text-foreground">{p.name}</span>
-                          {p.brand && (
-                            <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
-                              {p.brand}
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
-                          {p.imei && (
-                            <span className="font-mono bg-muted/80 border border-border/80 px-1.5 py-0.2 rounded text-[11px] text-foreground/80">
-                              IMEI: {p.imei}
-                            </span>
-                          )}
-                          <span className="flex items-center gap-1 bg-secondary/80 px-1.5 py-0.2 rounded text-[10px] font-medium text-secondary-foreground">
-                            📍 {storeName}
-                          </span>
-                        </div>
-                      </div>
-                    </SelectItem>
-                  );
-                })}
-              </SelectContent>
-            </Select>
+            />
           </div>
 
           {selectedProduct && (
@@ -429,9 +275,7 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label className="text-xs">Valor de Venda (R$)</Label>
-              <Input
-                type="number"
-                step="0.01"
+              <CurrencyInput
                 value={form.sale_price}
                 onChange={(e) => setForm({ ...form, sale_price: e.target.value })}
                 placeholder="3500.00"
@@ -443,10 +287,7 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
               <Label className="text-xs flex items-center gap-1">
                 <Tag className="h-3 w-3" /> Desconto (R$)
               </Label>
-              <Input
-                type="number"
-                step="0.01"
-                min="0"
+              <CurrencyInput
                 value={form.discount}
                 onChange={(e) => setForm({ ...form, discount: e.target.value })}
                 placeholder="0.00"
@@ -460,6 +301,11 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
               <span className="text-yellow-500">Valor com desconto</span>
               <span className="font-bold text-yellow-500">{formatCurrency(salePriceAfterDiscount)}</span>
             </div>
+          )}
+
+          {selectedProduct && (
+            <NegotiationCard storeId={selectedProduct.store_id} base={Number(selectedProduct.sale_price) || 0} final={salePriceAfterDiscount}
+              onPick={(p) => { const list = listPrice(Number(selectedProduct.sale_price) || 0, refFee); setForm({ ...form, sale_price: String(list), discount: String(Math.max(0, list - p)) }); }} />
           )}
 
           {/* Trade-in */}
@@ -594,9 +440,7 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
 
                   <div className="space-y-1.5">
                     <Label className="text-xs">Valor da troca (R$) *</Label>
-                    <Input
-                      type="number"
-                      step="0.01"
+                    <CurrencyInput
                       value={device.value}
                       onChange={(e) => {
                         const devices = [...(form.trade_in_devices || [])];
@@ -621,9 +465,7 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
                 <Label className="text-xs flex items-center gap-1">
                   <Banknote className="h-3 w-3" /> Dinheiro
                 </Label>
-                <Input
-                  type="number"
-                  step="0.01"
+                <CurrencyInput
                   value={form.payment_cash}
                   onChange={(e) => setForm({ ...form, payment_cash: e.target.value })}
                   placeholder="0.00"
@@ -634,9 +476,7 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
                 <Label className="text-xs flex items-center gap-1">
                   <CreditCard className="h-3 w-3" /> Cartão
                 </Label>
-                <Input
-                  type="number"
-                  step="0.01"
+                <CurrencyInput
                   value={form.payment_card}
                   onChange={(e) => setForm({ ...form, payment_card: e.target.value })}
                   placeholder="0.00"
@@ -647,9 +487,7 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
                 <Label className="text-xs flex items-center gap-1">
                   <QrCode className="h-3 w-3" /> PIX
                 </Label>
-                <Input
-                  type="number"
-                  step="0.01"
+                <CurrencyInput
                   value={form.payment_pix}
                   onChange={(e) => setForm({ ...form, payment_pix: e.target.value })}
                   placeholder="0.00"
@@ -668,13 +506,18 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => (
+                    {Array.from({ length: 21 }, (_, i) => i + 1).map((n) => (
                       <SelectItem key={n} value={String(n)}>
-                        {n}x {n > 1 ? `de ${formatCurrency(cardVal / n)}` : "à vista"}
+                        {n}x {n > 1 ? `de ${formatCurrency(cardVal / n)}` : "à vista"}{cardRates[n] != null ? ` · taxa ${cardRates[n].toLocaleString("pt-BR")}%` : ""}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                {cardRates[Number(form.installments)] != null && (
+                  <p className="text-[11px] text-muted-foreground">
+                    Taxa da maquininha em {form.installments}x: {cardRates[Number(form.installments)].toLocaleString("pt-BR")}% ({formatCurrency(cardVal * cardRates[Number(form.installments)] / 100)}) · você recebe {formatCurrency(cardVal * (1 - cardRates[Number(form.installments)] / 100))}
+                  </p>
+                )}
               </div>
             )}
 
@@ -727,6 +570,13 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
                 <span className="text-muted-foreground">Dinheiro + Cartão + PIX</span>
                 <span className="font-semibold">{formatCurrency(cashVal + cardVal + pixVal)}</span>
               </div>
+              {salePriceAfterDiscount > 0 && (
+                <div className="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Quanto do valor já foi pago"
+                  aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round(((salePriceAfterDiscount - remaining) / salePriceAfterDiscount) * 100))}>
+                  <div className={`h-full transition-all ${Math.abs(remaining) < 0.01 ? "bg-emerald-500" : remaining < 0 ? "bg-destructive" : "bg-primary"}`}
+                    style={{ width: `${Math.max(0, Math.min(100, ((salePriceAfterDiscount - remaining) / salePriceAfterDiscount) * 100))}%` }} />
+                </div>
+              )}
               <div className="border-t border-border pt-1 flex justify-between">
                 <span className="font-medium">Restante</span>
                 <span className={`font-bold ${Math.abs(remaining) < 0.01 ? "text-primary" : "text-destructive"}`}>
@@ -781,11 +631,9 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
             </div>
           </div>
 
-          {commissionValue > 0 && (
-            <div className="rounded-lg bg-primary/5 border border-primary/20 px-3 py-2 flex justify-between text-xs">
-              <span className="text-muted-foreground">Comissão calculada</span>
-              <span className="font-bold text-primary">{formatCurrency(commissionValue)}</span>
-            </div>
+          {selectedProduct && (
+            <CommissionSummary storeId={selectedProduct.store_id} base={Number(selectedProduct.sale_price) || 0} final={salePriceAfterDiscount}
+              cardPart={cardVal} installments={parseInt(form.installments) || 1} saleCommission={commissionValue} salePercent={parseFloat(form.commission_percent) || 0} />
           )}
 
           <div className="space-y-1.5">
@@ -823,6 +671,22 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
             {loading ? "Registrando..." : "Registrar Venda"}
           </Button>
         </form>
+  );
+
+  if (inline) return formEl;
+
+  return (
+    <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) resetForm(); }}>
+      <DialogTrigger asChild>
+        <Button className="gap-2 h-10" disabled={activeStoreId === "all"}>
+          <Plus className="h-4 w-4" /> Nova Venda
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-lg max-h-[90dvh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="font-display">Registrar Venda</DialogTitle>
+        </DialogHeader>
+        {formEl}
       </DialogContent>
     </Dialog>
   );

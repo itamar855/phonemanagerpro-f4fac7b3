@@ -10,6 +10,10 @@ export interface TradeInHandoff {
   imei: string;
   value: number;
   customerName: string | null;
+  /** cliente já cadastrado (a Nova Venda abre com ele selecionado) */
+  customerId?: string | null;
+  /** teto do simulador (offer_max), base da economia na compra */
+  offerMax?: number | null;
 }
 
 /** Marcas que a Nova Venda conhece no trade-in. */
@@ -35,5 +39,7 @@ export function readTradeInHandoff(state: unknown): TradeInHandoff | null {
     imei: String(t.imei ?? ""),
     value,
     customerName: t.customerName ?? null,
+    customerId: typeof t.customerId === "string" ? t.customerId : null,
+    offerMax: Number.isFinite(Number(t.offerMax)) && Number(t.offerMax) > 0 ? Number(t.offerMax) : null,
   };
 }
