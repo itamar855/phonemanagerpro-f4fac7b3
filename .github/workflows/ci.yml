@@ -24,3 +24,7 @@ jobs:
         run: npm run lint
       - name: Run Tests
         run: npm run test
+        env:
+          # Valores falsos: os testes não acessam o Supabase, só precisam que o client possa ser criado.
+          VITE_SUPABASE_URL: https://test.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_test_key
