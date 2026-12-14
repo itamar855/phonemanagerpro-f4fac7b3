@@ -72,6 +72,7 @@ export async function listMembers(storeId: string): Promise<Member[]> {
   const nameOf = new Map<string, string>(check<{ user_id: string; display_name: string | null }[]>(profiles).map((p) => [p.user_id, p.display_name ?? "Sem nome"]));
   const roleOf = new Map<string, string>(check<{ user_id: string; role: string }[]>(roles).map((r) => [r.user_id, r.role]));
   return ids
+    .filter((id) => roleOf.has(id)) // conta ligada à loja mas sem papel cadastrado (nunca configurada) não é da equipe
     .map((id) => {
       const role = roleOf.get(id) ?? "vendedor";
       const profile: Member["profile"] = role === "tecnico" ? "tecnico" : role === "admin" || role === "dono" ? "dono" : "vendedor";
