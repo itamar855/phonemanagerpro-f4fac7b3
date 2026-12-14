@@ -43,3 +43,13 @@ export const DEFAULT_GOAL_TYPES = [
 export function sourceBase(source: string): string | null {
   return source === "manual" ? null : source.replace(/_(qty|revenue)$/, "");
 }
+
+/**
+ * O que o sistema apura HOJE para um dia já conferido pode mudar depois (venda estornada, OS reaberta, lançamento tardio).
+ * Devolve a diferença (agora − no momento da conferência); null quando não mudou ou não dá para comparar (lançamento manual).
+ */
+export function driftSinceConfirmed(confirmedAuto: number | null | undefined, currentAuto: number | undefined): number | null {
+  if (confirmedAuto === null || confirmedAuto === undefined || currentAuto === undefined) return null;
+  const d = Math.round((currentAuto - Number(confirmedAuto)) * 100) / 100;
+  return d === 0 ? null : d;
+}

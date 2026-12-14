@@ -78,3 +78,16 @@ describe("patente pelo % da meta", () => {
     expect(overallPct([])).toBe(0);
   });
 });
+
+import { driftSinceConfirmed } from "../lib/auto";
+describe("driftSinceConfirmed", () => {
+  it("avisa quando o sistema mudou depois da conferência", () => {
+    expect(driftSinceConfirmed(3, 2)).toBe(-1);
+    expect(driftSinceConfirmed(650, 700.5)).toBe(50.5);
+  });
+  it("não avisa quando é igual, manual ou sem apuração", () => {
+    expect(driftSinceConfirmed(3, 3)).toBeNull();
+    expect(driftSinceConfirmed(null, 3)).toBeNull();
+    expect(driftSinceConfirmed(3, undefined)).toBeNull();
+  });
+});

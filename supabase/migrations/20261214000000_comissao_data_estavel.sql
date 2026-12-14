@@ -19,7 +19,7 @@ AS $$
            trim(COALESCE(os.device_brand, '') || ' ' || COALESCE(os.device_model, '')) AS ref,
            COALESCE(os.final_price, 0)::numeric AS base
     FROM public.service_orders os
-    WHERE os.store_id = p_store AND os.created_by IS NOT NULL AND os.delivered_at IS NOT NULL
+    WHERE os.store_id = p_store AND os.created_by IS NOT NULL AND os.delivered_at IS NOT NULL AND os.status = 'delivered'
       AND (os.delivered_at AT TIME ZONE 'America/Sao_Paulo')::date BETWEEN p_from AND p_to
     UNION ALL
     SELECT p.created_by, 'device_bought',

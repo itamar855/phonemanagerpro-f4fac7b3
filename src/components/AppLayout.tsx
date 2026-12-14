@@ -46,7 +46,7 @@ const navItems = [
 ];
 
 const AppLayout = ({ children }: { children: ReactNode }) => {
-  const { user, userDisplayName, userRole, userPermissions, userStoreIds, activeStoreId, setActiveStoreId, signOut, canPreviewSeller, previewingSeller, setPreviewSeller } = useAuth();
+  const { user, userDisplayName, userRole, userPermissions, userStoreIds, activeStoreId, setActiveStoreId, signOut, canPreviewSeller, previewingSeller, previewRole, setPreviewSeller } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const location = useLocation();
   const [stores, setStores] = useState<{ id: string; name: string }[]>([]);
@@ -125,7 +125,7 @@ const AppLayout = ({ children }: { children: ReactNode }) => {
       {previewingSeller && (
         <button type="button" onClick={() => setPreviewSeller(false)}
           className="fixed inset-x-0 top-0 z-[100] flex h-8 items-center justify-center gap-2 bg-amber-500 text-xs font-semibold text-black">
-          <Eye className="h-3.5 w-3.5" aria-hidden="true" /> Vendo como vendedor (só a tela) · toque para voltar
+          <Eye className="h-3.5 w-3.5" aria-hidden="true" /> Vendo como {previewRole === "tecnico" ? "técnico" : "vendedor"} (só a tela) · toque para voltar
         </button>
       )}
       {/* Decorative background blobs so the glass bars have something to blur */}
@@ -243,6 +243,15 @@ const AppLayout = ({ children }: { children: ReactNode }) => {
             >
               <Eye className="h-4 w-4 mr-2" />
               {previewingSeller ? "Voltar a ser dono" : "Ver como vendedor"}
+            </Button>
+          )}
+          {canPreviewSeller && !previewingSeller && (
+            <Button
+              className="h-9 px-3 w-full justify-start bg-transparent text-sidebar-foreground/50 hover:text-sidebar-foreground hover:bg-sidebar-accent"
+              onClick={() => setPreviewSeller(true, "tecnico")}
+            >
+              <Eye className="h-4 w-4 mr-2" />
+              Ver como técnico
             </Button>
           )}
           <Button
@@ -434,6 +443,16 @@ const AppLayout = ({ children }: { children: ReactNode }) => {
                     >
                       <Eye className="h-4 w-4 mr-2 text-primary" />
                       {previewingSeller ? "Voltar a ser dono" : "Ver como vendedor"}
+                    </Button>
+                  )}
+                  {canPreviewSeller && !previewingSeller && (
+                    <Button
+                      className="h-11 w-full justify-center bg-muted/20 text-foreground border border-border/50 hover:bg-muted/40"
+                      variant="outline"
+                      onClick={() => { setMenuOpen(false); setPreviewSeller(true, "tecnico"); }}
+                    >
+                      <Eye className="h-4 w-4 mr-2 text-primary" />
+                      Ver como técnico
                     </Button>
                   )}
                   <Button

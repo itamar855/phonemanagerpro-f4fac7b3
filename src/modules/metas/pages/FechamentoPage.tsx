@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { fetchAuto, listEntries, listMembers, listTypes, saveEntries } from "../api/metas";
 import { useMetas } from "../hooks";
-import { autoValueMap } from "../lib/auto";
+import { autoValueMap, driftSinceConfirmed } from "../lib/auto";
 import { addDays, ymd } from "../lib/period";
 
 // Fechamento do dia: o sistema já traz o que apurou; o adm confere, corrige e confirma.
@@ -54,6 +54,15 @@ export default function FechamentoPage() {
   if (q.error) return <div role="alert" className="space-y-2 p-4 text-sm"><p className="text-destructive">Erro ao apurar o dia. {(q.error as Error).message}</p><button type="button" onClick={() => q.refetch()} className="min-h-[44px] rounded-md border px-4">Tentar de novo</button></div>;
   const { types, entries } = q.data!;
   const confirmed = entries.length > 0;
+  // dia já conferido cujo número do sistema mudou depois: avisa para o adm rever (nada é alterado sozinho)
+  const drifts = new Map<string, number>();
+  for (const e of entries) {
+    const tp = types.find((x) => x.id === e.goal_type_id);
+    if (!tp || tp.source === "manual" || e.entry_date !== date) continue;
+    // sem linha na apuração = o sistema não enxerga mais nada naquele dia (ex.: venda estornada) = 0
+    const dr = driftSinceConfirmed(e.auto_value, autoMap.get(`${e.user_id}|${e.goal_type_id}|${date}`) ?? 0);
+    if (dr !== null) drifts.set(`${e.user_id}|${e.goal_type_id}`, dr);
+  }
 
   const save = async () => {
     const rows = [];
@@ -100,6 +109,11 @@ export default function FechamentoPage() {
           {confirmed ? "✓ Dia conferido" : "Ainda não conferido"}
         </span>
       </div>
+      {drifts.size > 0 && (
+        <div role="alert" className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300">
+          <strong>O sistema mudou depois que você conferiu este dia</strong> ({drifts.size} {drifts.size === 1 ? "número" : "números"}). Pode ser venda estornada, OS reaberta ou lançamento tardio. Confira os campos marcados e confirme o dia de novo se precisar corrigir.
+        </div>
+      )}
       {people.length === 0 && <p className="text-sm text-muted-foreground">Nenhum colaborador na loja.</p>}
       {people.map((p) => {
         const mine = types.filter((t) => t.active && t.profile === p.profile);
@@ -125,6 +139,11 @@ export default function FechamentoPage() {
                     <span className="block text-xs text-muted-foreground">
                       {t.source === "manual" ? "lançamento manual" : `sistema: ${a ?? 0}`}
                     </span>
+                    {drifts.has(k) && (
+                      <span className="block text-xs font-semibold text-amber-700 dark:text-amber-400">
+                        ⚠ mudou: conferido com {entries.find((e) => e.user_id === p.user_id && e.goal_type_id === t.id)?.auto_value ?? 0}, agora {a ?? 0}
+                      </span>
+                    )}
                   </label>
                 );
               })}

@@ -66,13 +66,15 @@ export default function MetasModule() {
   return (
     <MetasContext.Provider value={{ storeId, userId: user.id, isManager }}>
       <div className="space-y-3">
-        <header className="flex items-center gap-3 border-b border-border/50 pb-2">
-          <Target className="hidden h-5 w-5 text-primary sm:block" aria-hidden="true" />
-          <h1 className="font-display text-lg font-bold">Performance (EAP)</h1>
-          <nav aria-label="Seções de metas" className="flex gap-1 overflow-x-auto">
+        <header className="flex flex-col gap-1 border-b border-border/50 pb-2 sm:flex-row sm:items-center sm:gap-3">
+          <div className="flex items-center gap-2">
+            <Target className="hidden h-5 w-5 text-primary sm:block" aria-hidden="true" />
+            <h1 className="whitespace-nowrap font-display text-lg font-bold">Performance (EAP)</h1>
+          </div>
+          <nav aria-label="Seções de metas" className="-mx-1 flex min-w-0 gap-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {tabs.map((t) => (
               <NavLink key={t.to} to={t.to}
-                className={({ isActive }) => cn("flex min-h-[44px] items-center whitespace-nowrap rounded-md px-3 text-sm", isActive ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>
+                className={({ isActive }) => cn("flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-md px-3 text-sm", isActive ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>
                 {t.label}
               </NavLink>
             ))}
