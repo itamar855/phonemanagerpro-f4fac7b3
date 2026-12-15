@@ -1,3 +1,4 @@
+import { osExecutorId } from "@/lib/osExecutor";
 import React, { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -223,7 +224,7 @@ export const CommissionPayoutModal: React.FC<CommissionPayoutModalProps> = ({
         .from("service_orders")
         .select("*")
         .eq("store_id", selectedStoreId)
-        .eq("technician_id", selectedUserId)
+        .or(`completed_by.eq.${selectedUserId},and(completed_by.is.null,technician_id.eq.${selectedUserId})`)
         .eq("status", "delivered")
         .gte("delivered_at", startBuf)
         .lte("delivered_at", endBuf),
@@ -323,7 +324,7 @@ export const CommissionPayoutModal: React.FC<CommissionPayoutModalProps> = ({
     }
 
     const targetOrders = effectiveServiceOrders.filter(
-      (o) => o.technician_id === selectedUserId && o.store_id === selectedStoreId && o.status === "delivered"
+      (o) => osExecutorId(o as any) === selectedUserId && o.store_id === selectedStoreId && o.status === "delivered"
     );
     const targetOsIds = targetOrders.map((o) => o.id);
 
@@ -464,7 +465,7 @@ export const CommissionPayoutModal: React.FC<CommissionPayoutModalProps> = ({
 
     // 2. Ordens de Serviço entregues pendentes
     effectiveServiceOrders.forEach((o) => {
-      if (o.technician_id === selectedUserId && o.store_id === selectedStoreId && o.status === "delivered") {
+      if (osExecutorId(o as any) === selectedUserId && o.store_id === selectedStoreId && o.status === "delivered") {
         if (!settledOsIds.has(o.id)) {
           const roleData = userRolesMap.get(selectedUserId);
           // Validação estrita da habilitação e percentual de comissão sobre serviços

@@ -1,3 +1,4 @@
+import { osExecutorId } from "@/lib/osExecutor";
 import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -59,7 +60,7 @@ export const OsTab: React.FC<OsTabProps> = ({
                 aparelho: (o.device_brand || "") + " " + (o.device_model || ""),
                 servico: o.requested_service,
                 status: getStatusLabel(o.status),
-                tecnico: profileMap.get(o.technician_id) ?? "Sem técnico",
+                tecnico: profileMap.get(osExecutorId(o as any) ?? "") ?? "Sem técnico",
                 estimado: formatCurrency(Number(o.estimated_price || 0)),
                 final: formatCurrency(Number(o.final_price || 0)),
                 data_entrada: new Date(o.created_at).toLocaleDateString("pt-BR"),
@@ -319,7 +320,7 @@ export const OsTab: React.FC<OsTabProps> = ({
                         {o.device_brand} {o.device_model}
                       </td>
                       <td className="py-2 px-2">{o.requested_service}</td>
-                      <td className="py-2 px-2">{profileMap.get(o.technician_id) ?? "—"}</td>
+                      <td className="py-2 px-2">{profileMap.get(osExecutorId(o as any) ?? "") ?? "—"}</td>
                       <td className="py-2 px-2">
                         <Badge variant="outline" className={`text-[10px] ${getStatusColor(o.status)}`}>
                           {getStatusLabel(o.status)}
