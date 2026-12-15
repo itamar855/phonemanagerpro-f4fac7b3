@@ -166,11 +166,12 @@ function BalcaoInner({ storeId, storeLabel, isManager, userId }: { storeId: stri
 
 export default function BalcaoModule() {
   const { userRole, userPermissions, user, activeStoreId } = useAuth();
-  const access = trocaAccess(userRole, userPermissions);
+  // Balcão: admin/gerente/dono, quem tem a permissão "Balcão" ou, como antes, a de "Vendas"
+  const access = userRole !== null && userPermissions?.balcao === true ? "allowed" : trocaAccess(userRole, userPermissions);
   const { stores, storeId, loading } = useTrocaStore();
 
   if (access === "loading" || loading) return <Fallback />;
-  if (access === "denied") return <Notice icon={Lock} title="Sem acesso ao Balcão" text="Peça ao administrador para liberar Vendas no seu usuário, em Equipe." />;
+  if (access === "denied") return <Notice icon={Lock} title="Sem acesso ao Balcão" text="Peça ao administrador para liberar o Balcão no seu usuário, em Equipe." />;
   if (!activeStoreId || activeStoreId === "all" || !storeId) {
     return <Notice icon={ShoppingBag} title="Escolha uma loja" text="O Balcão atende uma loja por vez. Selecione a loja no topo da tela." />;
   }
