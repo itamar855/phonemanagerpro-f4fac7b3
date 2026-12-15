@@ -3,23 +3,26 @@
 //  Chamada: cron semanal com a senha interna (x-crm-internal = CRM_CRON_SECRET) ou gerência pela tela.
 //  Corpo: { action: "run", dry_run?: boolean, limit?: number, older_than_days?: number }
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { crypto as stdCrypto } from "https://deno.land/std@0.168.0/crypto/mod.ts";
 import { AwsClient } from "https://esm.sh/aws4fetch@1.0.20";
 import { adminClient, corsHeaders, errorResponse, HttpError, json, requireManager, requireMember, requireUser } from "../_shared/http.ts";
 
 const BUCKET_SRC = "comprovantes";
+// Buckets que podem ser copiados (comprovantes mantém as chaves sem prefixo, como no primeiro backup)
+const ALLOWED = ["comprovantes", "chat_media", "crm_media"];
 
 type Item = { path: string; created: string; size: number; mime: string };
 
-async function listAll(admin: ReturnType<typeof adminClient>, prefix = ""): Promise<Item[]> {
+async function listAll(admin: ReturnType<typeof adminClient>, prefix = "", src = BUCKET_SRC): Promise<Item[]> {
   const out: Item[] = [];
   let offset = 0;
   for (;;) {
-    const { data, error } = await admin.storage.from(BUCKET_SRC).list(prefix, { limit: 1000, offset });
+    const { data, error } = await admin.storage.from(src).list(prefix, { limit: 1000, offset });
     if (error) throw new HttpError(500, "Falha ao listar: " + error.message);
     if (!data || data.length === 0) break;
     for (const e of data) {
       const p = prefix ? `${prefix}/${e.name}` : e.name;
-      if (!e.id) out.push(...(await listAll(admin, p))); // pasta
+      if (!e.id) out.push(...(await listAll(admin, p, src))); // pasta
       else out.push({ path: p, created: e.created_at ?? "", size: Number(e.metadata?.size ?? 0), mime: String(e.metadata?.mimetype ?? "application/octet-stream") });
     }
     if (data.length < 1000) break;
@@ -79,35 +82,62 @@ serve(async (req) => {
     const region = new URL(endpoint).hostname.split(".")[1] ?? "us-east-005";
     const aws = new AwsClient({ accessKeyId: keyId, secretAccessKey: appKey, service: "s3", region });
 
+    const src = String(body.bucket || BUCKET_SRC);
+    if (!ALLOWED.includes(src)) throw new HttpError(400, "Bucket não permitido.");
+    const pre = src === BUCKET_SRC ? "" : src + "/";
     const days = Math.max(1, Number(body.older_than_days ?? 60));
-    const limit = Math.min(200, Math.max(1, Number(body.limit ?? 50)));
+    const limit = Math.min(400, Math.max(1, Number(body.limit ?? 50)));
     const dry = body.dry_run === true;
     const cutoff = Date.now() - days * 86400_000;
 
-    const all = await listAll(admin);
+    const all = await listAll(admin, "", src);
     const old = all.filter((i) => i.created && new Date(i.created).getTime() < cutoff);
-    const result = { chave_id_tam: keyId.length, chave_app_tam: appKey.length, chave_id_prefixo: keyId.slice(0, 3), total: all.length, antigos: old.length, copiados: 0, ja_existiam: 0, falhas: [] as string[], dry_run: dry };
+    const result = { bucket: src, total: all.length, antigos: old.length, copiados: 0, ja_existiam: 0, falhas: [] as string[], dry_run: dry };
     if (dry) return json(result);
 
-    const url = (p: string) => `${endpoint}/${bucket}/${p.split("/").map(encodeURIComponent).join("/")}`;
+    const url = (p: string) => `${endpoint}/${bucket}/${(pre + p).split("/").map(encodeURIComponent).join("/")}`;
+
+    // O que já está no destino: uma listagem (poucas chamadas) em vez de uma consulta por arquivo
+    const have = new Map<string, number>();
+    let token = "";
+    for (;;) {
+      const q = `list-type=2&max-keys=1000&prefix=${encodeURIComponent(pre)}` + (token ? `&continuation-token=${encodeURIComponent(token)}` : "");
+      const r = await aws.fetch(`${endpoint}/${bucket}?${q}`);
+      if (!r.ok) throw new HttpError(500, "Falha ao listar o destino: " + r.status);
+      const xml = await r.text();
+      for (const m of xml.matchAll(/<Contents>[\s\S]*?<Key>([^<]*)<\/Key>[\s\S]*?<Size>(\d+)<\/Size>[\s\S]*?<\/Contents>/g)) {
+        have.set(m[1].replaceAll("&amp;", "&"), Number(m[2]));
+      }
+      const nt = xml.match(/<NextContinuationToken>([^<]*)<\/NextContinuationToken>/);
+      if (!nt) break;
+      token = nt[1];
+    }
+
     const t0 = Date.now();
+    const todo: Item[] = [];
     for (const it of old.slice(Math.max(0, Number(body.offset ?? 0)))) {
-      if (result.copiados >= limit || Date.now() - t0 > 40_000) break;
+      if (it.size > 0 && have.get(pre + it.path) === it.size) result.ja_existiam++;
+      else todo.push(it);
+    }
+    const copyOne = async (it: Item) => {
       try {
-        const head = await aws.fetch(url(it.path), { method: "HEAD" });
-        if (it.size > 0 && head.ok && Number(head.headers.get("content-length")) === it.size) { result.ja_existiam++; continue; }
-        const { data: blob, error } = await admin.storage.from(BUCKET_SRC).download(it.path);
+        const { data: blob, error } = await admin.storage.from(src).download(it.path);
         if (error || !blob) throw new Error("download: " + (error?.message ?? "vazio"));
         const bytes = new Uint8Array(await blob.arrayBuffer());
-        if (head.ok && Number(head.headers.get("content-length")) === bytes.length) { result.ja_existiam++; continue; }
+        if (have.get(pre + it.path) === bytes.length) { result.ja_existiam++; return; }
         const put = await aws.fetch(url(it.path), { method: "PUT", body: bytes, headers: { "content-type": it.mime } });
         if (!put.ok) { const m = (await put.text()).match(/<Code>([^<]*)<\/Code>/); throw new Error("upload " + put.status + (m ? " " + m[1] : "")); }
-        const chk = await aws.fetch(url(it.path), { method: "HEAD" });
-        if (!chk.ok || Number(chk.headers.get("content-length")) !== bytes.length) throw new Error("tamanho diferente no destino");
+        // Confere pela assinatura (MD5) que o Backblaze devolve no envio: não gasta consulta da cota diária
+        const etag = (put.headers.get("etag") ?? "").replaceAll('"', "").toLowerCase();
+        const md5 = Array.from(new Uint8Array(await stdCrypto.subtle.digest("MD5", bytes))).map((b) => b.toString(16).padStart(2, "0")).join("");
+        if (etag !== md5) throw new Error("assinatura diferente no destino");
         result.copiados++;
       } catch (e) {
         result.falhas.push(`${it.path}: ${(e as Error).message}`);
       }
+    };
+    for (let k = 0; k < todo.length && result.copiados < limit && Date.now() - t0 < 40_000; k += 8) {
+      await Promise.all(todo.slice(k, k + 8).map(copyOne));
     }
     return json(result);
   } catch (e) {
