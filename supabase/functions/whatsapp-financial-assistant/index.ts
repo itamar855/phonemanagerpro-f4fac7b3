@@ -447,12 +447,12 @@ Retorne APENAS um objeto JSON válido. Não inclua markdown, explicações ou ta
       }
 
       // If dates are null/missing in parsed response, fall back to last 30 days
-      let startDate = parsed.startDate ? new Date(parsed.startDate) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-      let endDate = parsed.endDate ? new Date(parsed.endDate) : new Date();
-      let dateLabel = parsed.dateLabel || "Últimos 30 dias";
+      const startDate = parsed.startDate ? new Date(parsed.startDate) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const endDate = parsed.endDate ? new Date(parsed.endDate) : new Date();
+      const dateLabel = parsed.dateLabel || "Últimos 30 dias";
 
       // Query database for all transactions in the time range
-      let dbQuery = supabase
+      const dbQuery = supabase
         .from("transactions")
         .select("type, amount, description, category, created_at, source_account_id, destination_account_id, store_id")
         .gte("created_at", startDate.toISOString())
