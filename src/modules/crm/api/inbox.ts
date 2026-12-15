@@ -142,7 +142,14 @@ export async function uploadMedia(storeId: string, file: File): Promise<{ path: 
 
 export async function mediaSignedUrl(path: string): Promise<string | null> {
   const { data } = await supabase.storage.from(MEDIA_BUCKET).createSignedUrl(path, 3600);
-  return data?.signedUrl ?? null;
+  if (data?.signedUrl) return data.signedUrl;
+  // Original apagado depois do backup: abre a cópia arquivada (Backblaze)
+  try {
+    const { data: arq, error } = await supabase.functions.invoke("comprovantes-backup", { body: { action: "link", bucket: MEDIA_BUCKET, path } });
+    return !error && arq?.url ? (arq.url as string) : null;
+  } catch {
+    return null;
+  }
 }
 
 // ---------------------------------------------------------------- equipe e respostas rápidas

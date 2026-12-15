@@ -9,6 +9,23 @@ interface CacheEntry {
 
 // Cache em memória para URLs assinadas evitando chamadas redundantes ao Supabase
 const signedUrlCache = new Map<string, CacheEntry>();
+// Caminhos cujo original já foi apagado do Supabase e que abrem pela cópia arquivada (Backblaze)
+const archivedPaths = new Set<string>();
+
+/** O comprovante foi arquivado (original apagado do Supabase)? Só vale depois de resolver a URL. */
+export function isComprovanteArchived(urlOrPath: string | null | undefined): boolean {
+  return !!urlOrPath && archivedPaths.has(extractStoragePath(urlOrPath));
+}
+
+async function getArchivedUrl(path: string): Promise<string | null> {
+  try {
+    const { data, error } = await supabase.functions.invoke("comprovantes-backup", { body: { action: "link", path } });
+    if (error || !data?.url) return null;
+    return data.url as string;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Extrai o caminho relativo no bucket comprovantes a partir de uma URL completa ou relativa.
@@ -68,6 +85,13 @@ export async function getSignedComprovanteUrl(
       .createSignedUrl(path, expiresInSeconds);
 
     if (error || !data?.signedUrl) {
+      // Original apagado depois do backup: abre a cópia arquivada
+      const archived = await getArchivedUrl(path);
+      if (archived) {
+        archivedPaths.add(path);
+        signedUrlCache.set(path, { signedUrl: archived, expiresAt: now + (expiresInSeconds - 120) * 1000 });
+        return archived;
+      }
       console.warn("Falha ao gerar URL assinada para comprovante:", error?.message);
       return urlOrPath;
     }
@@ -180,6 +204,10 @@ async function openSingleComprovante(urlOrPath: string) {
   try {
     const signedUrl = await getSignedComprovanteUrl(urlOrPath);
     const targetUrl = signedUrl || urlOrPath;
+
+    if (isComprovanteArchived(urlOrPath)) {
+      toast.info("Comprovante arquivado", { description: "O original foi guardado no arquivo da loja; esta é a cópia de segurança." });
+    }
 
     if (newTab && !newTab.closed) {
       // Redireciona a aba aberta para a URL assinada real
