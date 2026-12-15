@@ -55,13 +55,12 @@ serve(async (req) => {
       if (!k || !a || !b || !ep) throw new HttpError(500, "Backup não configurado.");
       const c = new AwsClient({ accessKeyId: k, secretAccessKey: a, service: "s3", region: new URL(ep).hostname.split(".")[1] ?? "us-east-005" });
       const target = `${ep}/${b}/${key.split("/").map(encodeURIComponent).join("/")}`;
-      const head = await c.fetch(target, { method: "HEAD" });
-      if (!head.ok) throw new HttpError(404, "Comprovante não encontrado no arquivo.");
+      // Sem consulta prévia: o próprio download é a única consulta (poupa a cota diária do plano grátis)
       const signed = await c.sign(`${target}?X-Amz-Expires=3600`, { method: "GET", aws: { signQuery: true } });
       return json({ url: signed.url, arquivado: true });
     }
 
-    if (action !== "run" && action !== "signed_list") throw new HttpError(400, "Ação inválida.");
+    if (action !== "run" && action !== "signed_list" && action !== "selftest") throw new HttpError(400, "Ação inválida.");
 
     const internal = req.headers.get("x-crm-internal");
     if (internal) {
@@ -79,6 +78,19 @@ serve(async (req) => {
       const { data, error } = await admin.storage.from(BUCKET_SRC).createSignedUrls(items.map((i) => i.path), 1800);
       if (error) throw new HttpError(500, error.message);
       return json({ itens: (data ?? []).map((d) => ({ path: d.path, url: d.signedUrl })) });
+    }
+
+    // Só com a senha interna: gera o link assinado de um caminho e baixa de verdade, devolvendo só o status.
+    if (action === "selftest") {
+      if (!internal) throw new HttpError(403, "Somente uso interno.");
+      const k = Deno.env.get("B2_KEY_ID")?.trim() ?? "", a = Deno.env.get("B2_APP_KEY")?.trim() ?? "";
+      const b = Deno.env.get("B2_BUCKET") ?? "", ep = Deno.env.get("B2_ENDPOINT") ?? "";
+      const c = new AwsClient({ accessKeyId: k, secretAccessKey: a, service: "s3", region: new URL(ep).hostname.split(".")[1] ?? "us-east-005" });
+      const target = `${ep}/${b}/${String(body.path || "").split("/").map(encodeURIComponent).join("/")}`;
+      const sg = await c.sign(`${target}?X-Amz-Expires=3600`, { method: "GET", aws: { signQuery: true } });
+      const r = await fetch(sg.url);
+      const txt = r.ok ? "" : (await r.text()).slice(0, 300);
+      return json({ status: r.status, bytes: r.ok ? (await r.arrayBuffer()).byteLength : 0, erro: txt });
     }
 
     const keyId = Deno.env.get("B2_KEY_ID")?.trim(), appKey = Deno.env.get("B2_APP_KEY")?.trim();
