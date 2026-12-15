@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   LayoutDashboard, Package, ArrowUpDown, ShoppingBag, Store, Landmark, PiggyBank,
   LogOut, Smartphone, Wrench, Users, Sun, Moon, UserCircle, FileText, Download, Brain, Settings, Activity, ChevronDown, Wallet, MessageSquare, ShieldCheck,
-  MoreHorizontal, X, KeyRound, ReceiptText, Trophy, ArrowLeftRight,
+  MoreHorizontal, X, KeyRound, ReceiptText, Trophy,
   Target, Zap,
   Eye,
 } from "lucide-react";
@@ -26,7 +26,6 @@ const navItems = [
   { label: "Balcão", icon: Store, path: "/balcao", permission: "vendas", balcao: true },
   { label: "PDV (Vendas rápidas)", icon: Zap, path: PDV_PATH, permission: "vendas", balcao: true, highlight: true },
   { label: "Vendas", icon: ShoppingBag, path: "/vendas", permission: "vendas" },
-  { label: "Troca", icon: ArrowLeftRight, path: "/troca", permission: "vendas" },
   { label: "Estoque", icon: Package, path: "/estoque", permission: "estoque", anyOf: ["estoque", "estoque_outra_loja"] },
   { label: "OS", icon: Wrench, path: "/ordens-servico", permission: "os" },
   { label: "Clientes", icon: UserCircle, path: "/clientes", permission: "clientes" },
