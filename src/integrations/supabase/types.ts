@@ -1482,6 +1482,7 @@ export type Database = {
       service_orders: {
         Row: {
           completed_at: string | null
+          completed_by: string | null
           created_at: string
           created_by: string
           customer_cpf: string | null
@@ -1516,6 +1517,7 @@ export type Database = {
         }
         Insert: {
           completed_at?: string | null
+          completed_by?: string | null
           created_at?: string
           created_by: string
           customer_cpf?: string | null
@@ -1550,6 +1552,7 @@ export type Database = {
         }
         Update: {
           completed_at?: string | null
+          completed_by?: string | null
           created_at?: string
           created_by?: string
           customer_cpf?: string | null

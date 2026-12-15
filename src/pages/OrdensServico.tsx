@@ -220,6 +220,9 @@ const OrdensServico = () => {
 
   // Trava e Popup para Valor Final Obrigatório antes do Fechamento da OS
   const [finalPriceRequiredOpen, setFinalPriceRequiredOpen] = useState(false);
+  // Popup "Quem concluiu o serviço?" (ao marcar Pronto, ou ao entregar sem ter passado por Pronto)
+  const [completedByAsk, setCompletedByAsk] = useState<{ orderId: string; newStatus: string; oldStatus: string; reason?: string; selected: string } | null>(null);
+  const completedByConfirmed = useRef<Set<string>>(new Set());
   const [finalPriceRequiredOrder, setFinalPriceRequiredOrder] = useState<any | null>(null);
   const [finalPriceInputValue, setFinalPriceInputValue] = useState("");
   const [finalPriceSaving, setFinalPriceSaving] = useState(false);
@@ -605,10 +608,40 @@ const OrdensServico = () => {
     }
   };
 
+  const confirmCompletedBy = async () => {
+    const ask = completedByAsk;
+    if (!ask) return;
+    const { error } = await supabase.from("service_orders").update({ completed_by: ask.selected } as any).eq("id", ask.orderId);
+    // Se o banco ainda não tem a coluna (migration pendente), segue sem registrar o concluinte
+    if (error && !/completed_by/i.test(error.message)) {
+      toast.error("Não foi possível registrar quem concluiu: " + error.message);
+      return;
+    }
+    if (!error) setOrders((prev) => prev.map((o) => (o.id === ask.orderId ? ({ ...o, completed_by: ask.selected } as any) : o)));
+    completedByConfirmed.current.add(ask.orderId);
+    setCompletedByAsk(null);
+    try {
+      await updateStatus(ask.orderId, ask.newStatus, ask.oldStatus, ask.reason);
+    } finally {
+      completedByConfirmed.current.delete(ask.orderId);
+    }
+  };
+
   const updateStatus = async (orderId: string, newStatus: string, oldStatus: string, reason?: string) => {
     if (!user) return;
     if (newStatus === oldStatus) return;
     if (isSubmitting.current) return;
+
+    // Quem concluiu o serviço: pergunta ao marcar Pronto (ou ao entregar direto, sem Pronto e sem concluinte).
+    // Vendedor não define concluinte. Confirmado uma vez por passagem, para não perguntar de novo nas travas seguintes.
+    if (userRole !== "vendedor" && !completedByConfirmed.current.has(orderId)) {
+      const cur: any = orders.find((o) => o.id === orderId);
+      const needs = newStatus === "ready" || (newStatus === "delivered" && oldStatus !== "ready" && cur && !cur.completed_by);
+      if (needs) {
+        setCompletedByAsk({ orderId, newStatus, oldStatus, reason, selected: cur?.completed_by || cur?.technician_id || user.id });
+        return;
+      }
+    }
 
     // Persiste os campos de pagamento preenchidos no modal de detalhes antes de trocar
     // o status, para que os botões de status rápido (ex: "Entregue") não percam o
@@ -1910,6 +1943,44 @@ const OrdensServico = () => {
         onConfirmAdminBypass={() => financialConfirmOrder && executeFinancialConfirmation(financialConfirmOrder, true)}
         loading={financialConfirmLoading}
       />
+
+      {/* Modal: Quem concluiu o serviço */}
+      <Dialog open={!!completedByAsk} onOpenChange={(open) => { if (!open) setCompletedByAsk(null); }}>
+        <DialogContent className="max-w-sm p-6 bg-card border border-border shadow-2xl rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-display font-bold">Quem concluiu o serviço?</DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Escolha quem fez o reparo. Metas, ranking e comissão contam para essa pessoa.
+            </DialogDescription>
+          </DialogHeader>
+          {completedByAsk && (() => {
+            const ord: any = orders.find((o) => o.id === completedByAsk.orderId);
+            return (
+              <div className="space-y-3 py-1">
+                {ord && (
+                  <p className="text-xs text-muted-foreground">
+                    OS #{ord.order_number} · aberta por <strong className="text-foreground">{profileMap.get(ord.created_by) ?? "—"}</strong>
+                    {ord.technician_id && <> · técnico <strong className="text-foreground">{profileMap.get(ord.technician_id) ?? "—"}</strong></>}
+                  </p>
+                )}
+                <Label htmlFor="completed-by" className="text-sm">Concluído por</Label>
+                <Select value={completedByAsk.selected} onValueChange={(v) => setCompletedByAsk((a) => (a ? { ...a, selected: v } : a))}>
+                  <SelectTrigger id="completed-by" className="h-11"><SelectValue placeholder="Selecione" /></SelectTrigger>
+                  <SelectContent>
+                    {profiles.map((p) => (
+                      <SelectItem key={p.user_id} value={p.user_id}>{p.display_name ?? p.user_id}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            );
+          })()}
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button variant="outline" className="h-11" onClick={() => setCompletedByAsk(null)}>Cancelar</Button>
+            <Button className="h-11" onClick={confirmCompletedBy} disabled={!completedByAsk?.selected}>Confirmar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Modal: Valor Final Obrigatório antes do Fechamento */}
       <Dialog open={finalPriceRequiredOpen} onOpenChange={(open) => {

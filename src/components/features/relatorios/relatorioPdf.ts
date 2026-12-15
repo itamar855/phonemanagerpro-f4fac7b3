@@ -1,3 +1,4 @@
+import { osExecutorId } from "@/lib/osExecutor";
 import { jsPDF } from "jspdf";
 import { toast } from "sonner";
 import { logAction } from "@/utils/auditLogger";
@@ -271,7 +272,7 @@ export function exportOSPDF(osData: any[], osStats: any, profileMap: Map<string,
       o.customer_name ?? "-",
       ((o.device_brand ?? "") + " " + (o.device_model ?? "")).trim() || "-",
       o.requested_service ?? "-",
-      profileMap.get(o.technician_id) ?? "Sem técnico",
+      profileMap.get(osExecutorId(o as any) ?? "") ?? "Sem técnico",
       getStatusLabel(o.status),
       new Date(o.created_at).toLocaleDateString("pt-BR"),
       o.delivered_at ? new Date(o.delivered_at).toLocaleDateString("pt-BR") : "—",

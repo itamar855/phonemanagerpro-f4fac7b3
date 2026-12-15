@@ -306,6 +306,16 @@ export const OSDetailModal: React.FC<OSDetailModalProps> = ({
                   )}
                 </p>
                 <p>
+                  <span className="text-muted-foreground">Aberta por:</span>{" "}
+                  {profileMap.get((detailOrder as any).created_by) ?? "—"}
+                  {(detailOrder as any).completed_by && (
+                    <>
+                      {" · "}<span className="text-muted-foreground">Concluída por:</span>{" "}
+                      {profileMap.get((detailOrder as any).completed_by) ?? "—"}
+                    </>
+                  )}
+                </p>
+                <p>
                   <span className="text-muted-foreground">Estimado:</span>{" "}
                   {formatCurrency(Number(detailOrder.estimated_price || 0))}
                 </p>
