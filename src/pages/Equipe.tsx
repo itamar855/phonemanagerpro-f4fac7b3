@@ -483,6 +483,11 @@ const Equipe = () => {
                   </div>
                 </div>
 
+                <p className="text-xs text-muted-foreground">
+                  Comissão por serviço fechado e por aparelho comprado (novas, desligadas por padrão):{" "}
+                  <a href="/metas/config/comissoes" className="font-semibold text-primary underline">configurar em Performance (EAP)</a>.
+                </p>
+
                 {/* Ativação/Desativação de Comissão */}
                 <div className="border border-border/80 rounded-xl p-3 bg-muted/20 space-y-2.5">
                   <span className="text-xs font-bold text-foreground uppercase tracking-wide">Status de Comissionamento</span>

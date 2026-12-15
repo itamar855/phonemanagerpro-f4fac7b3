@@ -2,13 +2,15 @@ import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Tables } from "@/integrations/supabase/types";
+import { searchCustomers } from "@/lib/customerSearch";
 
 type Customer = Tables<"customers">;
 type Sale = any;
 
 const emptyCustomerForm = { name: "", phone: "", cpf: "", address: "", email: "", birth: "" };
 
-export const useCustomerManager = (customers: Customer[], activeStoreId: string | null, user: any, setLoading: (loading: boolean) => void, onCustomerCreated?: (customer: Customer) => void) => {
+export const useCustomerManager = (customers: Customer[], activeStoreId: string | null, user: any, setLoading: (loading: boolean) => void, onCustomerCreated?: (customer: Customer) => void, options: { withHistory?: boolean } = {}) => {
+  const withHistory = options.withHistory !== false;
   const [customerSearch, setCustomerSearch] = useState("");
   const [customerResults, setCustomerResults] = useState<Customer[]>([]);
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
@@ -18,15 +20,7 @@ export const useCustomerManager = (customers: Customer[], activeStoreId: string 
   const [customerSalesHistory, setCustomerSalesHistory] = useState<Sale[]>([]);
 
   useEffect(() => {
-    if (customerSearch.length < 2) { setCustomerResults([]); return; }
-    const q = customerSearch.toLowerCase();
-    setCustomerResults(
-      customers.filter(c =>
-        c.name.toLowerCase().includes(q) ||
-        (c.phone && c.phone.includes(customerSearch)) ||
-        (c.cpf && c.cpf.includes(customerSearch))
-      ).slice(0, 5)
-    );
+    setCustomerResults(searchCustomers(customers, customerSearch));
   }, [customerSearch, customers]);
 
   const selectCustomer = async (c: Customer) => {
@@ -35,6 +29,7 @@ export const useCustomerManager = (customers: Customer[], activeStoreId: string 
     setCustomerResults([]);
     setShowNewCustomerForm(false);
     
+    if (!withHistory) return;
     const storeFilter = activeStoreId && activeStoreId !== "all" ? activeStoreId : null;
     let histQuery = supabase.from("sales").select("*")
       .or(`customer_id.eq.${c.id},customer_phone.eq.${c.phone ?? ""}`);

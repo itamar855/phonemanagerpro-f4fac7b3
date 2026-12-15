@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
@@ -386,7 +387,7 @@ export const OSFormModal: React.FC<OSFormModalProps> = ({
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               <div className="space-y-1.5">
                 <Label className="text-xs">Valor Estimado (R$)</Label>
-                <Input type="number" step="0.01" value={form.estimated_price} onChange={(e) => setForm((prev: any) => ({ ...prev, estimated_price: e.target.value }))} placeholder="150.00" className="h-10" />
+                <CurrencyInput value={form.estimated_price} onChange={(e) => setForm((prev: any) => ({ ...prev, estimated_price: e.target.value }))} placeholder="150.00" className="h-10" />
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs">Técnico Responsável</Label>

@@ -14,6 +14,11 @@ type AuthContextType = {
   setActiveStoreId: (id: string) => void;
   loading: boolean;
   signOut: () => Promise<void>;
+  /** Só dono/admin: ver o sistema como um vendedor (apenas a tela; o banco continua com o acesso real). */
+  canPreviewSeller: boolean;
+  previewingSeller: boolean;
+  setPreviewSeller: (on: boolean, role?: "vendedor" | "tecnico") => Promise<void>;
+  previewRole: "vendedor" | "tecnico" | null;
 };
 
 const AuthContext = createContext<AuthContextType>({
@@ -27,6 +32,10 @@ const AuthContext = createContext<AuthContextType>({
   setActiveStoreId: () => {},
   loading: true,
   signOut: async () => {},
+  canPreviewSeller: false,
+  previewingSeller: false,
+  setPreviewSeller: async () => {},
+  previewRole: null,
 });
 
 export const useAuth = () => useContext(AuthContext);
@@ -40,6 +49,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [userStoreIds, setUserStoreIds] = useState<string[]>([]);
   const [activeStoreId, setActiveStoreIdState] = useState<string | null>(() => localStorage.getItem("cellmanager-active-store-id"));
   const [loading, setLoading] = useState(true);
+  const [sellerView, setSellerView] = useState<{ perms: Record<string, boolean>; role?: "vendedor" | "tecnico" } | null>(() => {
+    try { const s = sessionStorage.getItem("cellmanager-preview-seller"); return s ? JSON.parse(s) : null; } catch { return null; }
+  });
+  const canPreviewSeller = userRole === "admin" || userRole === "dono" || userRole === "gerente";
+  const setPreviewSeller = useCallback(async (on: boolean, role: "vendedor" | "tecnico" = "vendedor") => {
+    if (!on) { sessionStorage.removeItem("cellmanager-preview-seller"); setSellerView(null); return; }
+    // usa as permissões de um vendedor de verdade, para a tela ficar igual à deles
+    const { data } = await supabase.from("user_roles").select("permissions").eq("role", role).limit(1).maybeSingle();
+    const v = { perms: ((data as any)?.permissions ?? {}) as Record<string, boolean>, role };
+    sessionStorage.setItem("cellmanager-preview-seller", JSON.stringify(v));
+    setSellerView(v);
+  }, []);
+  const previewingSeller = canPreviewSeller && !!sellerView;
+  const previewRole = previewingSeller ? (sellerView!.role ?? "vendedor") : null;
 
   const setActiveStoreId = useCallback((id: string) => {
     localStorage.setItem("cellmanager-active-store-id", id);
@@ -120,7 +143,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ session, user, userDisplayName, userRole, userPermissions, userStoreIds, activeStoreId, setActiveStoreId, loading, signOut }}>
+    <AuthContext.Provider value={{ session, user, userDisplayName, userRole: previewingSeller ? previewRole! : userRole, userPermissions: previewingSeller ? sellerView!.perms : userPermissions, userStoreIds, activeStoreId, setActiveStoreId, loading, signOut, canPreviewSeller, previewingSeller, setPreviewSeller, previewRole }}>
       {children}
     </AuthContext.Provider>
   );

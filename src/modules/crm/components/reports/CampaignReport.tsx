@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { cn } from "@/lib/utils";
 import { addSpend, spendReport } from "../../api/adCodes";
 import { trackingReport } from "../../api/tracking";
@@ -50,7 +51,7 @@ function SpendForm({ campaign, from, to, onDone }: { campaign: string; from: Dat
       catch (err) { toast.error((err as Error).message); }
       finally { setSaving(false); }
     }}>
-      <label className="text-xs">Investido (R$)<Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.,]/g, ""))} className="h-9 w-28" required /></label>
+      <label className="text-xs">Investido (R$)<div className="w-36"><CurrencyInput emit="br" value={amount} onChange={(e) => setAmount(e.target.value)} className="h-9" required /></div></label>
       <label className="text-xs">De<Input type="date" value={start} onChange={(e) => setStart(e.target.value)} className="h-9" required /></label>
       <label className="text-xs">Até<Input type="date" value={end} onChange={(e) => setEnd(e.target.value)} className="h-9" required /></label>
       <Button type="submit" size="sm" className="h-9" disabled={saving}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Salvar"}</Button>

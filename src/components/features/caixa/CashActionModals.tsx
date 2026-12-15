@@ -1,6 +1,7 @@
 import React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -140,9 +141,7 @@ export const CashActionModals: React.FC<CashActionModalsProps> = ({
           <DialogTitle>Abrir Caixa</DialogTitle>
           <div className="space-y-4 mt-2">
             <Label className="text-xs">Fundo inicial (R$)</Label>
-            <Input
-              type="number"
-              step="0.01"
+            <CurrencyInput
               value={openForm.amount}
               onChange={(e) => setOpenForm((f) => ({ ...f, amount: e.target.value }))}
               placeholder="0.00"
@@ -254,9 +253,7 @@ export const CashActionModals: React.FC<CashActionModalsProps> = ({
             )}
             <div className="space-y-1.5">
               <Label className="text-xs">Valor Total Informado (R$)</Label>
-              <Input
-                type="number"
-                step="0.01"
+              <CurrencyInput
                 value={closeForm.amount}
                 onChange={(e) => setCloseForm((f) => ({ ...f, amount: e.target.value }))}
                 placeholder="0.00"
@@ -304,9 +301,7 @@ export const CashActionModals: React.FC<CashActionModalsProps> = ({
           <div className="space-y-4 mt-2">
             <div className="space-y-1.5">
               <Label className="text-xs">Valor da Sangria (Dinheiro)</Label>
-              <Input
-                type="number"
-                step="0.01"
+              <CurrencyInput
                 value={sangriaForm.amount}
                 onChange={(e) => setSangriaForm((f) => ({ ...f, amount: e.target.value }))}
                 placeholder="0.00"
@@ -353,9 +348,7 @@ export const CashActionModals: React.FC<CashActionModalsProps> = ({
               onChange={(e) => setEntryForm((f) => ({ ...f, description: e.target.value }))}
               placeholder="Descrição"
             />
-            <Input
-              type="number"
-              step="0.01"
+            <CurrencyInput
               value={entryForm.amount}
               onChange={(e) => setEntryForm((f) => ({ ...f, amount: e.target.value }))}
               placeholder="Valor"

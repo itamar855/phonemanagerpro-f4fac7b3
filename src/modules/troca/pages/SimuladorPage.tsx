@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import {
@@ -10,14 +11,19 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { createEvaluation } from "../api/db";
+import { CustomerPicker } from "@/components/features/customers/CustomerPicker";
+import { useCustomerManager } from "@/hooks/features/vendas/useCustomerManager";
+import { createEvaluation, type CustomerRow } from "../api/db";
 import { AcceptDialog } from "../components/AcceptDialog";
 import { EmptyState } from "../components/EmptyState";
 import { ShareLinkPanel } from "../components/ShareLinkPanel";
 import { ValueTracker } from "../components/ValueTracker";
+import { CommissionPanel } from "../components/CommissionPanel";
+import { useMyCommissionRule } from "@/hooks/features/commission/useCommission";
 import { useTrocaContext } from "../hooks/context";
-import { useInvalidateTroca, useModelRules, useModels, useRules, useSettings } from "../hooks/useTroca";
+import { useCustomers, useInvalidateTroca, useModelRules, useModels, useRules, useSettings } from "../hooks/useTroca";
 import { computeOffer, formatBRL, toAnswerLine } from "../lib/calc";
+import type { TradeInHandoff } from "@/lib/tradeinHandoff";
 import { buildHandoff, deviceName } from "../lib/handoff";
 import { QUESTION_BY_KEY } from "../lib/questions";
 import type { EvalStatus, QuestionKey, TradeEvaluation, TradeModel, TradeModelRule, TradeRule } from "../lib/types";
@@ -31,6 +37,7 @@ const NO_RULES: TradeRule[] = [];
 const NO_OVERRIDES: TradeModelRule[] = [];
 const DEFAULT_SETTINGS = { negotiation_pct: 10, round_to: 10 };
 const EMPTY_CUSTOMER = { name: "", phone: "", email: "", imei: "", notes: "" };
+const NO_CUSTOMERS: CustomerRow[] = [];
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 function BigOption({ selected, onClick, children, right, tone, multi }: {
@@ -68,16 +75,26 @@ function discountTag(rule: TradeRule, base: number) {
   return <span className="shrink-0 text-sm font-semibold tabular-nums text-muted-foreground">−{formatBRL(v)}</span>;
 }
 
-export default function SimuladorPage() {
-  const { storeId, isManager } = useTrocaContext();
+/** Modo embutido (Balcão): cliente já escolhido, sem o passo de cliente e sem navegar para outra tela. */
+export interface SimuladorEmbedded {
+  customer: CustomerRow | null;
+  onUseInSale: (tradeIn: TradeInHandoff) => void;
+  /** compra avulsa: o cliente só vende o aparelho para a loja */
+  onBuyDevice?: (tradeIn: TradeInHandoff) => void;
+}
+
+export default function SimuladorPage({ embedded }: { embedded?: SimuladorEmbedded } = {}) {
+  const { storeId, isManager, userId } = useTrocaContext();
   const navigate = useNavigate();
   const invalidate = useInvalidateTroca();
   const models = useModels(storeId);
   const rules = useRules(storeId);
   const settings = useSettings(storeId);
   const modelRules = useModelRules(storeId);
+  const myRule = useMyCommissionRule(storeId, "trade_in_saving").data ?? null;
 
-  const [steps, setSteps] = useState<Step[]>([{ kind: "customer" }]);
+  const firstStep: Step = embedded ? { kind: "device" } : { kind: "customer" };
+  const [steps, setSteps] = useState<Step[]>([firstStep]);
   const [brand, setBrand] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [picked, setPicked] = useState<{ brand: string; model: string } | null>(null);
@@ -88,6 +105,24 @@ export default function SimuladorPage() {
   const [saved, setSaved] = useState<TradeEvaluation | null>(null);
   const [saving, setSaving] = useState(false);
   const [acceptOpen, setAcceptOpen] = useState(false);
+
+  // cliente cadastrado (o mesmo cadastro da tela de Vendas)
+  const qc = useQueryClient();
+  const customers = useCustomers();
+  const [creatingCustomer, setCreatingCustomer] = useState(false);
+  const cm = useCustomerManager(
+    (customers.data ?? NO_CUSTOMERS) as never, storeId, userId ? { id: userId } : null, setCreatingCustomer,
+    () => { qc.invalidateQueries({ queryKey: ["troca", "customers"] }); }, { withHistory: false },
+  );
+  const registered = cm.selectedCustomer as unknown as CustomerRow | null;
+  const embeddedCustomerId = embedded?.customer?.id;
+  useEffect(() => {
+    if (embedded?.customer) cm.selectCustomer(embedded.customer as never);
+  }, [embeddedCustomerId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!registered) return;
+    setCustomer((cur) => ({ ...cur, name: registered.name, phone: registered.phone ?? "", email: registered.email ?? cur.email }));
+  }, [registered?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const allModels = models.data ?? NO_MODELS;
   const storeRules = rules.data ?? NO_RULES;
@@ -119,12 +154,18 @@ export default function SimuladorPage() {
   const firstQuestion = (): Step => (questions.length ? { kind: "question", index: 0 } : { kind: "result" });
 
   const reset = () => {
-    setSteps([{ kind: "customer" }]);
+    setSteps([firstStep]);
     setSearch("");
     setPicked(null);
     setVariant(null);
     setAnswers({});
-    setCustomer(EMPTY_CUSTOMER);
+    if (embedded?.customer) {
+      const c = embedded.customer;
+      setCustomer({ ...EMPTY_CUSTOMER, name: c.name, phone: c.phone ?? "", email: c.email ?? "" });
+    } else {
+      setCustomer(EMPTY_CUSTOMER);
+      cm.clearCustomer();
+    }
     setEditCustomer(false);
     setSaved(null);
   };
@@ -174,6 +215,7 @@ export default function SimuladorPage() {
         blocked: offer.blocked,
         status,
         agreed_value: status === "aceita" ? agreed : null,
+        ...(registered ? { customer_id: registered.id } : {}),
         customer_name: customer.name.trim() || null,
         customer_phone: customer.phone.trim() || null,
         customer_email: email || null,
@@ -193,7 +235,9 @@ export default function SimuladorPage() {
 
   const sendToSale = (ev: TradeEvaluation) => {
     const tradeIn = buildHandoff(ev);
-    if (tradeIn) navigate("/vendas", { state: { tradeIn } });
+    if (!tradeIn) return;
+    if (embedded) embedded.onUseInSale(tradeIn);
+    else navigate("/vendas", { state: { tradeIn } });
   };
 
   // ---------- estados de carregamento / tabela vazia ----------
@@ -224,7 +268,7 @@ export default function SimuladorPage() {
   const customerLine = [customer.name.trim(), customer.phone.trim()].filter(Boolean).join(" · ");
 
   return (
-    <div className="mx-auto flex max-w-xl flex-col gap-4 pb-20 pt-4 sm:pb-4">
+    <div className={embedded ? "flex flex-col gap-4" : "mx-auto flex max-w-xl flex-col gap-4 pb-20 pt-4 sm:pb-4"}>
       {/* progresso + voltar */}
       <div className="flex items-center gap-2">
         <Button variant="ghost" size="sm" className="h-10 px-2" onClick={back} disabled={steps.length === 1 || !!saved}
@@ -234,7 +278,7 @@ export default function SimuladorPage() {
         <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={1} aria-valuemax={totalSteps} aria-valuenow={position}>
           <div className="h-full rounded-full bg-primary transition-all duration-300" style={{ width: `${(position / totalSteps) * 100}%` }} />
         </div>
-        <span className="w-12 text-right text-xs tabular-nums text-muted-foreground">{position}/{totalSteps}</span>
+        <span className="shrink-0 text-right text-xs tabular-nums text-muted-foreground">{embedded ? `Passo ${position} de ${totalSteps}` : `${position}/${totalSteps}`}</span>
         {steps.length > 1 && !saved && (
           <Button variant="ghost" size="sm" className="h-10 px-2" onClick={reset} aria-label="Começar de novo">
             <RotateCcw className="h-4 w-4" />
@@ -242,10 +286,10 @@ export default function SimuladorPage() {
         )}
       </div>
 
-      {step.kind !== "customer" && (customerLine || (picked && step.kind !== "device")) && (
+      {step.kind !== "customer" && ((customerLine && !embedded) || (picked && step.kind !== "device")) && (
         <p className="-mt-2 flex flex-wrap items-center justify-center gap-x-2 text-center text-sm text-muted-foreground">
-          {customerLine && <span className="inline-flex items-center gap-1"><UserRound className="h-3.5 w-3.5" aria-hidden="true" />{customerLine}</span>}
-          {customerLine && picked && step.kind !== "device" && <span aria-hidden="true">·</span>}
+          {customerLine && !embedded && <span className="inline-flex items-center gap-1"><UserRound className="h-3.5 w-3.5" aria-hidden="true" />{customerLine}</span>}
+          {customerLine && !embedded && picked && step.kind !== "device" && <span aria-hidden="true">·</span>}
           {picked && step.kind !== "device" && <span>{picked.model}{variant ? ` ${variant.storage}` : ""}</span>}
         </p>
       )}
@@ -258,6 +302,14 @@ export default function SimuladorPage() {
             <p className="text-sm text-muted-foreground">Opcional, mas ajuda a achar a avaliação depois e chamar no WhatsApp.</p>
           </div>
           <div className={cn(card, "space-y-3 p-4")}>
+            <CustomerPicker large
+              selected={registered} search={cm.customerSearch} onSearch={cm.setCustomerSearch} results={cm.customerResults}
+              onSelect={cm.selectCustomer} onClear={cm.clearCustomer}
+              showNew={cm.showNewCustomerForm} onToggleNew={() => cm.setShowNewCustomerForm((v) => !v)}
+              newForm={cm.newCustomerForm} onNewFormChange={cm.setNewCustomerForm} onCreate={cm.handleCreateCustomer} creating={creatingCustomer} />
+            {customers.isError && <p role="alert" className="text-xs text-destructive">Não consegui carregar os clientes cadastrados. Você pode digitar o nome abaixo.</p>}
+            {!registered && <>
+            <p className="text-center text-xs text-muted-foreground">ou digite só o nome e o WhatsApp</p>
             <div className="space-y-1.5">
               <Label htmlFor="tc-name">Nome</Label>
               <Input id="tc-name" className="h-12 text-base" maxLength={120} autoComplete="off" value={customer.name}
@@ -269,6 +321,7 @@ export default function SimuladorPage() {
                 value={customer.phone} onChange={(e) => setCustomer({ ...customer, phone: e.target.value })}
                 onKeyDown={(e) => e.key === "Enter" && go({ kind: "device" })} />
             </div>
+            </>}
           </div>
           <Button className="h-14 w-full text-base" onClick={() => go({ kind: "device" })}>
             {customer.name.trim() || customer.phone.trim() ? "Avaliar o aparelho" : "Pular e avaliar o aparelho"} <ChevronRight className="ml-1 h-5 w-5" />
@@ -277,12 +330,20 @@ export default function SimuladorPage() {
       )}
 
       {/* painel que o cliente acompanha: valor base e descontos entrando a cada resposta */}
-      {step.kind === "question" && variant && <ValueTracker offer={progressOffer} deviceLabel={deviceName(variant)} />}
+      {step.kind === "question" && variant && (
+        <div className="sticky top-0 z-20 -mx-1 space-y-2 bg-background px-1 pb-2 pt-1 shadow-[0_8px_12px_-8px_rgba(0,0,0,0.5)] [&_ul]:max-h-24 [&_ul]:overflow-y-auto">
+          <ValueTracker offer={progressOffer} deviceLabel={deviceName(variant)} />
+          <CommissionPanel rule={myRule} offerMin={progressOffer.offerMin} offerMax={progressOffer.offerMax} blocked={progressOffer.blocked} />
+        </div>
+      )}
 
       {/* 1. aparelho */}
       {step.kind === "device" && (
         <section className="space-y-3" aria-labelledby="t-device">
-          <h2 id="t-device" className="font-display text-xl font-bold">Qual aparelho o cliente quer dar?</h2>
+          <div>
+            <h2 id="t-device" className="font-display text-xl font-bold">Qual aparelho o cliente quer dar?</h2>
+            <p className="text-sm text-muted-foreground">Escolha o modelo. A capacidade vem no próximo passo.</p>
+          </div>
           <div className="relative">
             <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar modelo (ex.: 13 Pro)"
@@ -303,8 +364,11 @@ export default function SimuladorPage() {
             {names.map((m) => (
               <BigOption key={`${m.brand}|${m.model}`} onClick={() => chooseModel(m)}
                 right={<ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />}>
-                {m.model}
-                {search && <span className="block text-xs font-normal text-muted-foreground">{m.brand}</span>}
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Smartphone className="h-5 w-5" aria-hidden="true" /></span>
+                <span className="min-w-0 flex-1 leading-tight">
+                  {m.model}
+                  {search && <span className="block text-xs font-normal text-muted-foreground">{m.brand}</span>}
+                </span>
               </BigOption>
             ))}
           </div>
@@ -410,6 +474,8 @@ export default function SimuladorPage() {
             </div>
           )}
 
+          {!saved && <CommissionPanel rule={myRule} offerMin={offer.offerMin} offerMax={offer.offerMax} blocked={offer.blocked} />}
+
           {!saved ? (
             <>
               <div className={cn(card, "space-y-3 p-4")}>
@@ -487,6 +553,11 @@ export default function SimuladorPage() {
                   <ShoppingBag className="mr-2 h-5 w-5" /> Usar na venda
                 </Button>
               )}
+              {embedded?.onBuyDevice && buildHandoff(saved) && (
+                <Button variant="outline" className="h-14 w-full text-base" onClick={() => { const t = buildHandoff(saved); if (t) embedded.onBuyDevice?.(t); }}>
+                  <Smartphone className="mr-2 h-5 w-5" /> Só comprar o aparelho (sem venda)
+                </Button>
+              )}
               {saved.status !== "aceita" && <ShareLinkPanel evaluation={saved} onChanged={() => invalidate("evaluations")} />}
               <Button variant={buildHandoff(saved) ? "ghost" : "default"} className="h-12 w-full" onClick={reset}>Nova avaliação</Button>
             </div>
@@ -495,7 +566,7 @@ export default function SimuladorPage() {
       )}
 
       <AcceptDialog open={acceptOpen} onOpenChange={setAcceptOpen} offerMin={offer.offerMin} offerMax={offer.offerMax}
-        roundTo={offerSettings.round_to} busy={saving} onConfirm={(v) => save("aceita", v)} />
+        roundTo={offerSettings.round_to} rule={myRule} busy={saving} onConfirm={(v) => save("aceita", v)} />
     </div>
   );
 }

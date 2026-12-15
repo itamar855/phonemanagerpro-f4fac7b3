@@ -159,6 +159,8 @@ describe("ponte com a Nova Venda e acesso", () => {
   it("só avaliação aceita, sem venda e sem bloqueio vai para a venda", () => {
     expect(deviceName(ev)).toBe("iPhone 13 128 GB");
     expect(buildHandoff(ev)).toMatchObject({ evaluationId: "e1", name: "iPhone 13 128 GB", value: 1900, customerName: "Ana" });
+    expect(buildHandoff({ ...ev, customer_id: "c1" })).toMatchObject({ customerId: "c1" });
+    expect(buildHandoff(ev)).toMatchObject({ customerId: null });
     expect(buildHandoff({ ...ev, status: "simulada" })).toBeNull();
     expect(buildHandoff({ ...ev, sale_id: "s" })).toBeNull();
   });

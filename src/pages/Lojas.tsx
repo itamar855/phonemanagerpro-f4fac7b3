@@ -6,6 +6,7 @@ import { convertToWebP } from "@/utils/imageOptimizer";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -784,7 +785,7 @@ const Lojas = () => {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label className="text-xs">Valor (R$)</Label>
-                <Input type="number" step="0.01" value={fixedForm.amount} onChange={e => setFixedForm({ ...fixedForm, amount: e.target.value })}
+                <CurrencyInput value={fixedForm.amount} onChange={e => setFixedForm({ ...fixedForm, amount: e.target.value })}
                   placeholder="0.00" required className="h-10" />
               </div>
               <div className="space-y-1.5">

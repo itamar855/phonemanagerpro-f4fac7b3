@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Trash2, Search, Zap, FileText, Tag } from "lucide-react";
@@ -126,7 +127,7 @@ export const PdvFormModal: React.FC<PdvFormModalProps> = ({
                         <span className="text-sm font-bold w-6 text-center">{item.qty}</span>
                         <Button className="h-7 w-7 p-0 border bg-transparent text-foreground hover:bg-muted" onClick={() => updateCartQty(item.acc.id, item.qty + 1)}>+</Button>
                       </div>
-                      <Input type="number" step="0.01" value={item.price} onChange={e => updateCartPrice(item.acc.id, parseFloat(e.target.value) || 0)} className="h-7 text-xs w-24" />
+                      <CurrencyInput value={item.price} onChange={e => updateCartPrice(item.acc.id, parseFloat(e.target.value) || 0)} className="h-7 text-xs w-24" />
                       <span className="text-sm font-bold text-primary ml-auto">{formatCurrency(item.price * item.qty)}</span>
                     </div>
                   </div>
@@ -147,10 +148,7 @@ export const PdvFormModal: React.FC<PdvFormModalProps> = ({
                     <div className="flex items-center gap-1.5 flex-1">
                       <Tag className="h-3.5 w-3.5 text-yellow-500 shrink-0" />
                       <Label className="text-[11px] font-semibold shrink-0">Desconto:</Label>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        min="0"
+                      <CurrencyInput
                         value={discountInput}
                         onChange={e => setDiscountInput(e.target.value)}
                         placeholder="0.00"
@@ -221,7 +219,7 @@ export const PdvFormModal: React.FC<PdvFormModalProps> = ({
                   {[["cash","Dinheiro"], ["card","Cartão"], ["pix","PIX"]].map(([k, l]) => (
                     <div key={k} className="space-y-1">
                       <Label className="text-[10px]">{l}</Label>
-                      <Input type="number" step="0.01" value={(pdvPayment as any)[k]} onChange={e => setPdvPayment({ ...pdvPayment, [k]: e.target.value })} placeholder="0.00" className="h-9 text-xs" />
+                      <CurrencyInput value={(pdvPayment as any)[k]} onChange={e => setPdvPayment({ ...pdvPayment, [k]: e.target.value })} placeholder="0.00" className="h-9 text-xs" />
                     </div>
                   ))}
                 </div>

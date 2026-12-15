@@ -142,7 +142,7 @@ const Estoque = () => {
 
   const [accForm, setAccForm] = useState({
     name: "", category: "outro", brand: "", quantity: "0", min_quantity: "5",
-    cost_price: "", sale_price: "", store_id: "", description: "", justification: "",
+    cost_price: "", sale_price: "", store_id: "", description: "", justification: "", is_premium: false,
   });
 
   const fetchData = async () => {
@@ -275,6 +275,8 @@ const Estoque = () => {
       cost_price: parseFloat(accForm.cost_price),
       sale_price: accForm.sale_price ? parseFloat(accForm.sale_price) : null,
       store_id: activeStoreId, description: accForm.description || null,
+      // Metas em teste: só admin/dono mexe na marcação (quem não vê o interruptor nunca sobrescreve o valor)
+      ...(userRole === "admin" || userRole === "dono" ? { is_premium: accForm.is_premium } : {}),
       created_by: user.id,
     };
 
@@ -305,7 +307,7 @@ const Estoque = () => {
       toast.success(editAcc ? "Acessório atualizado!" : "Acessório cadastrado!");
       setAccDialogOpen(false);
       setEditAcc(null);
-      setAccForm({ name: "", category: "outro", brand: "", quantity: "0", min_quantity: "5", cost_price: "", sale_price: "", store_id: "", description: "", justification: "" });
+      setAccForm({ name: "", category: "outro", brand: "", quantity: "0", min_quantity: "5", cost_price: "", sale_price: "", store_id: "", description: "", justification: "", is_premium: false });
       fetchData();
     }
     setLoading(false);
@@ -419,7 +421,7 @@ const Estoque = () => {
 
   const filteredParts = parts.filter((p) => {
     const q = partsSearch.toLowerCase();
-    return p.name.toLowerCase().includes(q) || (p.brand && p.brand.toLowerCase().includes(q)) || (p.model && p.model.toLowerCase().includes(q));
+    return (p.part_code && String(p.part_code).toLowerCase().includes(q)) || p.name.toLowerCase().includes(q) || (p.brand && p.brand.toLowerCase().includes(q)) || (p.model && p.model.toLowerCase().includes(q));
   });
 
   const handleAddPart = async (e: React.FormEvent) => {
@@ -810,11 +812,12 @@ const Estoque = () => {
         name: acc.name, category: acc.category, brand: acc.brand || "",
         quantity: String(acc.quantity), min_quantity: String(acc.min_quantity),
         cost_price: String(acc.cost_price), sale_price: acc.sale_price ? String(acc.sale_price) : "",
-        store_id: acc.store_id, description: acc.description || "", justification: ""
+        store_id: acc.store_id, description: acc.description || "", justification: "",
+        is_premium: (acc as any).is_premium === true,
       });
     } else {
       setEditAcc(null);
-      setAccForm({ name: "", category: "outro", brand: "", quantity: "0", min_quantity: "5", cost_price: "", sale_price: "", store_id: "", description: "", justification: "" });
+      setAccForm({ name: "", category: "outro", brand: "", quantity: "0", min_quantity: "5", cost_price: "", sale_price: "", store_id: "", description: "", justification: "", is_premium: false });
     }
     setAccDialogOpen(true);
   };

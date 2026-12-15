@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
@@ -137,7 +138,7 @@ export function NewDealDialog({ open, onOpenChange, pipeline, stages, team, user
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="nd-value">Valor estimado (R$)</Label>
-              <Input id="nd-value" inputMode="decimal" value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value.replace(/[^\d.,]/g, "") })} placeholder="0" />
+              <CurrencyInput id="nd-value" emit="br" value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} placeholder="0" />
             </div>
             <div className="space-y-1.5">
               <Label>Interesse</Label>

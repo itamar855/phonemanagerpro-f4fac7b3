@@ -3,13 +3,17 @@ import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { floorTo, formatBRL } from "../lib/calc";
+import { CommissionPanel } from "../components/CommissionPanel";
+import type { MyRule } from "@/lib/savingCommission";
 import { parseMoney } from "../lib/priceList";
 
 /** Pergunta por quanto a troca fechou (atalhos: menor, meio e teto da faixa). */
-export function AcceptDialog({ open, onOpenChange, offerMin, offerMax, roundTo, busy, onConfirm }: {
+export function AcceptDialog({ open, onOpenChange, offerMin, offerMax, roundTo, busy, onConfirm, rule }: {
+  rule?: MyRule | null;
   open: boolean;
   onOpenChange: (v: boolean) => void;
   offerMin: number;
@@ -44,9 +48,10 @@ export function AcceptDialog({ open, onOpenChange, offerMin, offerMax, roundTo, 
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="troca-agreed">Outro valor (R$)</Label>
-          <Input id="troca-agreed" inputMode="decimal" autoComplete="off" placeholder="Ex.: 1500"
-            className="h-12 text-lg tabular-nums" value={text} onChange={(e) => setText(e.target.value)} />
+          <CurrencyInput id="troca-agreed" emit="br" placeholder="Ex.: 1500"
+            className="h-12 text-lg" value={text} onChange={(e) => setText(e.target.value)} />
         </div>
+        <CommissionPanel rule={rule} offerMin={offerMin} offerMax={offerMax} agreed={value} />
         {above && (
           <p className="flex items-start gap-2 rounded-lg bg-amber-500/10 p-2 text-xs text-amber-700 dark:text-amber-300">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />

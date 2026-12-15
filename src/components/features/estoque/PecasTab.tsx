@@ -3,6 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
@@ -127,9 +128,7 @@ export const PecasTab: React.FC<PecasTabProps> = ({
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs">Custo (R$) *</Label>
-                  <Input
-                    type="number"
-                    step="0.01"
+                  <CurrencyInput
                     value={partForm.cost_price}
                     onChange={(e) => setPartForm((f: any) => ({ ...f, cost_price: e.target.value }))}
                     placeholder="0.00"
@@ -139,9 +138,7 @@ export const PecasTab: React.FC<PecasTabProps> = ({
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs">Preço de Venda (R$)</Label>
-                  <Input
-                    type="number"
-                    step="0.01"
+                  <CurrencyInput
                     value={partForm.sale_price}
                     onChange={(e) => setPartForm((f: any) => ({ ...f, sale_price: e.target.value }))}
                     placeholder="0.00 (auto)"
@@ -277,7 +274,7 @@ export const PecasTab: React.FC<PecasTabProps> = ({
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <p className="font-medium text-sm">{p.name}</p>
+                        <p className="font-medium text-sm">{p.part_code && <span className="mr-2 rounded bg-muted px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums" title="Código da peça no estoque">{p.part_code}</span>}{p.name}</p>
                         <Badge className="text-[10px] bg-blue-500/10 text-blue-500 border-blue-500/20">
                           <Cpu className="h-2.5 w-2.5 mr-0.5" /> Peça
                         </Badge>

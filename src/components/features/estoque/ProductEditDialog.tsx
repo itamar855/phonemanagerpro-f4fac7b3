@@ -7,6 +7,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -158,9 +159,7 @@ export const ProductEditDialog: React.FC<ProductEditDialogProps> = ({
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label className="text-xs">Custo (R$)</Label>
-              <Input
-                type="number"
-                step="0.01"
+              <CurrencyInput
                 value={editForm.cost_price}
                 onChange={(e) => setEditForm((f: any) => ({ ...f, cost_price: e.target.value }))}
                 required
@@ -169,9 +168,7 @@ export const ProductEditDialog: React.FC<ProductEditDialogProps> = ({
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs">Venda (R$)</Label>
-              <Input
-                type="number"
-                step="0.01"
+              <CurrencyInput
                 value={editForm.sale_price}
                 onChange={(e) => setEditForm((f: any) => ({ ...f, sale_price: e.target.value }))}
                 className="h-10"

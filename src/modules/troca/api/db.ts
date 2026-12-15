@@ -14,10 +14,19 @@ function throwIf(error: { message: string } | null) {
 
 const num = (v: unknown) => Number(v) || 0;
 
+export interface CustomerRow { id: string; name: string; phone: string | null; cpf: string | null; address: string | null; email: string | null }
+
 export async function fetchStores(): Promise<{ id: string; name: string }[]> {
   const { data, error } = await db.from("stores").select("id, name").order("name");
   throwIf(error);
   return (data ?? []).map((s: { id: string; name: string | null }) => ({ id: s.id, name: s.name ?? "Loja" }));
+}
+
+/** Clientes cadastrados (os mesmos da tela de Vendas) para o seletor do simulador. */
+export async function fetchCustomers(): Promise<CustomerRow[]> {
+  const { data, error } = await db.from("customers").select("id, name, phone, cpf, address, email").order("name").limit(5000);
+  throwIf(error);
+  return (data ?? []) as CustomerRow[];
 }
 
 export async function fetchSettings(storeId: string): Promise<TradeSettings> {
@@ -125,6 +134,7 @@ export interface NewEvaluation {
   blocked: boolean;
   status: EvalStatus;
   agreed_value: number | null;
+  customer_id?: string | null;
   customer_name: string | null;
   customer_phone: string | null;
   customer_email: string | null;
@@ -132,7 +142,7 @@ export interface NewEvaluation {
   notes: string | null;
 }
 
-const EVAL_COLS = "id, store_id, created_by, customer_name, customer_phone, customer_email, model_id, brand, model, storage, imei, base_price, answers, discount_total, offer_min, offer_max, blocked, status, agreed_value, notes, sale_id, created_at";
+const EVAL_COLS = "id, store_id, created_by, customer_id, customer_name, customer_phone, customer_email, model_id, brand, model, storage, imei, base_price, answers, discount_total, offer_min, offer_max, blocked, status, agreed_value, notes, sale_id, created_at";
 
 const SHARE_COLS = "token, expires_at, opened_at, review_answers, review_offer, review_discount_total, review_blocked, review_note, review_count, reviewed_at, accepted_at, accepted_value, photo_count, photos_at, activity_at, seen_at";
 

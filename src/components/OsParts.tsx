@@ -4,6 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Package, Plus, Trash2, Loader2, Cpu, Image, Upload, X, ShoppingCart, CreditCard } from "lucide-react";
 import { toast } from "sonner";
@@ -493,9 +494,7 @@ export function OsParts({ orderId, storeId, readonly = false, onChargeTotalChang
                 </div>
                 <div className="space-y-1">
                   <Label className="text-[10px]">Custo (R$) *</Label>
-                  <Input
-                    type="number"
-                    step="0.01"
+                  <CurrencyInput
                     value={newPart.cost_price}
                     onChange={e => setNewPart(p => ({ ...p, cost_price: e.target.value }))}
                     placeholder="0.00"
@@ -504,9 +503,7 @@ export function OsParts({ orderId, storeId, readonly = false, onChargeTotalChang
                 </div>
                 <div className="space-y-1">
                   <Label className="text-[10px]">Valor Cobrado (R$)</Label>
-                  <Input
-                    type="number"
-                    step="0.01"
+                  <CurrencyInput
                     value={newPart.sale_price}
                     onChange={e => setNewPart(p => ({ ...p, sale_price: e.target.value }))}
                     placeholder="0.00 (auto)"

@@ -6,7 +6,9 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   LayoutDashboard, Package, ArrowUpDown, ShoppingBag, Store, Landmark, PiggyBank,
   LogOut, Smartphone, Wrench, Users, Sun, Moon, UserCircle, FileText, Download, Brain, Settings, Activity, ChevronDown, Wallet, MessageSquare, ShieldCheck,
-  MoreHorizontal, X, KeyRound, ReceiptText, Trophy, ArrowLeftRight
+  MoreHorizontal, X, KeyRound, ReceiptText, Trophy, ArrowLeftRight,
+  Target, Zap,
+  Eye,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -15,13 +17,14 @@ import {
 } from "@/components/ui/dropdown-menu";
 import ChangePasswordModal from "./ChangePasswordModal";
 
-/** Item ativo: rota exata, ou qualquer subrota de módulos com navegação própria (/crm/..., /troca/...). */
-const isNavActive = (pathname: string, path: string) =>
-  pathname === path || ((path === "/crm" || path === "/troca") && pathname.startsWith(`${path}/`));
+import { balcaoIsMain, isNavActive as navActive, PDV_PATH } from "@/lib/navBalcao";
 
 const navItems = [
   { label: "Dashboard", icon: LayoutDashboard, path: "/", permission: "dashboard" },
   { label: "Ranking & Metas", icon: Trophy, path: "/ranking" },
+  { label: "Performance (EAP)", icon: Target, path: "/metas", ownerOnly: true },
+  { label: "Balcão", icon: Store, path: "/balcao", permission: "vendas", balcao: true },
+  { label: "PDV (Vendas rápidas)", icon: Zap, path: PDV_PATH, permission: "vendas", balcao: true, highlight: true },
   { label: "Vendas", icon: ShoppingBag, path: "/vendas", permission: "vendas" },
   { label: "Troca", icon: ArrowLeftRight, path: "/troca", permission: "vendas" },
   { label: "Estoque", icon: Package, path: "/estoque", permission: "estoque", anyOf: ["estoque", "estoque_outra_loja"] },
@@ -43,7 +46,7 @@ const navItems = [
 ];
 
 const AppLayout = ({ children }: { children: ReactNode }) => {
-  const { user, userDisplayName, userRole, userPermissions, userStoreIds, activeStoreId, setActiveStoreId, signOut } = useAuth();
+  const { user, userDisplayName, userRole, userPermissions, userStoreIds, activeStoreId, setActiveStoreId, signOut, canPreviewSeller, previewingSeller, previewRole, setPreviewSeller } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const location = useLocation();
   const [stores, setStores] = useState<{ id: string; name: string }[]>([]);
@@ -99,7 +102,14 @@ const AppLayout = ({ children }: { children: ReactNode }) => {
     setActiveStoreId(store.id);
   };
 
+  const balcaoMain = balcaoIsMain(userRole, userPermissions);
+  const pdvShown = balcaoMain;
+  const isNavActive = (pathname: string, path: string) => navActive(pathname, location.search, path, pdvShown);
   const filteredNavItems = navItems.filter((item) => {
+    // Balcão e PDV só aparecem para quem usa o Balcão como tela principal; para os demais o menu fica como era
+    if ((item as { balcao?: boolean }).balcao) return balcaoMain;
+    // Módulo em construção: só o dono/admin enxerga no menu (a equipe entra quando for liberado)
+    if ((item as { ownerOnly?: boolean }).ownerOnly) return userRole === "admin" || userRole === "dono";
     // Admins see everything
     if (userRole === "admin") return true;
     
@@ -112,6 +122,12 @@ const AppLayout = ({ children }: { children: ReactNode }) => {
 
   return (
     <div className="relative flex h-[100dvh] overflow-hidden text-foreground bg-background">
+      {previewingSeller && (
+        <button type="button" onClick={() => setPreviewSeller(false)}
+          className="fixed inset-x-0 top-0 z-[100] flex h-8 items-center justify-center gap-2 bg-amber-500 text-xs font-semibold text-black">
+          <Eye className="h-3.5 w-3.5" aria-hidden="true" /> Vendo como {previewRole === "tecnico" ? "técnico" : "vendedor"} (só a tela) · toque para voltar
+        </button>
+      )}
       {/* Decorative background blobs so the glass bars have something to blur */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
         <div className="absolute -left-24 -top-24 h-96 w-96 rounded-full bg-primary/30 blur-3xl" />
@@ -176,7 +192,9 @@ const AppLayout = ({ children }: { children: ReactNode }) => {
                   "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all duration-150 active:scale-[0.98]",
                   isNavActive(location.pathname, item.path)
                     ? "bg-primary/10 text-primary shadow-sm font-semibold"
-                    : "text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
+                    : (item as { highlight?: boolean }).highlight
+                      ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 ring-1 ring-amber-500/30 hover:bg-amber-500/25"
+                      : "text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
                 )}
               >
                 <Icon className="h-4.5 w-4.5" />
@@ -218,6 +236,24 @@ const AppLayout = ({ children }: { children: ReactNode }) => {
             <KeyRound className="h-4 w-4 mr-2" />
             Alterar Senha
           </Button>
+          {canPreviewSeller && (
+            <Button
+              className="h-9 px-3 w-full justify-start bg-transparent text-sidebar-foreground/50 hover:text-sidebar-foreground hover:bg-sidebar-accent"
+              onClick={() => setPreviewSeller(!previewingSeller)}
+            >
+              <Eye className="h-4 w-4 mr-2" />
+              {previewingSeller ? "Voltar a ser dono" : "Ver como vendedor"}
+            </Button>
+          )}
+          {canPreviewSeller && !previewingSeller && (
+            <Button
+              className="h-9 px-3 w-full justify-start bg-transparent text-sidebar-foreground/50 hover:text-sidebar-foreground hover:bg-sidebar-accent"
+              onClick={() => setPreviewSeller(true, "tecnico")}
+            >
+              <Eye className="h-4 w-4 mr-2" />
+              Ver como técnico
+            </Button>
+          )}
           <Button
             className="h-9 px-3 w-full justify-start bg-transparent text-sidebar-foreground/50 hover:text-sidebar-foreground hover:bg-sidebar-accent"
             onClick={signOut}
@@ -290,7 +326,7 @@ const AppLayout = ({ children }: { children: ReactNode }) => {
         <nav className="glass md:hidden fixed bottom-0 left-0 right-0 bg-gradient-to-r from-primary/12 via-card/75 to-accent/10 backdrop-saturate-150 border-t border-border/40 safe-bottom z-40">
           <div className="grid grid-cols-5 py-1 px-1 h-16 items-center">
             {(() => {
-              const primaryPaths = ["/", "/vendas", "/estoque", "/ordens-servico"];
+              const primaryPaths = ["/", balcaoMain ? "/balcao" : "/vendas", "/estoque", "/ordens-servico"];
               const primaryNavItems = filteredNavItems.filter(item => primaryPaths.includes(item.path));
 
               return (
@@ -332,7 +368,7 @@ const AppLayout = ({ children }: { children: ReactNode }) => {
 
         {/* Mobile Drawer (iOS Sheet Style) */}
         {menuOpen && (() => {
-          const primaryPaths = ["/", "/vendas", "/estoque", "/ordens-servico"];
+          const primaryPaths = ["/", balcaoMain ? "/balcao" : "/vendas", "/estoque", "/ordens-servico"];
           const secondaryNavItems = filteredNavItems.filter(item => !primaryPaths.includes(item.path));
 
           return (
@@ -362,7 +398,9 @@ const AppLayout = ({ children }: { children: ReactNode }) => {
                           "flex items-center gap-3 px-3 py-3 h-11 rounded-lg text-sm font-medium transition-all",
                           isActive
                             ? "bg-primary/10 text-primary font-semibold"
-                            : "text-muted-foreground hover:text-foreground hover:bg-muted/50 active:bg-muted"
+                            : (item as { highlight?: boolean }).highlight
+                              ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 ring-1 ring-amber-500/30"
+                              : "text-muted-foreground hover:text-foreground hover:bg-muted/50 active:bg-muted"
                         )}
                       >
                         <Icon className="h-4.5 w-4.5 shrink-0" />
@@ -397,6 +435,26 @@ const AppLayout = ({ children }: { children: ReactNode }) => {
                     <KeyRound className="h-4 w-4 mr-2 text-primary" />
                     Alterar Minha Senha
                   </Button>
+                  {canPreviewSeller && (
+                    <Button
+                      className="h-11 w-full justify-center bg-muted/20 text-foreground border border-border/50 hover:bg-muted/40"
+                      variant="outline"
+                      onClick={() => { setMenuOpen(false); setPreviewSeller(!previewingSeller); }}
+                    >
+                      <Eye className="h-4 w-4 mr-2 text-primary" />
+                      {previewingSeller ? "Voltar a ser dono" : "Ver como vendedor"}
+                    </Button>
+                  )}
+                  {canPreviewSeller && !previewingSeller && (
+                    <Button
+                      className="h-11 w-full justify-center bg-muted/20 text-foreground border border-border/50 hover:bg-muted/40"
+                      variant="outline"
+                      onClick={() => { setMenuOpen(false); setPreviewSeller(true, "tecnico"); }}
+                    >
+                      <Eye className="h-4 w-4 mr-2 text-primary" />
+                      Ver como técnico
+                    </Button>
+                  )}
                   <Button
                     className="h-11 w-full justify-center bg-red-500/10 text-red-500 border border-red-500/20 hover:bg-red-500/20"
                     onClick={() => { setMenuOpen(false); signOut(); }}

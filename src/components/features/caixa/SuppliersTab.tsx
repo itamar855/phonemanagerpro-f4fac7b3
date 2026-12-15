@@ -2,6 +2,7 @@ import React from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -209,7 +210,7 @@ export const SuppliersTab: React.FC<SuppliersTabProps> = ({
           <div className="space-y-3">
             <div className="space-y-1.5">
               <Label className="text-xs">Valor do Lançamento (R$) *</Label>
-              <Input type="number" step="0.01" value={payForm.amount} onChange={e => setPayForm((prev: any) => ({ ...prev, amount: e.target.value }))} placeholder="0.00" className="h-10" />
+              <CurrencyInput value={payForm.amount} onChange={e => setPayForm((prev: any) => ({ ...prev, amount: e.target.value }))} placeholder="0.00" className="h-10" />
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs">Forma de Pagamento *</Label>
@@ -225,7 +226,7 @@ export const SuppliersTab: React.FC<SuppliersTabProps> = ({
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs">Ajuste de Crédito/Débito (R$)</Label>
-              <Input type="number" step="0.01" value={payForm.credit_adjust} onChange={e => setPayForm((prev: any) => ({ ...prev, credit_adjust: e.target.value }))} placeholder="0.00" className="h-10" />
+              <CurrencyInput value={payForm.credit_adjust} onChange={e => setPayForm((prev: any) => ({ ...prev, credit_adjust: e.target.value }))} placeholder="0.00" className="h-10" />
               <p className="text-[10px] text-muted-foreground">Valor pago a mais entra como crédito positivo. Valor pago a menos abate do débito.</p>
             </div>
             <div className="space-y-1.5">

@@ -5,6 +5,7 @@ import { formatPhone } from "../../lib/phone";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -156,7 +157,7 @@ export function DealDrawer({ deal, stages, team, userId, onClose }: Props) {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="dl-value">Valor (R$)</Label>
-                <Input id="dl-value" inputMode="decimal" value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value.replace(/[^\d.,]/g, "") })} placeholder="0" />
+                <CurrencyInput id="dl-value" emit="br" value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} placeholder="0" />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="dl-exp">Previsão de fechar</Label>

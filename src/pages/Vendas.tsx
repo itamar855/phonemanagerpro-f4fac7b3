@@ -44,6 +44,9 @@ import {
 } from "@/components/features/vendas/types";
 
 import { createPendingCashEntry, formatDescription } from "@/lib/services/salesService";
+import { floorDecision } from "@/lib/savingCommission";
+import { useCardRates, useCashFee } from "@/hooks/features/commission/useCommission";
+import { computeSaleTotals, registerPhoneSale } from "@/lib/services/phoneSaleCheckout";
 import { readTradeInHandoff, saleTradeBrand } from "@/lib/tradeinHandoff";
 // Note: cash_register_id is now delegated to salesService.ts to keep this component clean.
 
@@ -134,6 +137,7 @@ const Vendas = () => {
     trade_in_devices: [] as any[],
   });
 
+  const pendingCustomerId = useRef<string | null>(null);
   // Veio do simulador de troca ("Usar na venda"): abre a Nova Venda com o aparelho já na troca
   const location = useLocation();
   useEffect(() => {
@@ -152,10 +156,28 @@ const Vendas = () => {
         evaluation_id: tradeIn.evaluationId,
       }],
     }));
+    pendingCustomerId.current = tradeIn.customerId ?? null;
     if (tradeIn.customerName) setCustomerSearch(tradeIn.customerName);
     setDialogOpen(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.state]);
+
+  // menu "PDV (Vendas rápidas)": abre direto o PDV de acessórios
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get("pdv") !== "1") return;
+    setPdvOpen(true);
+    navigate(location.pathname, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.search]);
+
+  // cliente cadastrado que veio do simulador: seleciona assim que a lista de clientes carregar
+  useEffect(() => {
+    const id = pendingCustomerId.current;
+    if (!id) return;
+    const found = customers.find((c) => c.id === id);
+    if (found) { pendingCustomerId.current = null; selectCustomer(found); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [customers, dialogOpen]);
 
   useEffect(() => {
     if (currentUserCommissionPercent) {
@@ -201,6 +223,8 @@ const Vendas = () => {
 
   const availableProducts = products.filter(p => p.status === "in_stock");
   const selectedProduct = products.find(p => p.id === form.product_id);
+  const cashFee = useCashFee(selectedProduct?.store_id).data ?? null;
+  const cardRates = useCardRates(selectedProduct?.store_id).data ?? {};
 
   // Estados para filtro por data
   const [filterStartDate, setFilterStartDate] = useState("");
@@ -232,18 +256,9 @@ const Vendas = () => {
     );
   });
 
-  const discount = parseFloat(form.discount) || 0;
-  const tradeInVal = form.has_trade_in ? (form.trade_in_devices?.reduce((acc: number, d: any) => acc + (parseFloat(d.value) || 0), 0) || 0) : 0;
-  const cashVal = parseFloat(form.payment_cash) || 0;
-  const cardVal = parseFloat(form.payment_card) || 0;
-  const pixVal = parseFloat(form.payment_pix) || 0;
-  const salePrice = parseFloat(form.sale_price) || 0;
-  const salePriceAfterDiscount = Math.max(0, salePrice - discount);
-  const totalPayment = (form.has_trade_in ? tradeInVal : 0) + cashVal + cardVal + pixVal;
-  const remaining = salePriceAfterDiscount - totalPayment;
-  const profit = selectedProduct ? salePriceAfterDiscount - Number(selectedProduct.cost_price) : 0;
-  const commissionPercent = parseFloat(form.commission_percent) || 0;
-  const commissionValue = Math.max(0, (profit * commissionPercent) / 100);
+  const {
+    discount, tradeInVal, cashVal, cardVal, pixVal, salePrice, salePriceAfterDiscount, remaining, profit, commissionPercent, commissionValue,
+  } = computeSaleTotals(form, selectedProduct);
 
   const cartTotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
   const pdvCash = parseFloat(pdvPayment.cash) || 0;
@@ -269,321 +284,28 @@ const Vendas = () => {
       return;
     }
     if (Math.abs(remaining) > 0.01) { toast.error("A soma dos pagamentos deve ser igual ao valor de venda!"); return; }
+    const floor = floorDecision(userRole, Number(selectedProduct.sale_price) || 0, salePriceAfterDiscount, !!cashFee);
+    if (floor === "bloqueado") { toast.error("Valor abaixo do limite (sem juros). Peça a aprovação do dono ou gerente."); return; }
+    if (floor === "confirmar" && !window.confirm("Esta venda está abaixo do valor sem juros do aparelho. Aprovar mesmo assim?")) return;
     
     isSubmitting.current = true;
     setLoading(true);
 
     try {
-      // Salva/atualiza cliente se informado
-      let customerId = selectedCustomer?.id ?? null;
-      if (!selectedCustomer && customerSearch.trim()) {
-        const { data: existingCustomer } = await supabase.from("customers").select("*").ilike("name", customerSearch.trim()).maybeSingle();
-        if (existingCustomer) { customerId = existingCustomer.id; }
-      }
-
-      let tradeInProductId: string | null = null;
-      let tradeInDevicesList: any[] = [];
-      if (form.has_trade_in) {
-        if (form.trade_in_devices && form.trade_in_devices.length > 0) {
-          tradeInDevicesList = form.trade_in_devices;
-        } else if (form.trade_in_device_name) {
-          tradeInDevicesList = [{
-            name: form.trade_in_device_name,
-            brand: form.trade_in_device_brand,
-            model: form.trade_in_device_model,
-            imei: form.trade_in_device_imei,
-            value: form.trade_in_value
-          }];
-        }
-      }
-
-      const tradeInDetailsText: string[] = [];
-
-      for (let i = 0; i < tradeInDevicesList.length; i++) {
-        const device = tradeInDevicesList[i];
-        if (!device.name) continue;
-
-        let existingTradeIn = null;
-        const deviceVal = parseFloat(device.value) || 0;
-
-        if (device.imei) {
-          const { data: existingProduct } = await supabase
-            .from("products")
-            .select("*")
-            .eq("imei", device.imei)
-            .maybeSingle();
-          existingTradeIn = existingProduct;
-        }
-
-        let currentProductId = null;
-
-        if (existingTradeIn) {
-          const { data: updatedTip, error: tiErr } = await supabase
-            .from("products")
-            .update({
-              status: "in_stock",
-              cost_price: deviceVal,
-              original_cost_price: deviceVal,
-              store_id: selectedProduct.store_id,
-              sale_price: null
-            } as any)
-            .eq("id", existingTradeIn.id)
-            .select("id")
-            .maybeSingle();
-
-          if (tiErr) { toast.error(tiErr.message); isSubmitting.current = false; setLoading(false); return; }
-          currentProductId = updatedTip?.id || existingTradeIn.id;
-          
-          await supabase.from("product_history" as any).insert({
-            product_id: currentProductId,
-            action: "Entrada por Trade-in",
-            new_cost: deviceVal,
-            notes: `Aparelho recebido como troca na venda do produto ${selectedProduct.name}`,
-            created_by: user.id,
-          });
-        } else {
-          const { data: tip, error: tiErr } = await supabase.from("products").insert({
-            name: device.name, brand: device.brand || "Genérico",
-            model: device.model || "N/A", imei: device.imei || null,
-            cost_price: deviceVal,
-            original_cost_price: deviceVal,
-            store_id: selectedProduct.store_id,
-            created_by: user.id, status: "in_stock",
-            product_type: "celular",
-            condition: "used"
-          } as any).select("id").single();
-          if (tiErr) { toast.error(tiErr.message); isSubmitting.current = false; setLoading(false); return; }
-          currentProductId = tip.id;
-
-          await supabase.from("product_history" as any).insert({
-            product_id: currentProductId,
-            action: "Entrada por Trade-in",
-            new_cost: deviceVal,
-            notes: `Aparelho recebido como troca na venda do produto ${selectedProduct.name}`,
-            created_by: user.id,
-          });
-        }
-
-        if (i === 0) {
-          tradeInProductId = currentProductId;
-        }
-
-        tradeInDetailsText.push(`${device.name} (${device.brand} ${device.model || ""}) IMEI: ${device.imei || "N/A"} - Valor: R$ ${deviceVal.toFixed(2)}`);
-      }
-
-      let finalNotes = form.notes || "";
-      if (tradeInDetailsText.length > 0) {
-        const tradeInNotesStr = `[Aparelhos na Troca: ${tradeInDetailsText.join(" | ")}]`;
-        finalNotes = finalNotes ? `${finalNotes} ${tradeInNotesStr}` : tradeInNotesStr;
-      }
-
-      // 1. Baixa do produto do estoque (UPDATE direto - RLS desabilitada na tabela products)
-      const { data: updatedProduct, error: updateError } = await supabase
-        .from("products")
-        .update({ status: "sold", sale_price: salePriceAfterDiscount })
-        .eq("id", form.product_id)
-        .eq("status", "in_stock")
-        .select()
-        .maybeSingle();
-
-      if (updateError || !updatedProduct) {
-        const { data: checkProd } = await supabase
-          .from("products")
-          .select("status")
-          .eq("id", form.product_id)
-          .maybeSingle();
-
-        if (checkProd?.status === "sold") {
-          toast.error("Este aparelho acabou de ser vendido por outra pessoa. Tente outro aparelho.");
-        } else {
-          toast.error("Erro ao baixar produto do estoque: " + (updateError?.message || "Produto indisponível."));
-        }
-        isSubmitting.current = false;
-        setLoading(false);
-        return;
-      }
-
-      const firstDevice = tradeInDevicesList[0] || null;
-
-      const { data: saleData, error: saleError } = await supabase.from("sales").insert({
-        product_id: form.product_id, store_id: selectedProduct.store_id,
-        sale_price: salePriceAfterDiscount, has_trade_in: form.has_trade_in,
-        trade_in_device_name: form.has_trade_in && firstDevice ? firstDevice.name || null : null,
-        trade_in_device_brand: form.has_trade_in && firstDevice ? firstDevice.brand || null : null,
-        trade_in_device_model: form.has_trade_in && firstDevice ? firstDevice.model || null : null,
-        trade_in_device_imei: form.has_trade_in && firstDevice ? firstDevice.imei || null : null,
-        trade_in_value: form.has_trade_in ? tradeInVal : 0, trade_in_product_id: tradeInProductId,
-        payment_cash: cashVal, payment_card: cardVal, payment_pix: pixVal,
-        customer_id: customerId,
-        customer_name: (selectedCustomer?.name || customerSearch) || null,
-        customer_phone: selectedCustomer?.phone ?? null,
-        customer_cpf: selectedCustomer?.cpf ?? null,
-        customer_address: selectedCustomer?.address ?? null,
-        notes: finalNotes || null, commission_percent: commissionPercent,
-        commission_value: commissionValue, created_by: user.id,
-        seller_id: user.id, discount: discount,
-        warranty_days: parseInt(form.warranty_days) || 90,
-        installments: parseInt(form.installments) || 1,
-        ...(form.retro_date ? { created_at: new Date(form.retro_date + "T12:00:00").toISOString() } : {}),
-      }).select().single();
-
-      if (saleError) {
-        // Rollback do status do produto se a venda falhar
-        await supabase.from("products").update({ status: "in_stock", sale_price: null }).eq("id", form.product_id);
-        toast.error(saleError.message); 
-        return; 
-      }
-
-      triggerWebhook("sale_completed", selectedProduct.store_id, saleData);
-      logAction("CREATE_SALE", "sales", (saleData as any).id, null, saleData, selectedProduct.store_id);
-
-      const desc = `Venda: ${selectedProduct.name}${selectedCustomer?.name ? ` → ${selectedCustomer.name}` : ""}`;
-      
-      // Calcula taxas e liquidez se conta destino informada
-      let netAmount = salePriceAfterDiscount;
-      let expectedDate = new Date();
-      const acc = form.destination_account_id ? bankAccounts.find(a => a.id === form.destination_account_id) : null;
-      
-      if (acc && (cardVal > 0 || pixVal > 0)) {
-        if (cardVal > 0) {
-            const fee = Number(acc.credit_fee_percent) || 0;
-            const days = Number(acc.credit_settlement_days) || 30;
-            netAmount -= (cardVal * (fee / 100));
-            expectedDate = new Date();
-            expectedDate.setDate(expectedDate.getDate() + days); // simples adicionamento de dias
-          }
-          if (pixVal > 0) {
-            const fee = Number(acc.pix_fee_percent) || 0;
-            const days = Number(acc.pix_settlement_days) || 0;
-            netAmount -= (pixVal * (fee / 100));
-            const pixDate = new Date();
-            pixDate.setDate(pixDate.getDate() + days);
-            if (pixDate > expectedDate) {
-              expectedDate = pixDate;
-            }
-          }
-        }
-
-      // Registra transação principal se for apenas um método, ou se quiser agregar.
-      // Mas para aparecer no Financeiro, vamos inserir por método!
-
-      // Garante que uma falha ao lançar no caixa nunca deixe uma transação órfã:
-      // se createPendingCashEntry lançar erro, desfaz a transação recém-criada
-      // antes de propagar o erro.
-      const createCashEntryOrRollbackTx = async (
-        amount: number, description: string, method: string, txId: string | undefined
-      ) => {
-        try {
-          await createPendingCashEntry(selectedProduct.store_id, user.id, amount, description, method, form.retro_date, (saleData as any).id);
-        } catch (cashErr: any) {
-          if (txId) {
-            await supabase.from("transactions").delete().eq("id", txId);
-          }
-          throw new Error(
-            `Venda NÃO registrada: falha ao lançar no caixa (${cashErr.message || "erro desconhecido"}). Tente novamente.`
-          );
-        }
-      };
-
-      if (cashVal === 0 && cardVal === 0 && pixVal === 0) {
-        const { data: tx0, error: txError } = await supabase.from("transactions").insert({
-          type: "sale", amount: salePriceAfterDiscount, net_amount: netAmount,
-          description: desc, store_id: selectedProduct.store_id, product_id: form.product_id,
-          sale_id: (saleData as any).id,
-          created_by: user.id, destination_account_id: form.destination_account_id || null,
-          expected_settlement_date: expectedDate.toISOString(),
-          ...(form.retro_date ? { created_at: new Date(form.retro_date + "T12:00:00").toISOString() } : {}),
-        }).select().single();
-        if (txError) throw txError;
-        await createCashEntryOrRollbackTx(salePriceAfterDiscount, desc, "dinheiro", tx0?.id);
-      } else {
-        const paymentsList = [
-          { name: "dinheiro", val: cashVal },
-          { name: "cartao_credito", val: cardVal },
-          { name: "pix", val: pixVal }
-        ].filter(p => p.val > 0);
-
-        if (paymentsList.length > 1) {
-          // Mixed payment consolidation
-          const totalConsolidated = cashVal + cardVal + pixVal;
-          const feeCard = (acc && Number(acc.credit_fee_percent)) || 0;
-          const feePix = (acc && Number(acc.pix_fee_percent)) || 0;
-          const netCard = cardVal - (cardVal * (feeCard / 100));
-          const netPix = pixVal - (pixVal * (feePix / 100));
-          const totalNet = cashVal + netCard + netPix;
-
-          const descMisto = `${desc} [MISTO:{"dinheiro":${cashVal},"pix":${pixVal},"cartao_credito":${cardVal}}]`;
-
-          const { data: txMisto, error: txError } = await supabase.from("transactions").insert({
-            type: "sale", amount: totalConsolidated, net_amount: totalNet,
-            description: descMisto, store_id: selectedProduct.store_id, product_id: form.product_id,
-            sale_id: (saleData as any).id,
-            created_by: user.id, destination_account_id: form.destination_account_id || null,
-            expected_settlement_date: expectedDate.toISOString(),
-            ...(form.retro_date ? { created_at: new Date(form.retro_date + "T12:00:00").toISOString() } : {}),
-          }).select().single();
-          if (txError) throw txError;
-          if (cashVal > 0) await createCashEntryOrRollbackTx(cashVal, `${desc} (Parte em Dinheiro)`, "dinheiro", txMisto?.id);
-          if (cardVal > 0) await createCashEntryOrRollbackTx(cardVal, `${desc} (Parte em Cartão)`, "cartao_credito", txMisto?.id);
-          if (pixVal > 0) await createCashEntryOrRollbackTx(pixVal, `${desc} (Parte em PIX)`, "pix", txMisto?.id);
-        } else {
-          // Single payment type
-          if (cashVal > 0) {
-            const { data: tx1, error: txError1 } = await supabase.from("transactions").insert({
-              type: "sale", amount: cashVal, net_amount: cashVal,
-              description: `${desc} [Dinheiro]`, store_id: selectedProduct.store_id, product_id: form.product_id,
-              sale_id: (saleData as any).id,
-              created_by: user.id, destination_account_id: form.destination_account_id || null,
-              expected_settlement_date: expectedDate.toISOString(),
-              ...(form.retro_date ? { created_at: new Date(form.retro_date + "T12:00:00").toISOString() } : {}),
-            }).select().single();
-            if (txError1) throw txError1;
-            await createCashEntryOrRollbackTx(cashVal, desc, "dinheiro", tx1?.id);
-          }
-          if (cardVal > 0) {
-            const fee = (acc && Number(acc.credit_fee_percent)) || 0;
-            const net = cardVal - (cardVal * (fee / 100));
-            const { data: tx2, error: txError2 } = await supabase.from("transactions").insert({
-              type: "sale", amount: cardVal, net_amount: net,
-              description: `${desc} [Cartão]`, store_id: selectedProduct.store_id, product_id: form.product_id,
-              sale_id: (saleData as any).id,
-              created_by: user.id, destination_account_id: form.destination_account_id || null,
-              expected_settlement_date: expectedDate.toISOString(),
-              ...(form.retro_date ? { created_at: new Date(form.retro_date + "T12:00:00").toISOString() } : {}),
-            }).select().single();
-            if (txError2) throw txError2;
-            await createCashEntryOrRollbackTx(cardVal, desc, "cartao_credito", tx2?.id);
-          }
-          if (pixVal > 0) {
-            const fee = (acc && Number(acc.pix_fee_percent)) || 0;
-            const net = pixVal - (pixVal * (fee / 100));
-            const { data: tx3, error: txError3 } = await supabase.from("transactions").insert({
-              type: "sale", amount: pixVal, net_amount: net,
-              description: `${desc} [PIX]`, store_id: selectedProduct.store_id, product_id: form.product_id,
-              sale_id: (saleData as any).id,
-              created_by: user.id, destination_account_id: form.destination_account_id || null,
-              expected_settlement_date: expectedDate.toISOString(),
-              ...(form.retro_date ? { created_at: new Date(form.retro_date + "T12:00:00").toISOString() } : {}),
-            }).select().single();
-            if (txError3) throw txError3;
-            await createCashEntryOrRollbackTx(pixVal, desc, "pix", tx3?.id);
-          }
-        }
-      }
-      
-
-
-      // liga a avaliação do simulador de troca a esta venda (falha aqui não desfaz a venda)
-      for (const device of tradeInDevicesList) {
-        if (!device.evaluation_id) continue;
-        // tabela do módulo de troca, fora do types.ts gerado
-        const tradeinTable = supabase.from("tradein_evaluations" as "sales");
-        const { error: evalErr } = await tradeinTable.update({
-          status: "aceita", agreed_value: parseFloat(device.value) || 0, sale_id: (saleData as { id: string }).id,
-          imei: device.imei || null,
-        } as never).eq("id", device.evaluation_id);
-        if (evalErr) console.warn("Não ligou a avaliação de troca à venda:", evalErr.message);
-      }
+      // fechamento em src/lib/services/phoneSaleCheckout.ts
+      const result = await registerPhoneSale(
+        { userId: user.id, product: selectedProduct as any, form: form as any, selectedCustomer: selectedCustomer as any, customerSearch, bankAccounts: bankAccounts as any, pricing: cashFee ? { refFeePercent: cashFee, cardRates } : null },
+        {
+          db: supabase,
+          createCashEntry: (storeId, userId, amount, description, method, retroDate, saleId) =>
+            createPendingCashEntry(storeId, userId, amount, description, method, retroDate, saleId),
+          afterSale: (sale, storeId) => {
+            triggerWebhook("sale_completed", storeId, sale);
+            logAction("CREATE_SALE", "sales", sale.id, null, sale, storeId);
+          },
+        },
+      );
+      if (!result.ok) { toast.error(result.message); return; }
 
       toast.success("Venda registrada! Confirme o recebimento no caixa.");
       setDialogOpen(false); resetForm(); fetchData();
