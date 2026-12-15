@@ -467,7 +467,7 @@ const Transacoes = () => {
                     <CheckCircle className="h-4 w-4 text-green-500 shrink-0" />
                     <p className="text-xs text-green-500 truncate flex-1">Comprovante já enviado</p>
                     <div className="flex gap-1">
-                      <Button type="button" variant="ghost" className="h-6 text-[10px] hover:bg-muted px-2" onClick={() => window.open(existingReceiptUrl, "_blank")}>Ver</Button>
+                      <Button type="button" variant="ghost" className="h-6 text-[10px] hover:bg-muted px-2" onClick={(e) => openComprovante(existingReceiptUrl, e)}>Ver</Button>
                       <Button type="button" variant="ghost" className="h-6 text-[10px] text-destructive hover:bg-destructive/10 px-2" onClick={() => setExistingReceiptUrl(null)}>Trocar</Button>
                     </div>
                   </div>
