@@ -36,6 +36,7 @@ const roleConfig: Record<string, { label: string; color: string; icon: typeof Sh
 const MODULES = [
   { key: "dashboard", label: "Dashboard" },
   {key: "vendas", label: "Vendas"},
+  { key: "balcao", label: "Balcão (atendimento, calculadora e PDV)" },
   {key: "leads", label: "CRM"},
   {key: "estoque", label: "Estoque"},
   { key: "estoque_outra_loja", label: "Consultar estoque da outra loja" },
@@ -48,6 +49,7 @@ const MODULES = [
   { key: "equipe", label: "Equipe" },
   { key: "contas", label: "Contas" },
   { key: "caixa", label: "Caixa" },
+  { key: "financas_pf", label: "Meu PF (finanças pessoais)" },
   { key: "gerenciar_financeiro", label: "Caixa Avançado (Editar/Excluir)" },
   { key: "auditoria", label: "Auditoria" },
   { key: "configuracoes", label: "Configurações" },
@@ -522,7 +524,7 @@ const Equipe = () => {
                         <span className="text-sm">{mod.label}</span>
                         <Switch
                           checked={permissions[mod.key] ?? false}
-                          onCheckedChange={(v) => setPermissions((prev) => ({ ...prev, [mod.key]: v }))}
+                          onCheckedChange={(v) => setPermissions((prev) => ({ ...prev, [mod.key]: v, ...(mod.key === "balcao" && v ? { vendas: true } : {}) }))}
                           disabled={newRole === "admin"}
                         />
                       </div>

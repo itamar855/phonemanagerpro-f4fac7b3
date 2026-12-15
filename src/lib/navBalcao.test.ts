@@ -9,6 +9,11 @@ describe("quem usa o Balcão como principal", () => {
     expect(balcaoIsMain("vendedor", { vendas: true }, true)).toBe(true);
     expect(balcaoIsMain("vendedor", { vendas: false }, true)).toBe(false);
   });
+  it("a permissão Balcão libera a pessoa mesmo com a chave desligada", () => {
+    expect(balcaoIsMain("vendedor", { vendas: true, balcao: true }, false)).toBe(true);
+    expect(balcaoIsMain("tecnico", { balcao: true }, false)).toBe(true);
+    expect(balcaoIsMain("vendedor", { balcao: false, vendas: true }, false)).toBe(false);
+  });
 });
 
 describe("item ativo do menu", () => {

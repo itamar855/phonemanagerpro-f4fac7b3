@@ -80,4 +80,14 @@ describe("Balcão (fumaça)", () => {
     expect(screen.getByText("Escolha uma loja")).toBeTruthy();
     auth.activeStoreId = "s1";
   });
+  it("permissão Balcão libera o vendedor; sem Balcão e sem Vendas, bloqueia", async () => {
+    Object.assign(auth, { userRole: "vendedor", userPermissions: { balcao: true } });
+    open();
+    expect(await screen.findByText("Quem é o cliente?")).toBeTruthy();
+    cleanup();
+    Object.assign(auth, { userRole: "vendedor", userPermissions: { os: true } });
+    open();
+    expect(await screen.findByText("Sem acesso ao Balcão")).toBeTruthy();
+    Object.assign(auth, { userRole: "admin", userPermissions: {} });
+  });
 });
