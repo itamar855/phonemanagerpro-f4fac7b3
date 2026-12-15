@@ -488,32 +488,33 @@ export const OSDetailModal: React.FC<OSDetailModalProps> = ({
                       }))
                     }
                   />
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label className="text-xs">Valor Final (R$)</Label>
+                      <Label htmlFor="os-final-price" className="text-xs">Valor Final (R$)</Label>
                       <CurrencyInput
                         value={updateForm.final_price}
                         onChange={(e) =>
                           setUpdateForm((f: any) => ({ ...f, final_price: e.target.value }))
                         }
-                        placeholder="0.00"
-                        className="h-9"
+                        placeholder="0,00"
+                        id="os-final-price"
+                        className="h-10"
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label className="text-xs">
-                        Fim da Garantia <span className="text-[10px] font-normal text-muted-foreground">(vazio = 90 dias após a entrega)</span>
-                      </Label>
+                      <Label htmlFor="os-warranty-end" className="text-xs">Fim da Garantia</Label>
                       <Input
+                        id="os-warranty-end"
                         type="date"
                         value={updateForm.warranty_end_date}
                         onChange={(e) =>
                           setUpdateForm((f: any) => ({ ...f, warranty_end_date: e.target.value }))
                         }
-                        className="h-9 text-xs"
+                        className="h-10 text-sm"
                       />
+                      <p className="text-[11px] text-muted-foreground">Vazio = 90 dias após a entrega.</p>
                     </div>
-                    <div className="space-y-1.5 col-span-2">
+                    <div className="space-y-1.5 sm:col-span-2">
                       <Label className="text-xs">
                         Técnico Responsável {userRole === "vendedor" && <span className="text-[10px] text-muted-foreground font-normal">(apenas admin/gerente/técnico podem alterar)</span>}
                       </Label>
@@ -524,7 +525,7 @@ export const OSDetailModal: React.FC<OSDetailModalProps> = ({
                           setUpdateForm((f: any) => ({ ...f, technician_id: v }))
                         }
                       >
-                        <SelectTrigger className="h-9">
+                        <SelectTrigger className="h-10">
                           <SelectValue placeholder="Selecione" />
                         </SelectTrigger>
                         <SelectContent>
