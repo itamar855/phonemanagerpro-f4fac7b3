@@ -60,7 +60,7 @@ serve(async (req) => {
       return json({ url: signed.url, arquivado: true });
     }
 
-    if (action !== "run" && action !== "signed_list" && action !== "selftest") throw new HttpError(400, "Ação inválida.");
+    if (action !== "run" && action !== "signed_list" && action !== "selftest" && action !== "purge") throw new HttpError(400, "Ação inválida.");
 
     const internal = req.headers.get("x-crm-internal");
     if (internal) {
@@ -104,7 +104,7 @@ serve(async (req) => {
     const pre = src === BUCKET_SRC ? "" : src + "/";
     const days = Math.max(1, Number(body.older_than_days ?? 60));
     const limit = Math.min(400, Math.max(1, Number(body.limit ?? 50)));
-    const dry = body.dry_run === true;
+    const dry = action === "run" && body.dry_run === true;
     const cutoff = Date.now() - days * 86400_000;
 
     const all = await listAll(admin, "", src);
@@ -128,6 +128,28 @@ serve(async (req) => {
       const nt = xml.match(/<NextContinuationToken>([^<]*)<\/NextContinuationToken>/);
       if (!nt) break;
       token = nt[1];
+    }
+
+    // Limpeza dos originais já arquivados. Só com a senha interna, só no bucket comprovantes, sempre simulação
+    // a menos que dry_run:false E confirm:"APAGAR". Nunca apaga notas/ e os-pdfs/ (link público enviado ao cliente).
+    if (action === "purge") {
+      if (!internal) throw new HttpError(403, "Somente uso interno.");
+      if (src !== BUCKET_SRC) throw new HttpError(400, "A limpeza vale só para comprovantes.");
+      const NUNCA = ["notas/", "os-pdfs/"];
+      const simular = body.dry_run !== false || body.confirm !== "APAGAR";
+      const max = Math.min(100, Math.max(1, Number(body.limit ?? 25)));
+      const aptos = old.filter((i) => !NUNCA.some((n) => i.path.startsWith(n)) && i.size > 0 && have.get(pre + i.path) === i.size);
+      const lote = aptos.slice(0, max);
+      let apagados = 0;
+      const falhas: string[] = [];
+      if (!simular) {
+        for (let k = 0; k < lote.length; k += 25) {
+          const nomes = lote.slice(k, k + 25).map((i) => i.path);
+          const { error } = await admin.storage.from(src).remove(nomes);
+          if (error) falhas.push(error.message); else apagados += nomes.length;
+        }
+      }
+      return json({ simulacao: simular, antigos: old.length, protegidos: old.filter((i) => NUNCA.some((n) => i.path.startsWith(n))).length, aptos_a_apagar: aptos.length, neste_lote: lote.length, apagados, falhas });
     }
 
     const t0 = Date.now();
