@@ -41,3 +41,7 @@ verify_jwt = false
 
 [functions.sorteio-sync]
 verify_jwt = false
+
+# Backup dos comprovantes antigos para o Backblaze: o cron chama com a senha interna (CRM_CRON_SECRET); pela tela exige gerência
+[functions.comprovantes-backup]
+verify_jwt = false
