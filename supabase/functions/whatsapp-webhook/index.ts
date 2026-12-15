@@ -13,7 +13,7 @@ import { findStaff, handleStaffMessage } from "../_shared/staff-assistant.ts"
 import { checkReplay, checkWebhookAuth } from "./auth.ts"
 import {
   contactLid, extractAdAttribution, extractAdCode, extractTrackCode, hasAdData, isUsableName, mapAckStatus, matchContactByName, mediaExt, mediaMime,
-  namesFromEvolutionContacts, parseMessageBody, phoneFromEvolutionContacts, phoneJidFrom, resolveContactJid, resolveTimestamp, stripBase64, withResolvedPhone,
+  namesFromEvolutionContacts, parseMessageBody, phoneFromEvolutionContacts, phoneFromEvolutionMessages, phoneJidFrom, resolveContactJid, resolveTimestamp, stripBase64, withResolvedPhone,
 } from "./parse.ts"
 
 /** Config pela instância do evento; sem ela, o número ativo. */
@@ -46,19 +46,21 @@ const background = (p: Promise<unknown>) => (rt?.waitUntil ? rt.waitUntil(p) : p
 // ------------------------------------------------------------------ contatos ocultos (@lid)
 
 /** Guarda o par lid → número; se havia mensagens esperando por ele, reprocessa em segundo plano. */
-async function rememberLid(admin: SupabaseClient, cfg: EvolutionConfig, lid: string, phoneJid: string, source: 'message' | 'evolution' | 'name') {
+type LidOpts = { wait?: boolean }
+
+async function rememberLid(admin: SupabaseClient, cfg: EvolutionConfig, lid: string, phoneJid: string, source: 'message' | 'evolution' | 'name', opts: LidOpts = {}) {
   const { data: pending, error } = await admin.rpc('crm_lid_remember', {
     p_store_id: cfg.store_id, p_lid: lid, p_phone: phoneJid.split('@')[0], p_source: source,
   })
   if (error) { console.error('[WhatsApp Webhook] lid:', error.message); return }
   if (Number(pending) > 0) {
     const work = replayPending(admin, cfg, lid, phoneJid).catch((e) => console.error('[WhatsApp Webhook] fila lid:', (e as Error).message))
-    if (rt?.waitUntil) background(work); else await work
+    if (rt?.waitUntil && !opts.wait) background(work); else await work
   }
 }
 
-/** Número de um contato @lid sem remoteJidAlt: par salvo → Evolution → nome igual no CRM (um só). */
-async function lookupLid(admin: SupabaseClient, cfg: EvolutionConfig, lid: string, pushName: unknown): Promise<string | null> {
+/** Número de um contato @lid sem remoteJidAlt: par salvo → Evolution (contato e histórico da conversa) → nome igual no CRM (um só). */
+async function lookupLid(admin: SupabaseClient, cfg: EvolutionConfig, lid: string, pushName: unknown, opts: LidOpts = {}): Promise<string | null> {
   const { data: known } = await admin.from('crm_lid_map').select('phone').eq('store_id', cfg.store_id).eq('lid', lid).maybeSingle()
   const saved = phoneJidFrom(known?.phone)
   if (saved) return saved
@@ -70,7 +72,7 @@ async function lookupLid(admin: SupabaseClient, cfg: EvolutionConfig, lid: strin
     const records = await evolution(cfg).findContacts({ remoteJid: lid })
     const fromEvolution = phoneFromEvolutionContacts(records, lid)
     if (fromEvolution) {
-      await rememberLid(admin, cfg, lid, fromEvolution, 'evolution')
+      await rememberLid(admin, cfg, lid, fromEvolution, 'evolution', opts)
       return fromEvolution
     }
     // Nome do contato na Evolution: vale também para conversa que a loja começou e para a
@@ -78,13 +80,21 @@ async function lookupLid(admin: SupabaseClient, cfg: EvolutionConfig, lid: strin
     for (const n of namesFromEvolutionContacts(records, lid)) if (!names.includes(n)) names.push(n)
   } catch (e) { console.error('[WhatsApp Webhook] findContacts:', (e as Error).message) }
 
+  // Histórico da conversa na Evolution: as mensagens do cliente ficam guardadas com o número
+  // (remoteJidAlt), mesmo quando o evento ao vivo da resposta da loja vem só com o lid.
+  const fromHistory = phoneFromEvolutionMessages(await evolution(cfg).conversationMessages(lid), lid)
+  if (fromHistory) {
+    await rememberLid(admin, cfg, lid, fromHistory, 'evolution', opts)
+    return fromHistory
+  }
+
   for (const name of names) {
     const pattern = name.replace(/[\\%_]/g, (c) => `\\${c}`)
     const { data: contacts } = await admin.from('crm_contacts')
       .select('name, phone').eq('store_id', cfg.store_id).not('phone', 'is', null).ilike('name', pattern).limit(5)
     const byName = matchContactByName(contacts ?? [], name)
     if (byName) {
-      await rememberLid(admin, cfg, lid, byName, 'name')
+      await rememberLid(admin, cfg, lid, byName, 'name', opts)
       return byName
     }
   }
@@ -127,6 +137,41 @@ async function replayPending(admin: SupabaseClient, cfg: EvolutionConfig, lid: s
     } else ok++
   }
   console.log(`[WhatsApp Webhook] fila lid: ${ok}/${list.length} mensagens recuperadas`)
+}
+
+/**
+ * Varredura da fila do @lid (chamada pelo vigia): para cada contato oculto ainda esperando,
+ * tenta descobrir o número de novo e, achando, grava as mensagens paradas. Sem isso, a fila
+ * só anda quando chega mensagem nova daquele contato.
+ */
+async function sweepPending(admin: SupabaseClient, cfg: EvolutionConfig, limit = 15): Promise<Result> {
+  const started = Date.now()
+  const { data: rows, error } = await admin.from('crm_lid_pending')
+    .select('lid, from_me, push_name, received_at')
+    .eq('store_id', cfg.store_id).is('resolved_at', null).lt('attempts', 5)
+    .order('received_at', { ascending: false }).limit(500)
+  if (error) throw new Error(error.message)
+  const byLid = new Map<string, string | null>()
+  for (const r of (rows ?? []) as any[]) {
+    const name = !r.from_me && isUsableName(r.push_name) ? r.push_name : null
+    if (!byLid.has(r.lid) || (!byLid.get(r.lid) && name)) byLid.set(r.lid, name)
+  }
+  let resolved = 0, checked = 0
+  for (const [lid, name] of [...byLid].slice(0, limit)) {
+    if (Date.now() - started > 25_000) break
+    checked++
+    try {
+      const jid = await lookupLid(admin, cfg, lid, name, { wait: true })
+      if (!jid) continue
+      // par já salvo antes (lookupLid não reprocessa nesse caso): reprocessa aqui
+      const { count } = await admin.from('crm_lid_pending').select('id', { count: 'exact', head: true })
+        .eq('store_id', cfg.store_id).eq('lid', lid).is('resolved_at', null)
+      if (count) await replayPending(admin, cfg, lid, jid)
+      resolved++
+    } catch (e) { console.error('[WhatsApp Webhook] varredura lid:', (e as Error).message) }
+  }
+  console.log(`[WhatsApp Webhook] varredura lid: ${resolved}/${checked} contatos resolvidos (${byLid.size} na fila)`)
+  return { body: { status: 'success', lids: byLid.size, checked, resolved } }
 }
 
 // ------------------------------------------------------------------ mensagem
@@ -294,6 +339,15 @@ serve(async (req) => {
     // reenvio interno (sincronizar mensagens que não chegaram): só com o segredo do cron
     const replay = checkReplay(req.headers, payload, Deno.env.get('CRM_CRON_SECRET'))
     if (!replay.ok) return json({ error: replay.error }, replay.status)
+
+    // varredura da fila do @lid: só pelo vigia (segredo interno)
+    if (eventName === 'lid.sweep') {
+      if (!replay.replay) return json({ error: 'Unauthorized' }, 401)
+      const cfg = await resolveConfig(admin, payload.instance)
+      if (!cfg) return json({ error: 'Instância desconhecida' }, 400)
+      const r = await sweepPending(admin, cfg)
+      return json(r.body, r.status ?? 200)
+    }
 
     if (eventName !== 'messages.upsert' && eventName !== 'messages.update') {
       return json({ status: 'ignored', event: payload.event })

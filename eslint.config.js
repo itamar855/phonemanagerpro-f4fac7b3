@@ -21,6 +21,22 @@ export default tseslint.config(
       ...reactHooks.configs.recommended.rules,
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
       "@typescript-eslint/no-unused-vars": "off",
+      // catch vazio é aceito (falha ignorada de propósito); bloco vazio fora de catch continua erro
+      "no-empty": ["error", { allowEmptyCatch: true }],
+      // desestruturação mista (um let reatribuído + um nunca reatribuído) é aceita
+      "prefer-const": ["error", { destructuring: "all" }],
+      // src/ tem muito `any` legado (~1000). Fica como aviso até ser tipado aos poucos.
+      "@typescript-eslint/no-explicit-any": "warn",
+    },
+  },
+  // Testes, mocks, edge functions (Deno) e scripts da raiz: tipar tudo é inviável aqui.
+  {
+    files: ["src/__tests__/**", "**/*.test.{ts,tsx}", "supabase/functions/**", "*.{ts,js}"],
+    rules: {
+      "@typescript-eslint/no-explicit-any": "off",
+      "no-empty": "off",
+      "prefer-const": "off",
+      "@typescript-eslint/no-require-imports": "off",
     },
   },
   // Fronteira do módulo CRM: ele só usa a base comum do app (ui, contexto de auth,
