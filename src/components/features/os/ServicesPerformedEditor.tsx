@@ -39,54 +39,66 @@ export function ServicesPerformedEditor({ services, discount, partsTotal, finalP
 
       <ul className="space-y-2">
         {rows.map((r, i) => (
-          <li key={i} className="flex items-start gap-2">
+          <li key={i} className="rounded-xl border border-border/60 bg-background/40 p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor={`os-service-${i}`} className="text-xs font-semibold text-muted-foreground">
+                Serviço {i + 1}
+              </Label>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9 shrink-0 text-muted-foreground hover:text-destructive"
+                onClick={() => remove(i)}
+                disabled={rows.length === 1 && !r.description && !r.price}
+                aria-label={`Remover serviço ${i + 1}`}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </div>
             <Textarea
-              aria-label={`Serviço ${i + 1}`}
+              id={`os-service-${i}`}
               value={r.description}
               onChange={(e) => set(i, { description: e.target.value })}
               placeholder={i === 0 ? "Ex.: Substituição do módulo frontal" : "Outro serviço feito no aparelho"}
-              className="min-h-[40px] flex-1 text-sm"
-              rows={1}
+              className="min-h-[64px] w-full resize-y text-sm"
+              rows={2}
             />
-            <CurrencyInput
-              aria-label={`Valor do serviço ${i + 1} (opcional)`}
-              value={r.price}
-              onChange={(e) => set(i, { price: e.target.value })}
-              placeholder="R$ (opc.)"
-              className="h-10 w-28 shrink-0"
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-10 w-10 shrink-0 text-muted-foreground hover:text-destructive"
-              onClick={() => remove(i)}
-              disabled={rows.length === 1 && !r.description && !r.price}
-              aria-label={`Remover serviço ${i + 1}`}
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
+            <div className="flex items-center gap-2">
+              <Label htmlFor={`os-service-price-${i}`} className="text-xs text-muted-foreground shrink-0">
+                Valor <span className="text-[10px]">(opcional)</span>
+              </Label>
+              <div className="w-full max-w-[11rem]">
+                <CurrencyInput
+                  id={`os-service-price-${i}`}
+                  value={r.price}
+                  onChange={(e) => set(i, { price: e.target.value })}
+                  placeholder="0,00"
+                  className="h-10"
+                />
+              </div>
+            </div>
           </li>
         ))}
       </ul>
 
-      <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 text-xs" onClick={add}>
-        <Plus className="h-3.5 w-3.5" /> Adicionar serviço
+      <Button type="button" variant="outline" className="h-10 w-full gap-1.5 text-sm sm:w-auto" onClick={add}>
+        <Plus className="h-4 w-4" /> Adicionar serviço
       </Button>
 
-      <div className="flex flex-wrap items-end gap-3 pt-1">
-        <div className="space-y-1.5">
+      <div className="space-y-2 pt-1">
+        <div className="space-y-1.5 sm:max-w-[11rem]">
           <Label htmlFor="os-discount" className="text-xs">Desconto (R$)</Label>
           <CurrencyInput
             id="os-discount"
             value={discount}
             onChange={(e) => onChange({ services: rows, discount_amount: e.target.value })}
             placeholder="0,00"
-            className="h-9 w-32"
+            className="h-10"
           />
         </div>
         {(priced.length > 0 || disc > 0) && (
-          <p className="pb-2 text-[11px] text-muted-foreground">
+          <p className="rounded-lg bg-muted/40 px-3 py-2 text-xs text-muted-foreground" aria-live="polite">
             {priced.length > 0 ? (
               <>
                 {partsTotal > 0 && <>Peças {formatCurrency(partsTotal)} + </>}
