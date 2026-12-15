@@ -53,7 +53,7 @@ serve(async (req) => {
       return json({ url: signed.url, arquivado: true });
     }
 
-    if (action !== "run") throw new HttpError(400, "Ação inválida.");
+    if (action !== "run" && action !== "signed_list") throw new HttpError(400, "Ação inválida.");
 
     const internal = req.headers.get("x-crm-internal");
     if (internal) {
@@ -61,6 +61,16 @@ serve(async (req) => {
     } else {
       const user = await requireUser(req, admin);
       await requireManager(admin, user.id);
+    }
+
+    // Só com a senha interna: links temporários (30 min) dos comprovantes antigos, para gerar zip de segurança.
+    if (action === "signed_list") {
+      if (!internal) throw new HttpError(403, "Somente uso interno.");
+      const cut = Date.now() - Math.max(1, Number(body.older_than_days ?? 60)) * 86400_000;
+      const items = (await listAll(admin)).filter((i) => i.created && new Date(i.created).getTime() < cut);
+      const { data, error } = await admin.storage.from(BUCKET_SRC).createSignedUrls(items.map((i) => i.path), 1800);
+      if (error) throw new HttpError(500, error.message);
+      return json({ itens: (data ?? []).map((d) => ({ path: d.path, url: d.signedUrl })) });
     }
 
     const keyId = Deno.env.get("B2_KEY_ID")?.trim(), appKey = Deno.env.get("B2_APP_KEY")?.trim();
