@@ -1,8 +1,8 @@
 // Balcão: atendimento único (cliente → avaliar aparelho → venda/troca) na mesma tela.
 // Reaproveita o simulador de troca e o formulário/fechamento da Venda; as telas antigas seguem funcionando.
-import { lazy, Suspense, useMemo, useReducer } from "react";
+import { lazy, Suspense, useMemo, useReducer, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, ChevronRight, Lock, RotateCcw, ShoppingBag, Smartphone, Zap } from "lucide-react";
+import { ArrowLeft, Calculator, ChevronRight, Lock, RotateCcw, ShoppingBag, Smartphone, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CustomerPicker } from "@/components/features/customers/CustomerPicker";
 import { useAuth } from "@/contexts/AuthContext";
@@ -13,6 +13,7 @@ import { TrocaContext } from "../troca/hooks/context";
 import { useTrocaStore } from "../troca/hooks/useTroca";
 import { trocaAccess, trocaIsManager } from "../troca/lib/access";
 import type { CustomerRow } from "../troca/api/db";
+import { FeeCalculator } from "./components/FeeCalculator";
 import { SaleStep } from "./components/SaleStep";
 import { PurchaseStep } from "./components/PurchaseStep";
 import { balcaoReducer, initialBalcao, STEP_LABEL, visibleSteps } from "./lib/flow";
@@ -43,6 +44,7 @@ function BalcaoInner({ storeId, storeLabel, isManager, userId }: { storeId: stri
   const { user, activeStoreId } = useAuth();
   const vendas = useVendas();
   const [state, dispatch] = useReducer(balcaoReducer, initialBalcao);
+  const [view, setView] = useState<"atendimento" | "taxas">("atendimento");
   const cm = useCustomerManager(vendas.customers, activeStoreId, user, vendas.setLoading, (c) => vendas.setCustomers((prev) => [...prev, c]), { withHistory: false });
 
   const customer = useMemo<CustomerRow | null>(() => {
@@ -56,6 +58,20 @@ function BalcaoInner({ storeId, storeLabel, isManager, userId }: { storeId: stri
   return (
     <TrocaContext.Provider value={{ storeId, storeLabel, isManager, userId }}>
       <div className="mx-auto flex max-w-xl flex-col gap-4 pb-20 pt-4 sm:pb-4">
+        <div role="tablist" aria-label="Balcão" className="grid grid-cols-2 gap-1 rounded-xl border border-border/50 bg-card/70 p-1">
+          {([["atendimento", "Atendimento", ShoppingBag], ["taxas", "Calculadora de taxas", Calculator]] as const).map(([id, label, Icon]) => (
+            <button key={id} type="button" role="tab" aria-selected={view === id} aria-label={label} onClick={() => setView(id)}
+              className={cn("flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-2 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary",
+                view === id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted/50")}>
+              <Icon className="h-4 w-4" aria-hidden="true" /> {id === "taxas" ? <><span className="sm:hidden">Calculadora</span><span className="hidden sm:inline">{label}</span></> : label}
+            </button>
+          ))}
+        </div>
+
+        {view === "taxas" && <FeeCalculator storeId={storeId} canConfigure={isManager} />}
+
+        {/* o atendimento só fica escondido (não desmonta) para não perder o que já foi preenchido */}
+        <div className={cn("flex-col gap-4", view === "taxas" ? "hidden" : "flex")}>
         <div className="flex items-center gap-2">
           <Button variant="ghost" size="sm" className="h-11 px-2" onClick={() => dispatch({ type: "back" })} disabled={state.step === "customer"} aria-label="Voltar um passo">
             <ArrowLeft className="h-5 w-5" />
@@ -142,6 +158,7 @@ function BalcaoInner({ storeId, storeLabel, isManager, userId }: { storeId: stri
           <PurchaseStep storeId={storeId} customer={customer} tradeIn={state.tradeIn} isManager={isManager} bankAccounts={vendas.bankAccounts}
             onDone={() => { cm.clearCustomer(); dispatch({ type: "reset" }); }} />
         )}
+        </div>
       </div>
     </TrocaContext.Provider>
   );
