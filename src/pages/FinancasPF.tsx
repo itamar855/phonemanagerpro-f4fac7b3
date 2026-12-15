@@ -33,6 +33,7 @@ import {
 } from "recharts";
 import type { Tables } from "@/integrations/supabase/types";
 
+import { openComprovante } from "@/lib/storageHelper";
 const COLORS = [
   "hsl(0, 72%, 55%)", "hsl(25, 95%, 53%)", "hsl(45, 93%, 47%)",
   "hsl(142, 71%, 45%)", "hsl(199, 89%, 48%)", "hsl(262, 83%, 58%)",
@@ -515,7 +516,7 @@ const FinancasPF = () => {
                       <CheckCircle className="h-4 w-4 text-green-500 shrink-0" />
                       <p className="text-xs text-green-500 truncate flex-1">Comprovante já enviado</p>
                       <div className="flex gap-1">
-                        <Button type="button" variant="ghost" className="h-6 text-[10px] hover:bg-muted px-2" onClick={() => window.open(existingReceiptUrl, "_blank")}>Ver</Button>
+                        <Button type="button" variant="ghost" className="h-6 text-[10px] hover:bg-muted px-2" onClick={(e) => openComprovante(existingReceiptUrl, e)}>Ver</Button>
                         <Button type="button" variant="ghost" className="h-6 text-[10px] text-destructive hover:bg-destructive/10 px-2" onClick={() => setExistingReceiptUrl(null)}>Trocar</Button>
                       </div>
                     </div>
@@ -730,7 +731,7 @@ const FinancasPF = () => {
                             {tx.receipt_url && (
                               <a href={tx.receipt_url} target="_blank" rel="noreferrer"
                                  className="text-[10px] text-primary underline flex items-center gap-0.5"
-                                 onClick={e => e.stopPropagation()}>
+                                 onClick={e => { e.stopPropagation(); openComprovante(tx.receipt_url, e); }}>
                                 <Receipt className="h-2.5 w-2.5" /> Comprovante
                               </a>
                             )}

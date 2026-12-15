@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/select";
 import { Search, Plus, Cpu, FileText, Upload, ArrowRightLeft, Trash2 } from "lucide-react";
 
+import { openComprovante } from "@/lib/storageHelper";
 interface PecasTabProps {
   partsSearch: string;
   setPartsSearch: (val: string) => void;
@@ -303,7 +304,7 @@ export const PecasTab: React.FC<PecasTabProps> = ({
                               size="sm"
                               variant="outline"
                               className="h-7 text-[10px] gap-1 border border-primary/25 bg-primary/5 text-primary hover:bg-primary/10 shadow-none"
-                              onClick={() => window.open(p.parts_payment_voucher, "_blank")}
+                              onClick={(e) => openComprovante(p.parts_payment_voucher, e)}
                             >
                               <FileText className="h-3 w-3" /> Ver Comprovante
                             </Button>

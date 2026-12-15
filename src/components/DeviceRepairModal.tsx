@@ -15,6 +15,7 @@ import { Wrench, Plus, Trash2, Loader2, Camera, Upload, Receipt, CheckCircle, Cp
 import { logAction } from "@/utils/auditLogger";
 import { convertToWebP, RECEIPT_IMAGE } from "@/utils/imageOptimizer";
 
+import { openComprovante } from "@/lib/storageHelper";
 interface Supplier {
   id: string;
   name: string;
@@ -764,7 +765,7 @@ export default function DeviceRepairModal({ product, isOpen, onClose, onSuccess 
                             <span className="truncate">Enviado</span>
                           </div>
                           <div className="flex gap-1">
-                            <Button size="sm" variant="outline" className="h-7 text-[10px] flex-1" onClick={() => window.open(localProduct.device_payment_voucher, "_blank")}>Ver</Button>
+                            <Button size="sm" variant="outline" className="h-7 text-[10px] flex-1" onClick={(e) => openComprovante(localProduct.device_payment_voucher, e)}>Ver</Button>
                             <Button size="sm" variant="ghost" className="h-7 text-[10px] text-destructive flex-1" onClick={() => fileInputRef.current?.click()}>Alterar</Button>
                           </div>
                         </div>
@@ -793,7 +794,7 @@ export default function DeviceRepairModal({ product, isOpen, onClose, onSuccess 
                             <span className="truncate">Enviado</span>
                           </div>
                           <div className="flex gap-1">
-                            <Button size="sm" variant="outline" className="h-7 text-[10px] flex-1" onClick={() => window.open(localProduct.parts_payment_voucher, "_blank")}>Ver</Button>
+                            <Button size="sm" variant="outline" className="h-7 text-[10px] flex-1" onClick={(e) => openComprovante(localProduct.parts_payment_voucher, e)}>Ver</Button>
                             <Button size="sm" variant="ghost" className="h-7 text-[10px] text-destructive flex-1" onClick={() => fileInputPartsRef.current?.click()}>Alterar</Button>
                           </div>
                         </div>
