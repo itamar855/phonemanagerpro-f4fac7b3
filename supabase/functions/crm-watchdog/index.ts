@@ -151,6 +151,24 @@ async function reconcile(
   return out;
 }
 
+/** Pede ao webhook para tentar de novo os contatos @lid parados na fila. Nunca lança. */
+async function sweepLidQueue(inst: Instance): Promise<Record<string, unknown> | null> {
+  const cron = Deno.env.get("CRM_CRON_SECRET");
+  const secret = Deno.env.get("EVOLUTION_WEBHOOK_SECRET");
+  if (!cron || !secret) return null;
+  try {
+    const res = await fetch(WEBHOOK_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-evolution-webhook-secret": secret, "x-crm-internal": cron },
+      body: JSON.stringify({ event: "lid.sweep", instance: inst.cfg.instance_name, replay: true }),
+    });
+    return await res.json().catch(() => ({ status: res.status }));
+  } catch (e) {
+    console.error("[watchdog] fila lid:", (e as Error).message);
+    return null;
+  }
+}
+
 // ------------------------------------------------------------------ sincronizar pela tela (botão por loja)
 
 /** Lê o período pedido (páginas em lotes paralelos); para no início do período, no fim do histórico ou no tempo-limite. */
@@ -301,6 +319,8 @@ async function checkAll(admin: any): Promise<Record<string, unknown>[]> {
         Object.assign(row, { last_sync_at: iso(nowMs), last_sync_saved: sync.saved });
         res.sync = sync;
       }
+      // 4b) fila do @lid: mensagens (sobretudo as que a loja enviou) esperando o número do contato
+      if (inst.state === "open") res.lid_sweep = await sweepLidQueue(inst);
 
       // 5) teste entre lojas: chegou?
       const seenIds = new Set(inst.records.map((r) => r?.key?.id).filter(Boolean));

@@ -358,3 +358,30 @@ describe("conserto: orienta antes de passar para a técnica", () => {
     expect(p).toMatch(/nunca prometa que tem conserto, preço ou prazo/);
   });
 });
+
+describe("agente de IA — passagem em primeira pessoa (sem 'pessoal da técnica')", () => {
+  const TERCEIROS = /pessoal|colega|a t[eé]cnica|o t[eé]cnico|equipe|vendedor/i;
+
+  it("frases padrão de passagem falam em primeira pessoa, aberta ou fechada", () => {
+    const seeds = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"];
+    for (const open of [true, false]) {
+      for (const seed of seeds) expect(defaultHandoffMessage("Joyce", open, seed)).not.toMatch(TERCEIROS);
+    }
+  });
+
+  it("o prompt não dá exemplo de passar para 'o pessoal' e proíbe isso", () => {
+    const p = buildSystemPrompt({ storeName: "Loja X", knowledge: "", persona: null, contactName: null, isCustomer: false, now: new Date("2026-11-21T15:00:00Z"), openNow: false, hoursText: null, serviceOrders: [], handoffMessage: null });
+    expect(p).not.toMatch(/vou (chamar|passar pro|pedir pro) (o )?(pessoal|meu colega)/i);
+    expect(p).not.toMatch(/o pessoal (de vendas|da t[eé]cnica|da loja) (confirma|passa|vai)/i);
+    expect(p).toMatch(/PRIMEIRA PESSOA/);
+    expect(p).toMatch(/Nunca fale de outra pessoa ou setor da loja/);
+  });
+
+  it("passagem em primeira pessoa sobrevive à trava que tira perguntas", () => {
+    const g = { aiRepliesSoFar: 1, maxTurns: 8, lastInbound: null };
+    const base = { decision: "handoff", reply: "", reason: null, score: "warm", summary: "x", commercial: true } as unknown as Parameters<typeof applyGuards>[0];
+    const d = applyGuards({ ...base, reply: "Poxa, molhou é bom não carregar. Deixa eu ver aqui o valor certinho e já te falo. Qual o modelo?" }, g);
+    expect(d.reply).toBe("Poxa, molhou é bom não carregar. Deixa eu ver aqui o valor certinho e já te falo.");
+    expect(applyGuards({ ...base, reply: "Show! Vou confirmar aqui se tem. Quer que eu reserve?" }, g).reply).toBe("Show! Vou confirmar aqui se tem.");
+  });
+});

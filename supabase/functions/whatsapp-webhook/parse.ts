@@ -147,6 +147,29 @@ export function phoneFromEvolutionContacts(records: unknown, lid: string): strin
   return found.size === 1 ? [...found][0] : null;
 }
 
+/**
+ * Número de um contato @lid no histórico da conversa na Evolution (/chat/findMessages).
+ * A Evolution guarda o número em key.remoteJidAlt nas mensagens que o cliente manda, mesmo
+ * quando o evento ao vivo da mensagem que a loja envia vem só com o lid. Só considera mensagens
+ * dessa conversa privada; números diferentes → null (não arrisca).
+ */
+export function phoneFromEvolutionMessages(records: unknown, lid: string): string | null {
+  const list = Array.isArray(records) ? records : [];
+  const found = new Set<string>();
+  for (const r of list as any[]) {
+    const key = r?.key;
+    if (!key || typeof key !== "object" || key.participant) continue;
+    let candidates: unknown[] = [];
+    if (key.remoteJid === lid) candidates = [key.remoteJidAlt, key.senderPn, r?.senderPn];
+    else if (key.remoteJidAlt === lid) candidates = [key.remoteJid];
+    for (const c of candidates) {
+      const p = typeof c === "string" && PHONE_JID.test(c) ? c : null;
+      if (p) found.add(p);
+    }
+  }
+  return found.size === 1 ? [...found][0] : null;
+}
+
 /** Nome comparável: sem acento, minúsculo, espaços simples. */
 export function normalizeName(raw: unknown): string {
   return String(raw ?? "")
