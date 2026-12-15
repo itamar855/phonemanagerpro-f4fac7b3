@@ -53,6 +53,9 @@ const AppLayout = ({ children }: { children: ReactNode }) => {
   const [activeStoreName, setActiveStoreName] = useState<string>("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
+  // opções do usuário (tema, senha, ver como...) ficam recolhidas no menu lateral; lembra a escolha
+  const [userOpen, setUserOpen] = useState(() => { try { return localStorage.getItem("sidebar_user_open") === "1"; } catch { return false; } });
+  const toggleUser = () => setUserOpen((v) => { const n = !v; try { localStorage.setItem("sidebar_user_open", n ? "1" : "0"); } catch { /* sem storage */ } return n; });
 
   useEffect(() => {
     supabase.from("stores").select("id, name").then(({ data }) => {
@@ -205,16 +208,23 @@ const AppLayout = ({ children }: { children: ReactNode }) => {
         </nav>
 
         <div className="p-4 border-t border-sidebar-border">
-          <div className="flex items-center gap-3 mb-3 px-2">
-            <div className="h-8 w-8 rounded-full bg-primary/20 flex items-center justify-center text-xs font-bold text-primary">
+          <button
+            type="button"
+            onClick={toggleUser}
+            aria-expanded={userOpen}
+            aria-controls="sidebar-user-options"
+            className={cn("flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-sidebar-accent/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary", userOpen && "mb-2")}
+          >
+            <div className="h-8 w-8 shrink-0 rounded-full bg-primary/20 flex items-center justify-center text-xs font-bold text-primary">
               {(userDisplayName || user?.email)?.charAt(0).toUpperCase()}
             </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-sidebar-foreground truncate">
-                {userDisplayName || user?.email}
-              </p>
-            </div>
-          </div>
+            <p className="flex-1 min-w-0 text-sm font-medium text-sidebar-foreground truncate">
+              {userDisplayName || user?.email}
+            </p>
+            <ChevronDown className={cn("h-4 w-4 shrink-0 text-sidebar-foreground/50 transition-transform motion-reduce:transition-none", userOpen && "rotate-180")} aria-hidden="true" />
+          </button>
+          {userOpen && (
+          <div id="sidebar-user-options">
           <div className="flex gap-1">
             <Button
               className="h-9 px-3 justify-start bg-transparent text-sidebar-foreground/50 hover:text-sidebar-foreground hover:bg-sidebar-accent"
@@ -261,6 +271,8 @@ const AppLayout = ({ children }: { children: ReactNode }) => {
             <LogOut className="h-4 w-4 mr-2" />
             Sair
           </Button>
+          </div>
+          )}
         </div>
       </aside>
 
