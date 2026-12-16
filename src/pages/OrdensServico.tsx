@@ -627,7 +627,21 @@ const OrdensServico = () => {
     }
   };
 
+  // Uma troca de status por OS de cada vez: o duplo toque (ou o clique repetido no popup) chegava a rodar a
+  // entrega duas vezes ao mesmo tempo e lançava o recebimento em dobro. A trava precisa valer desde o
+  // primeiro passo, antes das consultas, e solta ao terminar (as janelas de confirmação chamam de novo depois).
+  const statusInFlight = useRef<Set<string>>(new Set());
   const updateStatus = async (orderId: string, newStatus: string, oldStatus: string, reason?: string) => {
+    if (statusInFlight.current.has(orderId)) return;
+    statusInFlight.current.add(orderId);
+    try {
+      await runUpdateStatus(orderId, newStatus, oldStatus, reason);
+    } finally {
+      statusInFlight.current.delete(orderId);
+    }
+  };
+
+  const runUpdateStatus = async (orderId: string, newStatus: string, oldStatus: string, reason?: string) => {
     if (!user) return;
     if (newStatus === oldStatus) return;
     if (isSubmitting.current) return;
