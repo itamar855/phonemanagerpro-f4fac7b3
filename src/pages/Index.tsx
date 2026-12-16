@@ -143,8 +143,8 @@ const Dashboard = () => {
 
     let q = supabase
       .from("service_orders")
-      .select("id, order_number, customer_name, customer_phone, device_brand, device_model, requested_service, reported_defect, status, estimated_completion, created_at, delivered_at, final_price, estimated_price, store_id, technician_id")
-      .eq("technician_id", user.id);
+      .select("id, order_number, customer_name, customer_phone, device_brand, device_model, requested_service, reported_defect, status, estimated_completion, created_at, delivered_at, final_price, estimated_price, store_id, technician_id, completed_by")
+      .or(`technician_id.eq.${user.id},completed_by.eq.${user.id}`);
 
     if (filterByStore) {
       q = q.eq("store_id", activeStoreId);
@@ -152,7 +152,7 @@ const Dashboard = () => {
 
     let shopOrdersQuery = supabase
       .from("service_orders")
-      .select("id, technician_id, final_price, estimated_price, status, created_at, delivered_at, store_id")
+      .select("id, technician_id, completed_by, final_price, estimated_price, status, created_at, delivered_at, store_id")
       .eq("status", "delivered")
       .or(`and(delivered_at.gte.${start},delivered_at.lte.${end}),and(delivered_at.is.null,created_at.gte.${start},created_at.lte.${end})`);
 
