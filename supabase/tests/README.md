@@ -18,3 +18,7 @@ Rodar de novo antes de ligar o pagamento real da comissão.
 
     MSYS_NO_PATHCONV=1 docker exec -i metas_pg_test psql -U supabase_admin -d tech_test -q < supabase/tests/tecnicos_bateria.sql
 - `tecnicos_cenarios.sql`: 14 situações do dia a dia (virada de mês 23h30/00h10, OS reentregue, venda estornada, técnico que muda de loja).
+
+## Vendas: criação segura e comissão travada
+
+- `sales_insert_seguro.sql`: 12 casos (vendedora não cria venda no nome de outro, não grava comissão acima do cadastrado, admin/gerente livres). Rodar num Postgres local vazio: `createdb vendas_test` e `psql -d vendas_test -f supabase/tests/sales_insert_seguro.sql` (a primeira linha de cada teste imprime PASSOU/FALHOU).
