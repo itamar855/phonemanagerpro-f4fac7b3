@@ -39,6 +39,7 @@ const MODULES = [
   { key: "balcao", label: "Balcão (atendimento, calculadora e PDV)" },
   {key: "leads", label: "CRM"},
   {key: "estoque", label: "Estoque"},
+  { key: "pedidos", label: "Pedidos de mercadoria (registrar o que faltou)" },
   { key: "estoque_outra_loja", label: "Consultar estoque da outra loja" },
   { key: "os", label: "Ordens de Serviço" },
   { key: "clientes", label: "Clientes" },

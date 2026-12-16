@@ -8,7 +8,7 @@ import {
   LogOut, Smartphone, Wrench, Users, Sun, Moon, UserCircle, FileText, Download, Brain, Settings, Activity, ChevronDown, Wallet, MessageSquare, ShieldCheck,
   MoreHorizontal, X, KeyRound, ReceiptText, Trophy,
   Target, Zap,
-  Eye,
+  Eye, ClipboardList,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,7 @@ const navItems = [
   { label: "PDV (Vendas rápidas)", icon: Zap, path: PDV_PATH, permission: "vendas", balcao: true, highlight: true },
   { label: "Vendas", icon: ShoppingBag, path: "/vendas", permission: "vendas" },
   { label: "Estoque", icon: Package, path: "/estoque", permission: "estoque", anyOf: ["estoque", "estoque_outra_loja"] },
+  { label: "Pedidos", icon: ClipboardList, path: "/pedidos", permission: "pedidos", anyOf: ["pedidos", "vendas"] },
   { label: "OS", icon: Wrench, path: "/ordens-servico", permission: "os" },
   { label: "Clientes", icon: UserCircle, path: "/clientes", permission: "clientes" },
   { label: "CRM", icon: MessageSquare, path: "/crm", permission: "leads" },

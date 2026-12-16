@@ -22,3 +22,4 @@ Rodar de novo antes de ligar o pagamento real da comissão.
 ## Vendas: criação segura e comissão travada
 
 - `sales_insert_seguro.sql`: 12 casos (vendedora não cria venda no nome de outro, não grava comissão acima do cadastrado, admin/gerente livres). Rodar num Postgres local vazio: `createdb vendas_test` e `psql -d vendas_test -f supabase/tests/sales_insert_seguro.sql` (a primeira linha de cada teste imprime PASSOU/FALHOU).
+- `pedidos_solicitacoes.sql`: 12 verificações da tabela de pedidos de mercadoria (cada loja só vê a sua, ninguém registra em nome de outro, status inválido e quantidade zero são recusados, só gerência/quem registrou apaga). Rodar num Postgres local vazio: `createdb pedidos_test` e `psql -d pedidos_test -f supabase/tests/pedidos_solicitacoes.sql`.
