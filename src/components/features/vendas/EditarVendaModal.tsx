@@ -27,6 +27,7 @@ interface EditarVendaModalProps {
   setEditNewCustomerForm: React.Dispatch<React.SetStateAction<any>>;
   handleCreateCustomerForEdit: () => Promise<void>;
   customers: Customer[];
+  sellers?: { id: string; name: string }[];
   userRole?: string;
   loading: boolean;
   formatCurrency: (v: number) => string;
@@ -46,6 +47,7 @@ export const EditarVendaModal: React.FC<EditarVendaModalProps> = ({
   setEditNewCustomerForm,
   handleCreateCustomerForEdit,
   customers,
+  sellers = [],
   userRole,
   loading,
   formatCurrency,
@@ -59,6 +61,19 @@ export const EditarVendaModal: React.FC<EditarVendaModalProps> = ({
           </DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSaveEdit} className="space-y-4 py-2">
+          {userRole === "admin" && (
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">Vendedor da venda</Label>
+              <Select value={editForm.seller_id || undefined} onValueChange={(v) => setEditForm((prev: any) => ({ ...prev, seller_id: v }))}>
+                <SelectTrigger className="h-10" aria-label="Vendedor da venda">
+                  <SelectValue placeholder="Selecione o vendedor..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {sellers.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <Label className="text-xs font-semibold">Cliente</Label>

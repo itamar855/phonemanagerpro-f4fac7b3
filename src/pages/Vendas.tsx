@@ -105,6 +105,7 @@ const Vendas = () => {
     product_cost: "",
     product_imei: "",
     retro_date: "",
+    seller_id: "",
     // Trade-in fields
     has_trade_in: false,
     trade_in_device_name: "",
@@ -455,6 +456,7 @@ const Vendas = () => {
       product_cost: product?.cost_price ? product.cost_price.toString() : "",
       product_imei: product?.imei || "",
       retro_date: new Date(sale.created_at).toISOString().split('T')[0],
+      seller_id: sale.seller_id || "",
       // Trade-in existente
       has_trade_in: sale.has_trade_in || false,
       trade_in_device_name: sale.trade_in_device_name || "",
@@ -525,6 +527,8 @@ const Vendas = () => {
           trade_in_device_imei: editForm.has_trade_in ? (editForm.trade_in_device_imei || null) : null,
           trade_in_value: editForm.has_trade_in ? tradeInVal : null,
           ...(retroIso ? { created_at: retroIso } : {}),
+          // só admin troca o vendedor da venda
+          ...(userRole === "admin" && editForm.seller_id && editForm.seller_id !== editSale.seller_id ? { seller_id: editForm.seller_id } : {}),
         })
         .eq("id", editSale.id);
 
@@ -1098,6 +1102,7 @@ const Vendas = () => {
         setEditNewCustomerForm={setEditNewCustomerForm}
         handleCreateCustomerForEdit={handleCreateCustomerForEdit}
         customers={customers}
+        sellers={profiles.map((p: any) => ({ id: p.user_id, name: p.display_name ?? p.user_id }))}
         userRole={userRole}
         loading={loading}
         formatCurrency={formatCurrency}
