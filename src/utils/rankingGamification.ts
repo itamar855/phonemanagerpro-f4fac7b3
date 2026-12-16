@@ -1,3 +1,4 @@
+import { osExecutorId } from "@/lib/osExecutor";
 /**
  * rankingGamification.ts
  * Utilitário puro para regras de gamificação, cálculo de patentes, metas e pódios.
@@ -751,10 +752,10 @@ export function aggregateTechRanking(params: {
 
   for (const os of serviceOrders) {
     // Apenas OS entregue com técnico atribuído
-    if (os.status !== "delivered" || !os.technician_id) continue;
+    if (os.status !== "delivered" || !osExecutorId(os)) continue;
     if (filterStoreId && filterStoreId !== "all" && os.store_id !== filterStoreId) continue;
 
-    const techUid = os.technician_id;
+    const techUid = osExecutorId(os) as string;
     const profile = profileMap.get(techUid);
     const userRoleData = roleMap.get(techUid);
     const role = (userRoleData?.role || profile?.role || "tecnico") as "tecnico" | "admin" | "vendedor";

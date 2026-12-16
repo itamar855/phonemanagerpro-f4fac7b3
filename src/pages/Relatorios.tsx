@@ -1,3 +1,4 @@
+import { osExecutorId } from "@/lib/osExecutor";
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -135,7 +136,7 @@ const Relatorios = () => {
 
   const filteredOSData = useMemo(() => {
     return osData.filter((o) => {
-      if (osFilterTechId !== "all" && o.technician_id !== osFilterTechId) return false;
+      if (osFilterTechId !== "all" && osExecutorId(o) !== osFilterTechId) return false;
       if (osFilterStatus !== "all" && o.status !== osFilterStatus) return false;
       if (osSearch.trim()) {
         const q = osSearch.toLowerCase();
@@ -299,7 +300,7 @@ const Relatorios = () => {
 
     const techStats: Record<string, any> = {};
     all.forEach((o) => {
-      const techId = o.technician_id;
+      const techId = osExecutorId(o);
       const name = techId ? (profileMap.get(techId) ?? "Técnico") : "Sem técnico";
       if (!techStats[name]) {
         techStats[name] = {
@@ -529,8 +530,8 @@ const Relatorios = () => {
 
     os.forEach((o: any) => { 
       // OS sem técnico NÃO gera comissão técnica para atendente (Salvaguarda 1 e 9)
-      if (o.technician_id) {
-        const uid = o.technician_id;
+      if (osExecutorId(o)) {
+        const uid = osExecutorId(o) as string;
         ensure(uid); 
         stats[uid].osEntregues++;
         const osTotal = Number(o.final_price || o.estimated_price || 0);

@@ -1,3 +1,4 @@
+import { osExecutorId } from "@/lib/osExecutor";
 /**
  * Módulo Canônico de Cálculos de Ordens de Serviço (OS)
  * Centraliza as regras de negócio de receita, custo de peças, lucro bruto da OS e comissões.
@@ -47,6 +48,7 @@ export function calculateOSItemMetrics(
     final_price?: number | string | null;
     estimated_price?: number | string | null;
     technician_id?: string | null;
+    completed_by?: string | null;
     internal_notes?: string | null;
     commission_waived?: boolean | null;
   },
@@ -82,7 +84,7 @@ export function calculateOSItemMetrics(
   let comissaoTecnico = 0;
 
   // Apenas OS entregues com técnico explicitamente atribuído e sem anulação geram comissão (Salvaguarda 1 e 9)
-  if (isDelivered && order.technician_id && userRoleData && !comissaoAnulada) {
+  if (isDelivered && osExecutorId(order) && userRoleData && !comissaoAnulada) {
     const receivesCommission = userRoleData.commission_on_services ?? true;
     const commPercent = Number(userRoleData.commission_services_percent || 0);
 

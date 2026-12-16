@@ -1,3 +1,4 @@
+import { osExecutorId } from "@/lib/osExecutor";
 import { calculateOSItemMetrics, type OSItemPart, type UserRoleData } from "./osCalculations";
 
 export interface TechGoalConfig {
@@ -65,6 +66,7 @@ export function calculateProjectedCommission(
     final_price?: number | string | null;
     estimated_price?: number | string | null;
     technician_id?: string | null;
+    completed_by?: string | null;
   }>,
   parts: OSItemPart[] = [],
   userRoleData?: UserRoleData | null,
@@ -79,7 +81,7 @@ export function calculateProjectedCommission(
 
   activeOrders.forEach((o) => {
     // Deve pertencer ao técnico e estar em status elegível
-    if (o.technician_id !== techUserId) return;
+    if (osExecutorId(o) !== techUserId) return;
     if (!o.status || !(PROJECTED_COMMISSION_STATUSES as readonly string[]).includes(o.status)) return;
 
     const price = Number(o.final_price || o.estimated_price || 0);
@@ -110,6 +112,7 @@ export function calculateTechProductivity(
     final_price?: number | string | null;
     estimated_price?: number | string | null;
     technician_id?: string | null;
+    completed_by?: string | null;
   }>,
   parts: OSItemPart[] = [],
   userRoleData?: UserRoleData | null,
@@ -118,7 +121,7 @@ export function calculateTechProductivity(
   endDate?: string,
   settledOsIds?: Set<string>
 ): TechProductivityResult {
-  const myOrders = orders.filter((o) => !techUserId || o.technician_id === techUserId);
+  const myOrders = orders.filter((o) => !techUserId || osExecutorId(o) === techUserId);
 
   const start = startDate ? new Date(startDate).getTime() : 0;
   const end = endDate ? new Date(endDate).getTime() : Infinity;
@@ -206,6 +209,7 @@ export function calculateTechTimeline(
     final_price?: number | string | null;
     estimated_price?: number | string | null;
     technician_id?: string | null;
+    completed_by?: string | null;
   }>,
   parts: OSItemPart[] = [],
   userRoleData?: UserRoleData | null
@@ -273,6 +277,7 @@ export function calculateTechShopRanking(
   allShopDeliveredOrders: Array<{
     id?: string;
     technician_id?: string | null;
+    completed_by?: string | null;
     final_price?: number | string | null;
     estimated_price?: number | string | null;
   }>,
@@ -283,8 +288,8 @@ export function calculateTechShopRanking(
   const techAgg: Record<string, { deliveredOrders: number; laborRevenue: number }> = {};
 
   allShopDeliveredOrders.forEach((o) => {
-    if (!o.technician_id) return;
-    const uid = o.technician_id;
+    const uid = osExecutorId(o);
+    if (!uid) return;
     if (!techAgg[uid]) {
       techAgg[uid] = { deliveredOrders: 0, laborRevenue: 0 };
     }
