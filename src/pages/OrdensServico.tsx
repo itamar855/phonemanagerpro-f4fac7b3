@@ -44,6 +44,8 @@ import {
   generateOSPdf,
   generateThermalPdf,
   loadOsPdfItems,
+  withCustomerData,
+  loadEntryPhotos,
   saveAndOpenPdf,
 } from "@/components/features/os/osPdf";
 import { cleanServiceRows, performedServices, type ServiceFormRow } from "@/components/features/os/osPdfRules";
@@ -594,7 +596,8 @@ const OrdensServico = () => {
       if (error) { 
         toast.error("Erro ao criar OS: " + error.message); 
       } else { 
-        toast.success("Ordem de Serviço criada!"); 
+        toast.success("Ordem de Serviço criada!");
+        if (!form.customer_phone || !form.customer_cpf) toast.warning(`Atenção: OS criada sem ${[!form.customer_phone && "telefone", !form.customer_cpf && "CPF"].filter(Boolean).join(" e ")} do cliente. Complete o cadastro para sair na nota.`);
         setDialogOpen(false); 
         resetForm(); 
         fetchData(); 
@@ -1432,13 +1435,14 @@ const OrdensServico = () => {
     setLoading(false);
   };
 
-  const handleExportPdf = async (order: any) => {
+  const handleExportPdf = async (rawOrder: any) => {
     setPdfLoading(true);
     try {
+      const order = await withCustomerData(rawOrder);
       const storeObj = stores.find(s => s.id === order.store_id) ?? { name: "Assistência Técnica" };
       const techName = profileMap.get(order.technician_id) ?? "";
       const publicUrl = getPublicUrl(order.id);
-      const doc = await generateOSPdf(order, storeObj, techName, publicUrl, await loadOsPdfItems(order.id));
+      const doc = await generateOSPdf(order, storeObj, techName, publicUrl, await loadOsPdfItems(order.id), await loadEntryPhotos(order.id));
       const orderNum = order.order_number ?? order.id?.slice(0, 8) ?? "OS";
       saveAndOpenPdf(doc, `OS-${orderNum}.pdf`, true);
       toast.success("PDF gerado!");
@@ -1448,9 +1452,10 @@ const OrdensServico = () => {
     setPdfLoading(false);
   };
 
-  const handleExportThermal = async (order: any) => {
+  const handleExportThermal = async (rawOrder: any) => {
     setPdfLoading(true);
     try {
+      const order = await withCustomerData(rawOrder);
       const storeObj = stores.find(s => s.id === order.store_id) ?? { name: "Assistência Técnica" };
       const techName = profileMap.get(order.technician_id) ?? "";
       const publicUrl = getPublicUrl(order.id);
@@ -1462,14 +1467,15 @@ const OrdensServico = () => {
     setPdfLoading(false);
   };
 
-  const handleSendWhatsApp = async (order: any) => {
-    if (!order.customer_phone) { toast.error("Cliente sem telefone cadastrado!"); return; }
+  const handleSendWhatsApp = async (rawOrder: any) => {
     setPdfLoading(true);
     try {
+      const order = await withCustomerData(rawOrder);
+      if (!order.customer_phone) { toast.error("Cliente sem telefone cadastrado!"); setPdfLoading(false); return; }
       const storeObj = stores.find(s => s.id === order.store_id) ?? { name: "Assistência Técnica" };
       const techName = profileMap.get(order.technician_id) ?? "";
       const publicUrl = getPublicUrl(order.id);
-      const doc = await generateOSPdf(order, storeObj, techName, publicUrl, await loadOsPdfItems(order.id));
+      const doc = await generateOSPdf(order, storeObj, techName, publicUrl, await loadOsPdfItems(order.id), await loadEntryPhotos(order.id));
 
       // Faz upload do PDF para o Supabase Storage e compartilha o link
       const pdfBlob = doc.output("blob");
