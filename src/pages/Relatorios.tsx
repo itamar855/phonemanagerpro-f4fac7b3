@@ -765,7 +765,8 @@ const Relatorios = () => {
         valorVenda: Number(sale.sale_price), valorDinheiro: Number(sale.payment_cash) || undefined,
         valorCartao: Number(sale.payment_card) || undefined, valorPix: Number(sale.payment_pix) || undefined,
         tradeIn: sale.has_trade_in, tradeInValor: sale.trade_in_value ? Number(sale.trade_in_value) : undefined,
-        tradeInNome: sale.trade_in_device_name ?? undefined, observacoes: sale.notes ?? undefined,
+        tradeInNome: [sale.trade_in_device_name, sale.trade_in_device_model].filter(Boolean).join(" ") || undefined, tradeInImei: sale.trade_in_device_imei ?? undefined,
+        dataVendaIso: sale.created_at, vendedorNome: sale.seller_id ? (profileMap.get(sale.seller_id) as string | undefined) : undefined, parcelas: sale.installments ?? undefined, observacoes: sale.notes ?? undefined,
       };
       const doc = await gerarNotaFiscalInterna(data);
       if (enviarWhatsApp) {

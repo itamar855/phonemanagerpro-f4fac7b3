@@ -1,4 +1,5 @@
 import { jsPDF } from "jspdf";
+import { qrDataUrl } from "./qr";
 
 const formatCurrency = (v: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v);
@@ -41,7 +42,22 @@ export interface NotaFiscalData {
   tradeInNome?: string;
   observacoes?: string;
   garantiaDays?: number;
+  /** data da venda em ISO, para calcular o fim da garantia */
+  dataVendaIso?: string;
+  vendedorNome?: string;
+  /** parcelas no cartão */
+  parcelas?: number;
+  tradeInImei?: string;
 }
+
+/** Fim da garantia: data da venda + dias. */
+export const fimGarantia = (iso: string | undefined, dias: number): string | null => {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  d.setDate(d.getDate() + dias);
+  return d.toLocaleDateString("pt-BR");
+};
 
 export const gerarNotaFiscalInterna = async (data: NotaFiscalData): Promise<any> => {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
@@ -98,6 +114,7 @@ export const gerarNotaFiscalInterna = async (data: NotaFiscalData): Promise<any>
   doc.setFontSize(9); doc.setTextColor(...COLORS.TEXT);
   doc.text(`Nº ${data.numeroNota}`, M + CW, y + 12, { align: "right" });
   doc.text(data.dataVenda, M + CW, y + 17, { align: "right" });
+  if (data.vendedorNome) { doc.setFontSize(8); doc.setTextColor(...COLORS.LIGHT_TEXT); doc.text(`Vendedor(a): ${data.vendedorNome}`, M + CW, y + 22, { align: "right" }); }
 
   y += 28;
 
@@ -108,6 +125,11 @@ export const gerarNotaFiscalInterna = async (data: NotaFiscalData): Promise<any>
   doc.setFontSize(16);
   const diasG = data.garantiaDays || 90;
   doc.text(`${diasG} DIAS${diasG > 90 ? " (COBERTURA ESTENDIDA)" : ""}`, M + 5, y + 11);
+  const fimG = fimGarantia(data.dataVendaIso, diasG);
+  if (fimG) {
+    doc.setFontSize(7); doc.text("GARANTIA VÁLIDA ATÉ", M + CW - 5, y + 5, { align: "right" });
+    doc.setFontSize(14); doc.text(fimG, M + CW - 5, y + 11, { align: "right" });
+  }
   
   y += 18;
 
@@ -141,7 +163,6 @@ export const gerarNotaFiscalInterna = async (data: NotaFiscalData): Promise<any>
 
   // 5. PAYMENT & NOTES
   drawSectionHeader("Pagamento e Observações");
-  doc.setDrawColor(...COLORS.BORDER); doc.rect(M, y, CW, 20);
   const pays: string[] = [];
   if (data.subtotal && data.desconto && data.desconto > 0) {
     pays.push(`SUBTOTAL: ${formatCurrency(data.subtotal)}`);
@@ -149,17 +170,25 @@ export const gerarNotaFiscalInterna = async (data: NotaFiscalData): Promise<any>
   }
   if (data.valorDinheiro) pays.push(`DINHEIRO: ${formatCurrency(data.valorDinheiro)}`);
   if (data.valorPix) pays.push(`PIX: ${formatCurrency(data.valorPix)}`);
-  if (data.valorCartao) pays.push(`CARTÃO: ${formatCurrency(data.valorCartao)}`);
-  if (data.tradeInValor) pays.push(`TROCA: ${formatCurrency(data.tradeInValor)}`);
-  
-  doc.setFontSize(9); doc.setTextColor(...COLORS.TEXT);
-  doc.text(pays.join("   |   ") || "PAGAMENTO À VISTA", M + 4, y + 6);
-  
-  if (data.observacoes) {
-    doc.setFont("helvetica", "italic"); doc.setFontSize(8); doc.setTextColor(...COLORS.LIGHT_TEXT);
-    doc.text(`Obs: ${data.observacoes}`, M + 4, y + 12, { maxWidth: CW - 8 });
+  if (data.valorCartao) {
+    const n = data.parcelas && data.parcelas > 1 ? data.parcelas : 0;
+    pays.push(n ? `CARTÃO ${n}x: ${formatCurrency(data.valorCartao)} (${n}x de ${formatCurrency(data.valorCartao / n)})` : `CARTÃO: ${formatCurrency(data.valorCartao)}`);
   }
-  y += 25;
+  if (data.tradeInValor) pays.push(`TROCA: ${formatCurrency(data.tradeInValor)}`);
+  const payLines = doc.splitTextToSize(pays.join("   |   ") || "PAGAMENTO À VISTA", CW - 8);
+  const tradeLine = data.tradeIn && (data.tradeInNome || data.tradeInImei)
+    ? `Aparelho recebido na troca: ${[data.tradeInNome, data.tradeInImei ? `IMEI ${data.tradeInImei}` : ""].filter(Boolean).join(" - ")}${data.tradeInValor ? ` (abatido ${formatCurrency(data.tradeInValor)})` : ""}`
+    : "";
+  const tradeLines = tradeLine ? doc.splitTextToSize(tradeLine, CW - 8) : [];
+  const obsLines = data.observacoes ? doc.splitTextToSize(`Obs: ${data.observacoes}`, CW - 8) : [];
+  const payH = 8 + payLines.length * 4 + (tradeLines.length ? tradeLines.length * 4 + 2 : 0) + (obsLines.length ? obsLines.length * 3.6 + 2 : 0);
+  doc.setDrawColor(...COLORS.BORDER); doc.rect(M, y, CW, payH);
+  let py = y + 6;
+  doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(...COLORS.TEXT);
+  doc.text(payLines, M + 4, py); py += payLines.length * 4 + 1;
+  if (tradeLines.length) { doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.text(tradeLines, M + 4, py + 1); py += tradeLines.length * 4 + 2; }
+  if (obsLines.length) { doc.setFont("helvetica", "italic"); doc.setFontSize(8); doc.setTextColor(...COLORS.LIGHT_TEXT); doc.text(obsLines, M + 4, py + 1); }
+  y += payH + 5;
 
   // 6. LEGAL TERMS
   doc.setDrawColor(...COLORS.BORDER); doc.rect(M, y, CW, 45);
@@ -176,6 +205,20 @@ export const gerarNotaFiscalInterna = async (data: NotaFiscalData): Promise<any>
   doc.setDrawColor(...COLORS.TEXT); doc.setLineWidth(0.3);
   doc.line(M + 10, y, M + 80, y); doc.setFontSize(7); doc.text("ASSINATURA DA LOJA", M + 45, y + 4, { align: "center" });
   doc.line(M + CW - 80, y, M + CW - 10, y); doc.text("ASSINATURA DO CLIENTE", M + CW - 45, y + 4, { align: "center" });
+
+  // QR para falar com a loja (garantia, dúvidas)
+  const fone = (data.lojaWhatsapp || data.lojaTelefone || "").replace(/\D/g, "");
+  if (fone.length >= 10) {
+    const qr = await qrDataUrl(`https://wa.me/${fone.startsWith("55") ? fone : "55" + fone}`);
+    if (qr) {
+      if (y + 36 > 285) { doc.addPage(); y = M; }
+      try { doc.addImage(qr, "PNG", M, y + 10, 22, 22); } catch (_) {}
+      doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(...COLORS.PRIMARY);
+      doc.text("PRECISOU DA GARANTIA OU TEM DÚVIDAS?", M + 26, y + 17);
+      doc.setFont("helvetica", "normal"); doc.setTextColor(...COLORS.TEXT);
+      doc.text("Aponte a câmera do celular para falar com a loja pelo WhatsApp.", M + 26, y + 22);
+    }
+  }
 
   return doc;
 };

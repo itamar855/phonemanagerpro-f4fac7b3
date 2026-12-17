@@ -37,13 +37,8 @@ export const withCustomerData = async <T extends Record<string, any>>(order: T):
   };
 };
 
-/** QR code (PNG em base64) do link de acompanhamento; null se não conseguir gerar. */
-export const qrDataUrl = async (text: string): Promise<string | null> => {
-  try {
-    const QR = await import("qrcode");
-    return await QR.toDataURL(text, { margin: 0, width: 240, errorCorrectionLevel: "M" });
-  } catch { return null; }
-};
+export { qrDataUrl } from "@/utils/qr";
+import { qrDataUrl } from "@/utils/qr";
 
 /** Fotos da entrada do aparelho, já em JPEG (o PDF não lê WebP). Melhor esforço: se falhar, a OS sai sem fotos. */
 export const loadEntryPhotos = async (orderId: string, max = 4): Promise<string[]> => {

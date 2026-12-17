@@ -98,6 +98,10 @@ export function SaleStep({ vendas, customerId, tradeIn, onDone }: Props) {
       );
       if (!result.ok) { toast.error(result.message); return; }
       toast.success("Venda registrada! Confirme o recebimento no caixa.");
+      {
+        const faltam = [!result.sale?.customer_phone && "telefone", !result.sale?.customer_cpf && "CPF"].filter(Boolean).join(" e ");
+        if (faltam) toast.warning(`Atenção: a venda ficou sem ${faltam} da cliente. Complete o cadastro para sair na nota.`);
+      }
       fetchData();
       onDone();
     } catch (err: any) {
