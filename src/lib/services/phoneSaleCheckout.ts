@@ -174,10 +174,13 @@ export async function registerPhoneSale(input: CheckoutInput, deps: CheckoutDeps
 
   // Salva/atualiza cliente se informado
   let customerId = selectedCustomer?.id ?? null;
+  // nome digitado que bate com um cliente já cadastrado: usa o cadastro (CPF, telefone e endereço) na venda
+  let matchedCustomer: SaleCustomer | null = null;
   if (!selectedCustomer && customerSearch.trim()) {
     const { data: existingCustomer } = await db.from("customers").select("*").ilike("name", customerSearch.trim()).maybeSingle();
-    if (existingCustomer) customerId = existingCustomer.id;
+    if (existingCustomer) { customerId = existingCustomer.id; matchedCustomer = existingCustomer as SaleCustomer; }
   }
+  const customerData = selectedCustomer ?? matchedCustomer;
 
   const tradeInDevicesList = tradeInDevicesOf(form);
   let tradeInProductId: string | null = null;
@@ -260,10 +263,10 @@ export async function registerPhoneSale(input: CheckoutInput, deps: CheckoutDeps
     trade_in_value: form.has_trade_in ? tradeInVal : 0, trade_in_product_id: tradeInProductId,
     payment_cash: cashVal, payment_card: cardVal, payment_pix: pixVal,
     customer_id: customerId,
-    customer_name: (selectedCustomer?.name || customerSearch) || null,
-    customer_phone: selectedCustomer?.phone ?? null,
-    customer_cpf: selectedCustomer?.cpf ?? null,
-    customer_address: selectedCustomer?.address ?? null,
+    customer_name: (customerData?.name || customerSearch) || null,
+    customer_phone: customerData?.phone ?? null,
+    customer_cpf: customerData?.cpf ?? null,
+    customer_address: customerData?.address ?? null,
     notes: finalNotes || null, commission_percent: commissionPercent,
     commission_value: commissionValue, created_by: userId,
     seller_id: userId, discount,

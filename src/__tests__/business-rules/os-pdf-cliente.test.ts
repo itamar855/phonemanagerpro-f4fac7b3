@@ -42,3 +42,21 @@ describe("PDF da OS: garantia, QR e cupom completo", () => {
     for (const s of ["Rafael Silva", "PIX", "Entregue em", "90 dias", "123.456.789-09", "@lojateste"]) expect(t, s).toContain(s);
   });
 });
+
+import { gerarNotaFiscalInterna, fimGarantia } from "@/utils/notaFiscalInterna";
+
+describe("Nota de venda de aparelho", () => {
+  it("traz garantia com data final, vendedor, parcelas, troca com IMEI e dados da cliente", async () => {
+    const doc = await gerarNotaFiscalInterna({
+      numeroNota: "VND-1", dataVenda: "10/12/2026", dataVendaIso: "2026-12-10T15:00:00Z", lojaNome: "Loja", lojaWhatsapp: "(87) 99999-0000",
+      clienteNome: "Maria Souza", clienteCpf: "123.456.789-09", clienteTelefone: "87 99999-1111", produtoNome: "iPhone 13", produtoMarca: "Apple", produtoImei: "356938035643809",
+      valorVenda: 3000, valorCartao: 1800, parcelas: 3, tradeIn: true, tradeInValor: 1200, tradeInNome: "iPhone 11", tradeInImei: "490154203237518", vendedorNome: "Milena", garantiaDays: 90,
+    });
+    const t = textOf(doc);
+    for (const s of ["Maria Souza", "123.456.789-09", "87 99999-1111", "356938035643809", "Milena", "CARTÃO 3x", "490154203237518", "GARANTIA V", "10/03/2027", "WhatsApp"]) expect(t, s).toContain(s);
+  });
+  it("fim da garantia = data da venda + dias", () => {
+    expect(fimGarantia("2026-12-10T15:00:00Z", 90)).toBe("10/03/2027");
+    expect(fimGarantia(undefined, 90)).toBeNull();
+  });
+});
