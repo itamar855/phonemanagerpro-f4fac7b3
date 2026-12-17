@@ -21,6 +21,60 @@ export const loadOsPdfItems = async (orderId: string): Promise<OsPdfItem[]> => {
   }));
 };
 
+/** Completa nome, telefone, CPF e endereço da OS com o cadastro do cliente (a OS guarda uma cópia que pode estar em branco). */
+export const withCustomerData = async <T extends Record<string, any>>(order: T): Promise<T & { customer_address?: string | null }> => {
+  const blank = (v: unknown) => v === null || v === undefined || String(v).trim() === "";
+  if (!order?.customer_id) return order;
+  const { data } = await supabase.from("customers").select("name, phone, cpf, address").eq("id", order.customer_id).maybeSingle();
+  const c = data as { name?: string | null; phone?: string | null; cpf?: string | null; address?: string | null } | null;
+  if (!c) return order;
+  return {
+    ...order,
+    customer_name: blank(order.customer_name) ? c.name ?? order.customer_name : order.customer_name,
+    customer_phone: blank(order.customer_phone) ? c.phone ?? order.customer_phone : order.customer_phone,
+    customer_cpf: blank(order.customer_cpf) ? c.cpf ?? order.customer_cpf : order.customer_cpf,
+    customer_address: blank(order.customer_address) ? c.address ?? null : order.customer_address,
+  };
+};
+
+/** QR code (PNG em base64) do link de acompanhamento; null se não conseguir gerar. */
+export const qrDataUrl = async (text: string): Promise<string | null> => {
+  try {
+    const QR = await import("qrcode");
+    return await QR.toDataURL(text, { margin: 0, width: 240, errorCorrectionLevel: "M" });
+  } catch { return null; }
+};
+
+/** Fotos da entrada do aparelho, já em JPEG (o PDF não lê WebP). Melhor esforço: se falhar, a OS sai sem fotos. */
+export const loadEntryPhotos = async (orderId: string, max = 4): Promise<string[]> => {
+  try {
+    const { data } = await supabase.from("service_order_photos" as any).select("photo_url, stage, created_at").eq("service_order_id", orderId).order("created_at");
+    const entry = ((data ?? []) as any[]).filter((p) => /entrada|entry/i.test(String(p.stage ?? "")) && p.photo_url).slice(0, max);
+    const out: string[] = [];
+    for (const p of entry) {
+      try {
+        const img = await new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => res(i); i.onerror = () => rej(new Error("img")); i.src = p.photo_url; });
+        const c = document.createElement("canvas");
+        const k = Math.min(1, 640 / Math.max(img.width, img.height));
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+        out.push(c.toDataURL("image/jpeg", 0.8));
+      } catch { /* foto que não carregou fica de fora */ }
+    }
+    return out;
+  } catch { return []; }
+};
+
+/** Dias de garantia: da entrega (ou conclusão) até o fim da garantia; 90 se não der para calcular. */
+export const warrantyDaysOf = (order: any): number => {
+  const end = order?.warranty_end_date ? new Date(order.warranty_end_date).getTime() : NaN;
+  const start = new Date(order?.delivered_at ?? order?.completed_at ?? "").getTime();
+  if (Number.isNaN(end) || Number.isNaN(start)) return 90;
+  const d = Math.round((end - start) / 86_400_000);
+  return d >= 1 && d <= 1100 ? d : 90;
+};
+export const termsFor = (order: any): string => TERMS_TEXT.replace("pelo período de 90 dias", `pelo período de ${warrantyDaysOf(order)} dias`);
+
 export const formatCurrency = (value: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
 
@@ -41,7 +95,7 @@ export const paymentLabels: Record<string, string> = {
 };
 
 // ── Gera PDF via jsPDF (importado dinamicamente) ──────────────────────────
-export const generateOSPdf = async (order: any, store: any, techName: string, publicUrl: string, items: OsPdfItem[] = []) => {
+export const generateOSPdf = async (order: any, store: any, techName: string, publicUrl: string, items: OsPdfItem[] = [], photos: string[] = []) => {
   const { default: jsPDF } = await import("jspdf");
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const W = 210;
@@ -206,7 +260,8 @@ export const generateOSPdf = async (order: any, store: any, techName: string, pu
   //  CONTENT
   // ═════════════════════════════════════════════════════════════════════════
   sectionBox("DADOS DO CLIENTE", () => {
-    threeCol("Nome Completo", order.customer_name || "", "Telefone", order.customer_phone || "", "CPF / Documento", order.customer_cpf || "");
+    threeCol("Nome Completo", order.customer_name || "Não informado", "Telefone", order.customer_phone || "Não informado", "CPF / Documento", order.customer_cpf || "Não informado");
+    if (order.customer_address) { divider(); fullField("Endereço", String(order.customer_address)); }
   });
 
   sectionBox("APARELHO RECEBIDO", () => {
@@ -426,9 +481,19 @@ export const generateOSPdf = async (order: any, store: any, techName: string, pu
     });
   }
 
+  if (photos.length) {
+    sectionBox("FOTOS DA ENTRADA DO APARELHO", () => {
+      const gap = 3; const n = Math.min(4, photos.length);
+      const w = (CW - 8 - gap * (n - 1)) / n; const h = Math.min(w * 0.75, 46);
+      ensureSpace(h + 4);
+      photos.slice(0, n).forEach((src, i) => { try { doc.addImage(src, "JPEG", M + 4 + i * (w + gap), y, w, h); } catch (_) {} });
+      y += h + 3;
+    });
+  }
+
   sectionBox("TERMOS E CONDIÇÕES", () => {
     doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(...MID);
-    const lines = doc.splitTextToSize(TERMS_TEXT, CW - 10);
+    const lines = doc.splitTextToSize(termsFor(order), CW - 10);
     doc.text(lines, M + 5, y);
     y += lines.length * 3.2 + 2;
   });
@@ -454,12 +519,15 @@ export const generateOSPdf = async (order: any, store: any, techName: string, pu
     y += 30;
   }
 
-  ensureSpace(16);
+  ensureSpace(26);
+  y += 12;
   doc.setDrawColor(...BLACK); doc.setLineWidth(0.5); doc.roundedRect(M, y, CW, 12, 1.5, 1.5, "S");
   doc.setFont("helvetica", "bold"); doc.setFontSize(7.5); doc.setTextColor(...BLACK);
   doc.text("ACOMPANHE SUA OS ONLINE:", M + 5, y + 5.5);
   doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(...MID);
   doc.text(publicUrl, M + 5, y + 10);
+  const qr = await qrDataUrl(publicUrl);
+  if (qr) { try { doc.addImage(qr, "PNG", W - M - 24, y - 12, 22, 22); } catch (_) {} }
 
   const pageCount = (doc as any).internal.getNumberOfPages();
   for (let i = 1; i <= pageCount; i++) {
@@ -480,6 +548,7 @@ export const generateOSPdf = async (order: any, store: any, techName: string, pu
 export const generateThermalPdf = async (order: any, store: any, techName: string, publicUrl: string, items: OsPdfItem[] = []) => {
   const { default: jsPDF } = await import("jspdf");
   // Papel contínuo 80mm: desenha uma vez para medir e de novo no tamanho exato do conteúdo
+  const qr = await qrDataUrl(publicUrl);
   const render = (doc: any) => {
     let y = 10;
     const W = 80;
@@ -516,12 +585,15 @@ export const generateThermalPdf = async (order: any, store: any, techName: strin
     textC(store?.name || "Assistência Técnica", 12, true);
     if (store?.cnpj) textC(`CNPJ: ${store.cnpj}`, 8);
     if (store?.phone) textC(`Tel: ${store.phone}`, 8);
+    if (store?.whatsapp && store.whatsapp !== store?.phone) textC(`WhatsApp: ${store.whatsapp}`, 8);
+    if (store?.instagram) textC(String(store.instagram), 8);
     line();
     textC(`ORDEM DE SERVIÇO #${order.order_number}`, 10, true);
     textC(new Date(order.created_at).toLocaleString("pt-BR"), 8);
     line();
-    textL("Cliente", order.customer_name);
-    if (order.customer_phone) textL("Tel", order.customer_phone);
+    textL("Cliente", order.customer_name || "Não informado");
+    textL("Tel", order.customer_phone || "Não informado");
+    if (order.customer_cpf) textL("CPF", order.customer_cpf);
     line();
     textL("Aparelho", `${order.device_brand} ${order.device_model}`);
     if (order.device_is_off) {
@@ -541,7 +613,15 @@ export const generateThermalPdf = async (order: any, store: any, techName: strin
       y += 1;
     }
     else textL("Orçamento", formatCurrency(Number(order.estimated_price || 0)));
-    if (order.warranty_end_date) textL("Garantia até", formatDay(order.warranty_end_date));
+    if (techName) textL("Técnico", techName);
+    const payParts: string[] = [];
+    if (Number(order.payment_cash) > 0) payParts.push(`Dinheiro ${formatCurrency(Number(order.payment_cash))}`);
+    if (Number(order.payment_card) > 0) payParts.push(`Cartão ${formatCurrency(Number(order.payment_card))}`);
+    if (Number(order.payment_pix) > 0) payParts.push(`PIX ${formatCurrency(Number(order.payment_pix))}`);
+    if (Number(order.payment_other) > 0) payParts.push(`Outro ${formatCurrency(Number(order.payment_other))}`);
+    if (payParts.length) textL("Pago", payParts.join(" + "));
+    if (order.delivered_at) textL("Entregue em", new Date(order.delivered_at).toLocaleString("pt-BR"));
+    if (order.warranty_end_date) textL("Garantia até", `${formatDay(order.warranty_end_date)} (${warrantyDaysOf(order)} dias)`);
     const checks = checklistRows(order.entry_checklist, order.exit_checklist);
     const stage = checks.some((r) => r.exit) ? "exit" : checks.some((r) => r.entry) ? "entry" : null;
     if (stage) {
@@ -555,7 +635,8 @@ export const generateThermalPdf = async (order: any, store: any, techName: strin
     }
     line();
     textC("Acompanhe online:", 8);
-    textC(publicUrl, 7);
+    if (qr) { try { doc.addImage(qr, "PNG", (W - 28) / 2, y, 28, 28); y += 31; } catch (_) {} }
+    textC(publicUrl, 6);
     y += 10;
     textC("-----------------------------", 8);
     textC("Assinatura do Cliente", 8);
