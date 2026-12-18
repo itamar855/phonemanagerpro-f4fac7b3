@@ -22,7 +22,7 @@ import { balcaoIsMain, isNavActive as navActive, PDV_PATH } from "@/lib/navBalca
 const navItems = [
   { label: "Dashboard", icon: LayoutDashboard, path: "/", permission: "dashboard" },
   { label: "Ranking & Metas", icon: Trophy, path: "/ranking" },
-  { label: "Performance (EAP)", icon: Target, path: "/metas", ownerOnly: true },
+  { label: "Performance (EAP)", icon: Target, path: "/metas" },
   { label: "Balcão", icon: Store, path: "/balcao", permission: "vendas", balcao: true },
   { label: "PDV (Vendas rápidas)", icon: Zap, path: PDV_PATH, permission: "vendas", balcao: true, highlight: true },
   { label: "Vendas", icon: ShoppingBag, path: "/vendas", permission: "vendas" },
