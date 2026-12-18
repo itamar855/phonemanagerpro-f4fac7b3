@@ -53,9 +53,9 @@ export function GoalRow({ type: t, userId, monthly, done, todayV, week, d, pace,
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
         className="flex min-h-[48px] w-full items-center gap-2 rounded-xl px-3 py-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
         <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="min-w-0 text-sm font-medium">{t.name}</span>
-            <span className="shrink-0 whitespace-nowrap text-sm tabular-nums">
+          <div className="flex items-start justify-between gap-3">
+            <span className="min-w-0 flex-1 text-sm font-medium leading-snug">{t.name}</span>
+            <span className="shrink-0 whitespace-nowrap text-right text-sm leading-snug tabular-nums">
               <b>{fmtValue(done, t.unit)}</b> <span className="text-muted-foreground">/ {monthly ? fmtValue(monthly, t.unit) : "sem meta"}</span>
             </span>
           </div>
