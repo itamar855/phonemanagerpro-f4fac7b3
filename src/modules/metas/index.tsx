@@ -1,7 +1,7 @@
 // Módulo Metas e Performance. Carregado sob demanda a partir de App.tsx (rota /metas).
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Navigate, NavLink, Route, Routes } from "react-router-dom";
-import { Lock, Target } from "lucide-react";
+import { ClipboardCheck, LayoutDashboard, ListChecks, Lock, Settings, Target, Trophy, Wrench, CalendarCheck, type LucideIcon } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
@@ -53,14 +53,14 @@ export default function MetasModule() {
   if (!isManager && visible === false) return <Msg>As metas ainda não foram liberadas para a equipe.</Msg>;
   if (!isManager && visible === null) return null;
 
-  const tabs = [
-    { to: "/metas/painel", label: "Painel", manager: false },
-    { to: "/metas/ranking", label: "Ranking", manager: false },
-    { to: "/metas/meu-eap", label: "Meu EAP", manager: false, teamOnly: true },
-    { to: "/metas/rotina", label: "EAP do dia", manager: true },
-    { to: "/metas/fechamento", label: "Fechamento das metas", manager: true },
-    { to: "/metas/pecas", label: "Peças", manager: true },
-    { to: "/metas/config", label: "Configurar", manager: true },
+  const tabs: { to: string; label: string; icon: LucideIcon; manager: boolean; teamOnly?: boolean }[] = [
+    { to: "/metas/painel", label: "Painel", icon: LayoutDashboard, manager: false },
+    { to: "/metas/ranking", label: "Ranking", icon: Trophy, manager: false },
+    { to: "/metas/meu-eap", label: "Meu EAP", icon: ListChecks, manager: false, teamOnly: true },
+    { to: "/metas/rotina", label: "EAP do dia", icon: CalendarCheck, manager: true },
+    { to: "/metas/fechamento", label: "Fechamento das metas", icon: ClipboardCheck, manager: true },
+    { to: "/metas/pecas", label: "Peças", icon: Wrench, manager: true },
+    { to: "/metas/config", label: "Configurar", icon: Settings, manager: true },
   ].filter((t) => (!t.manager || isManager) && (!("teamOnly" in t) || !isManager));
 
   return (
@@ -74,7 +74,8 @@ export default function MetasModule() {
           <nav aria-label="Seções de metas" className="-mx-1 flex min-w-0 gap-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {tabs.map((t) => (
               <NavLink key={t.to} to={t.to}
-                className={({ isActive }) => cn("flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-md px-3 text-sm", isActive ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>
+                className={({ isActive }) => cn("flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-sm font-medium transition-colors motion-reduce:transition-none", isActive ? "border-primary bg-primary text-primary-foreground shadow-sm" : "border-border/60 bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground")}>
+                <t.icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                 {t.label}
               </NavLink>
             ))}
