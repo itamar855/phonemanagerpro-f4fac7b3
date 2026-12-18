@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Tables } from "@/integrations/supabase/types";
 import { toast } from "sonner";
+import { commissionPercentForCount, type CommissionMonthStatus } from "@/lib/commissionTiers";
 
 type Sale = any;
 type Customer = Tables<"customers">;
@@ -23,6 +24,7 @@ export const useVendas = () => {
   const [cart, setCart] = useState<CartItem[]>([]);
   
   const [currentUserCommissionPercent, setCurrentUserCommissionPercent] = useState<string>("10");
+  const [commissionStatus, setCommissionStatus] = useState<CommissionMonthStatus | null>(null);
 
   const fetchData = async () => {
     console.log("[useVendas] fetchData chamada. activeStoreId:", activeStoreId, "userRole:", userRole, "user:", user?.id);
@@ -46,7 +48,7 @@ export const useVendas = () => {
       accountsQuery = accountsQuery.eq("store_id", activeStoreId);
     }
 
-    const [salesRes, productsRes, storesRes, accRes, pdvRes, profilesRes, customersRes, accountsRes, currentRoleRes] = await Promise.all([
+    const [salesRes, productsRes, storesRes, accRes, pdvRes, profilesRes, customersRes, accountsRes, currentRoleRes, monthStatusRes] = await Promise.all([
       salesQuery.order("created_at", { ascending: false }),
       productsQuery,
       supabase.from("stores").select("*"),
@@ -55,18 +57,26 @@ export const useVendas = () => {
       supabase.from("profiles").select("*"),
       supabase.from("customers").select("*").order("name"),
       accountsQuery,
-      supabase.from("user_roles").select("commission_sales_percent, commission_on_sales").eq("user_id", user?.id).maybeSingle()
+      supabase.from("user_roles").select("commission_sales_percent, commission_on_sales").eq("user_id", user?.id).maybeSingle(),
+      (supabase.rpc("commission_month_status" as any) as any),
     ]);
 
-    let userCommPercent = "10";
-    if (currentRoleRes?.data) {
-      const data = currentRoleRes.data as any;
-      if (data.commission_on_sales === false) {
-        userCommPercent = "0";
-      } else {
-        userCommPercent = String(data.commission_sales_percent ?? 10);
-      }
+    // Comissão de venda de celular por faixa mensal: a tela mostra a faixa que a venda nova
+    // terá (celulares do mês + 1). O valor final é gravado pelo banco (gatilho de vendas).
+    let userCommPercent = "0";
+    let status: CommissionMonthStatus | null = null;
+    const statusData = monthStatusRes?.data as CommissionMonthStatus | null | undefined;
+    if (statusData && typeof statusData.phone_count === "number") {
+      status = statusData;
+      userCommPercent = statusData.commission_on_sales === false
+        ? "0"
+        : String(commissionPercentForCount(statusData.phone_count + 1));
+    } else {
+      // banco ainda sem a migração das faixas: mantém o comportamento antigo (% cadastrado em Equipe)
+      const data = currentRoleRes?.data as any;
+      userCommPercent = data?.commission_on_sales === false ? "0" : String(data?.commission_sales_percent ?? 10);
     }
+    setCommissionStatus(status);
 
     if (salesRes.error) {
       console.error("Erro ao buscar vendas:", salesRes.error);
@@ -102,6 +112,7 @@ export const useVendas = () => {
     loading, setLoading,
     cart, setCart,
     currentUserCommissionPercent,
+    commissionStatus,
     fetchData
   };
 };

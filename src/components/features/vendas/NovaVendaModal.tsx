@@ -48,6 +48,8 @@ interface NovaVendaModalProps {
   pixVal: number;
   remaining: number;
   commissionValue: number;
+  /** texto da faixa mensal ("4 celulares no mês, faltam 1 para 10%") */
+  commissionTierText?: string;
   userRole?: string;
   activeStoreId: string;
   loading: boolean;
@@ -96,6 +98,7 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
   pixVal,
   remaining,
   commissionValue,
+  commissionTierText,
   userRole,
   activeStoreId,
   loading,
@@ -608,26 +611,14 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
             <div className="space-y-1.5">
               <Label className="text-xs flex items-center gap-1">
                 <Percent className="h-3 w-3" /> Comissão (%)
-                {userRole === "vendedor" && (
-                  <span className="ml-1 text-[9px] text-muted-foreground font-normal">(somente admin)</span>
-                )}
+                <span className="ml-1 text-[9px] text-muted-foreground font-normal">(faixa automática)</span>
               </Label>
-              {userRole === "vendedor" ? (
-                <div className="h-10 rounded-md border border-border bg-muted/40 flex items-center px-3 text-sm text-muted-foreground gap-2 cursor-not-allowed">
-                  <Shield className="h-3.5 w-3.5 shrink-0" />
-                  <span>{form.commission_percent}% — definido pelo admin</span>
-                </div>
-              ) : (
-                <Input
-                  type="number"
-                  step="0.5"
-                  min="0"
-                  max="100"
-                  value={form.commission_percent}
-                  onChange={(e) => setForm({ ...form, commission_percent: e.target.value })}
-                  className="h-10"
-                />
-              )}
+              <div className="min-h-10 rounded-md border border-border bg-muted/40 flex items-center px-3 py-1.5 text-sm text-muted-foreground gap-2 cursor-not-allowed">
+                <Shield className="h-3.5 w-3.5 shrink-0" />
+                <span>
+                  {form.commission_percent}% — {commissionTierText || "definida pelas vendas do mês"}
+                </span>
+              </div>
             </div>
           </div>
 

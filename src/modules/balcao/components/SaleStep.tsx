@@ -11,6 +11,7 @@ import { useCustomerManager } from "@/hooks/features/vendas/useCustomerManager";
 import type { useVendas } from "@/hooks/features/vendas/useVendas";
 import { floorDecision } from "@/lib/savingCommission";
 import { useCardRates, useCashFee } from "@/hooks/features/commission/useCommission";
+import { newSaleTierText } from "@/lib/commissionTiers";
 import { createPendingCashEntry } from "@/lib/services/salesService";
 import { computeSaleTotals, registerPhoneSale, validateSale, type PhoneSaleForm } from "@/lib/services/phoneSaleCheckout";
 import { saleTradeBrand, type TradeInHandoff } from "@/lib/tradeinHandoff";
@@ -128,7 +129,7 @@ export function SaleStep({ vendas, customerId, tradeIn, onDone }: Props) {
         products={products} availableProducts={availableProducts} selectedProduct={selectedProduct}
         storeMap={storeMap} bankAccounts={bankAccounts}
         salePrice={t.salePrice} discount={t.discount} salePriceAfterDiscount={t.salePriceAfterDiscount} profit={t.profit}
-        tradeInVal={t.tradeInVal} cashVal={t.cashVal} cardVal={t.cardVal} pixVal={t.pixVal} remaining={t.remaining} commissionValue={t.commissionValue}
+        tradeInVal={t.tradeInVal} cashVal={t.cashVal} cardVal={t.cardVal} pixVal={t.pixVal} remaining={t.remaining} commissionValue={t.commissionValue} commissionTierText={newSaleTierText(vendas.commissionStatus)}
         userRole={userRole ?? undefined} activeStoreId={activeStoreId ?? ""} loading={loading} formatCurrency={formatCurrency}
         currentProfile={currentProfile} user={user}
         selectedCustomer={cm.selectedCustomer} clearCustomer={cm.clearCustomer} customerSalesHistory={cm.customerSalesHistory}

@@ -1,0 +1,43 @@
+import { describe, it, expect } from "vitest";
+import { commissionPercentForCount, nextTier, tierSummary, saleCommissionValue } from "./commissionTiers";
+
+describe("faixas mensais de comissão", () => {
+  it("limites das faixas", () => {
+    expect(commissionPercentForCount(0)).toBe(0);
+    expect(commissionPercentForCount(4)).toBe(0);
+    expect(commissionPercentForCount(5)).toBe(10);
+    expect(commissionPercentForCount(74)).toBe(10);
+    expect(commissionPercentForCount(75)).toBe(12);
+    expect(commissionPercentForCount(84)).toBe(12);
+    expect(commissionPercentForCount(85)).toBe(14);
+    expect(commissionPercentForCount(200)).toBe(14);
+  });
+
+  it("entradas estranhas viram 0 celulares", () => {
+    expect(commissionPercentForCount(-3)).toBe(0);
+    expect(commissionPercentForCount(NaN)).toBe(0);
+    expect(commissionPercentForCount(5.9)).toBe(10);
+  });
+
+  it("próxima faixa e quanto falta", () => {
+    expect(nextTier(0)).toEqual({ at: 5, percent: 10, missing: 5 });
+    expect(nextTier(4)).toEqual({ at: 5, percent: 10, missing: 1 });
+    expect(nextTier(5)).toEqual({ at: 75, percent: 12, missing: 70 });
+    expect(nextTier(84)).toEqual({ at: 85, percent: 14, missing: 1 });
+    expect(nextTier(85)).toBeNull();
+  });
+
+  it("texto da tela", () => {
+    expect(tierSummary(4)).toBe("Faixa automática: 0% (4 celulares no mês) — faltam 1 para 10%");
+    expect(tierSummary(1)).toContain("1 celular no mês");
+    expect(tierSummary(90)).toContain("faixa máxima");
+  });
+
+  it("valor da comissão: lucro x %, nunca negativo", () => {
+    expect(saleCommissionValue(3000, 2000, 10)).toBe(100);
+    expect(saleCommissionValue(3000, 2000, 14)).toBe(140);
+    expect(saleCommissionValue(3000, 2000, 0)).toBe(0);
+    expect(saleCommissionValue(1500, 2000, 12)).toBe(0);
+    expect(saleCommissionValue(2999.99, 2000, 12)).toBe(120);
+  });
+});
