@@ -139,7 +139,9 @@ const Estoque = () => {
     battery_percentage: "",
     needsRepair: false,
     selectedRepairs: [] as string[],
-    notes: ""
+    notes: "",
+    launch_cash_out: false,
+    payment_method: "dinheiro"
   });
 
   const [accForm, setAccForm] = useState({
@@ -220,11 +222,30 @@ const Estoque = () => {
     const initialStatus = form.needsRepair ? "repair" : "in_stock";
 
     const parsedCost = parseFloat(form.cost_price);
+    const noCost = !Number.isFinite(parsedCost) || parsedCost <= 0;
+    if (form.launch_cash_out && noCost) {
+      toast.error("Para lançar a saída no caixa, informe o custo (quanto foi pago).");
+      setLoading(false); return;
+    }
+    // sem custo o lucro dos relatórios e a comissão saem errados: confirma antes de salvar
+    if (noCost && form.product_type === "celular" &&
+        !window.confirm("O custo está R$ 0,00. Sem o custo, o lucro desse aparelho e a comissão da venda saem errados nos relatórios.\n\nSalvar assim mesmo?")) {
+      setLoading(false); return;
+    }
+    let registerId: string | null = null;
+    if (form.launch_cash_out) {
+      const { data: register } = (await supabase.from("cash_registers" as any).select("id").eq("store_id", activeStoreId).eq("status", "open").eq("opened_by", user.id).maybeSingle()) as any;
+      if (!register) {
+        toast.error("Não há caixa aberto para esta loja! Abra o caixa antes de lançar a saída.");
+        setLoading(false); return;
+      }
+      registerId = register.id;
+    }
     const { data, error } = await supabase.from("products").insert({
       name: form.name, brand: form.brand, model: form.model,
       imei: form.imei || null, serial_number: form.serial_number || null,
-      cost_price: parsedCost,
-      original_cost_price: parsedCost,
+      cost_price: noCost ? 0 : parsedCost,
+      original_cost_price: noCost ? 0 : parsedCost,
       sale_price: form.sale_price ? parseFloat(form.sale_price) : null,
       store_id: activeStoreId, created_by: user.id,
       product_type: form.product_type, condition: form.condition,
@@ -242,6 +263,20 @@ const Estoque = () => {
       await supabase.from("product_history" as any).insert({
         product_id: data.id, action: "Entrada inicial", new_cost: data.cost_price, created_by: user.id,
       });
+
+      if (form.launch_cash_out && registerId) {
+        const desc = `Compra de aparelho: ${form.name}${form.imei ? ` (IMEI ${form.imei})` : ""}`;
+        const { error: cashErr } = await supabase.from("cash_entries" as any).insert({
+          cash_register_id: registerId, store_id: activeStoreId, type: "saida", amount: parsedCost,
+          description: desc, payment_method: form.payment_method, confirmed: true, created_by: user.id, reference_id: data.id,
+        } as any);
+        const { error: txErr } = await supabase.from("transactions").insert({
+          type: "expense_pj", amount: parsedCost, net_amount: parsedCost, description: desc,
+          category: "Compra de aparelhos", store_id: activeStoreId, product_id: data.id, created_by: user.id,
+          expected_settlement_date: new Date().toISOString(), reconciled: true,
+        } as any);
+        if (cashErr || txErr) toast.error("Aparelho cadastrado, mas a saída no caixa falhou: " + (cashErr?.message || txErr?.message));
+      }
 
       if (form.needsRepair && form.selectedRepairs.length > 0) {
         // Criar o registro de reparo pendente associado
@@ -265,7 +300,7 @@ const Estoque = () => {
 
       toast.success(form.needsRepair ? "Aparelho cadastrado e enviado para Reparo!" : "Aparelho cadastrado!");
       setDialogOpen(false);
-      setForm({ name: "", brand: "iPhone", model: "", imei: "", serial_number: "", cost_price: "", sale_price: "", store_id: "", product_type: "celular", condition: "used", color: "", capacity: "", battery_percentage: "", needsRepair: false, selectedRepairs: [], notes: "" });
+      setForm({ name: "", brand: "iPhone", model: "", imei: "", serial_number: "", cost_price: "", sale_price: "", store_id: "", product_type: "celular", condition: "used", color: "", capacity: "", battery_percentage: "", needsRepair: false, selectedRepairs: [], notes: "", launch_cash_out: false, payment_method: "dinheiro" });
       fetchData();
     }
     setLoading(false);
