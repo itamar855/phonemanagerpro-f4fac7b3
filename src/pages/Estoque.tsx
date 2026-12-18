@@ -673,6 +673,11 @@ const Estoque = () => {
   });
 
   const inStock = filteredProducts.filter((p) => p.status === "in_stock");
+  // alerta só para admin/dono: celular sem custo distorce lucro e comissão
+  const isOwnerView = userRole === "admin" || userRole === "dono";
+  const noCostPhones = isOwnerView ? products.filter((p) => p.product_type === "celular" && Number(p.cost_price || 0) <= 0) : [];
+  const noCostInStock = noCostPhones.filter((p) => p.status === "in_stock" || p.status === "repair");
+  const noCostSold = noCostPhones.filter((p) => p.status === "sold");
   const inRepair = filteredProducts.filter((p) => p.status === "repair");
   const totalInvestedProducts = inStock.reduce((sum, p) => sum + Number(p.cost_price), 0);
   const totalInvestedAcc = filteredAccessories.reduce((sum, a) => sum + Number(a.cost_price) * a.quantity, 0);
@@ -979,6 +984,23 @@ const Estoque = () => {
         </div>
       )}
 
+      {noCostPhones.length > 0 && (
+        <div role="alert" className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
+          <div className="space-y-0.5">
+            <p className="font-semibold text-destructive">
+              {noCostPhones.length} {noCostPhones.length === 1 ? "celular está" : "celulares estão"} com custo R$ 0,00
+            </p>
+            <p className="text-muted-foreground">
+              O lucro e a comissão ficam errados.
+              {noCostInStock.length > 0 && <> Em estoque: <span className="font-medium text-foreground">{noCostInStock.map((p) => `${p.name.trim()}${p.imei ? ` (${p.imei.slice(-4)})` : ""}`).join(", ")}</span>.</>}
+              {noCostSold.length > 0 && <> Já vendidos: {noCostSold.length} (aba Vendidos).</>}
+              {" "}Corrija o custo em Editar.
+            </p>
+          </div>
+        </div>
+      )}
+
       <div className="flex flex-col sm:flex-row gap-2">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -1012,6 +1034,7 @@ const Estoque = () => {
 
         <TabsContent value="aparelhos" className="mt-4 space-y-3">
           <AparelhosTable
+            showNoCost={isOwnerView}
             inStock={inStock}
             form={form}
             setForm={setForm}

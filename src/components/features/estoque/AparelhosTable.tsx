@@ -58,6 +58,8 @@ interface AparelhosTableProps {
   setJustification: (j: string) => void;
   setDeleteDialogOpen: (open: boolean) => void;
   repairCostsMap?: Map<string, number>;
+  /** admin/dono: marca celular sem custo */
+  showNoCost?: boolean;
 }
 
 export const AparelhosTable: React.FC<AparelhosTableProps> = ({
@@ -66,7 +68,7 @@ export const AparelhosTable: React.FC<AparelhosTableProps> = ({
   setTransferProduct, setTransferDialogOpen, setRepairProduct, setRepairModalOpen,
   setDefectsProduct, setDefectsList, setCustomDefect, setDefectsDialogOpen,
   openEditProduct, setDeleteId, setDeleteType, setJustification, setDeleteDialogOpen,
-  repairCostsMap = new Map(),
+  repairCostsMap = new Map(), showNoCost = false,
 }) => {
   return (
     <>
@@ -336,6 +338,9 @@ export const AparelhosTable: React.FC<AparelhosTableProps> = ({
                           <div className="text-right">
                             <p className="text-[10px] text-muted-foreground">Custo Total</p>
                             <p className="font-display font-bold text-sm">{formatCurrency(totalCost)}</p>
+                            {totalCost <= 0 && p.product_type === "celular" && showNoCost && (
+                              <p className="mt-0.5 inline-flex items-center gap-1 rounded bg-destructive/10 px-1.5 py-0.5 text-[10px] font-semibold text-destructive"><AlertTriangle className="h-3 w-3" aria-hidden="true" />Sem custo</p>
+                            )}
                             {repairCost > 0 && (
                               <p className="text-[10px] text-muted-foreground font-medium">
                                 Base: {formatCurrency(baseDeviceCost)} <span className="text-emerald-500 font-bold">+{formatCurrency(repairCost)}</span>
