@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, expect, it, vi } from "vitest";
 import {
-  buildFinalNotes, computeSaleTotals, computeSettlement, registerPhoneSale, tradeInDetailLine, tradeInDevicesOf, validateSale,
+  buildFinalNotes, computeSaleTotals, computeSettlement, registerPhoneSale, tradeInCapacity, tradeInDetailLine, tradeInDevicesOf, tradeInExtraColumns, validateSale,
   type CheckoutDeps, type PhoneSaleForm, type SaleProduct,
 } from "./phoneSaleCheckout";
 
@@ -173,6 +173,29 @@ describe("fechamento da venda", () => {
     const up = calls.find((c) => c.table === "products" && c.op === "update" && c.payload?.status === "in_stock")!;
     expect(up.payload).toMatchObject({ cost_price: 1500, original_cost_price: 1500, sale_price: null, store_id: "s1" });
     expect(calls.find((c) => c.table === "sales" && c.op === "insert")!.payload.trade_in_product_id).toBe("velho");
+  });
+
+  it("troca leva cor, capacidade, bateria, série e observações para o estoque", async () => {
+    const { db, calls } = fakeDb(okSaleResponder);
+    await run(baseForm({ has_trade_in: true, payment_cash: "1500", trade_in_devices: [{ name: "iPhone 11 64 GB", imei: "999", value: "1500", color: " Preto ", capacity: "64", battery_percentage: "87", serial_number: "F2L", notes: "tela riscada" }] }), deps(db));
+    const novo = calls.find((c) => c.table === "products" && c.op === "insert")!.payload;
+    expect(novo).toMatchObject({ color: "Preto", capacity: "64GB", battery_percentage: 87, serial_number: "F2L", notes: "tela riscada" });
+  });
+
+  it("troca com IMEI que já está em estoque não fecha a venda", async () => {
+    const { db, calls } = fakeDb((c) => (c.table === "products" && c.op === "select" && c.filters.some(([k]) => k === "imei") ? { data: { id: "velho", name: "iPhone 11", status: "in_stock" } } : okSaleResponder(c)));
+    const r = await run(baseForm({ has_trade_in: true, payment_cash: "1500", trade_in_devices: [{ name: "iPhone 11", imei: "999", value: "1500" }] }), deps(db));
+    expect(r.ok).toBe(false);
+    expect((r as any).message).toContain("já está no estoque");
+    expect(calls.some((c) => c.table === "sales" && c.op === "insert")).toBe(false);
+  });
+
+  it("capacidade: normaliza o digitado e tenta achar no nome", () => {
+    expect(tradeInCapacity({ name: "x", capacity: "128" })).toBe("128GB");
+    expect(tradeInCapacity({ name: "x", capacity: "1tb" })).toBe("1TB");
+    expect(tradeInCapacity({ name: "iPhone 13 128 GB" })).toBe("128GB");
+    expect(tradeInCapacity({ name: "iPhone 13" })).toBeNull();
+    expect(tradeInExtraColumns({ name: "iPhone", value: "1", battery_percentage: "150" })).toEqual({});
   });
 
   it("várias trocas: só a primeira vira trade_in_product_id; a soma vai em trade_in_value", async () => {

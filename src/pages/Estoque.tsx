@@ -27,6 +27,8 @@ import { EmReparoTab } from "@/components/features/estoque/EmReparoTab";
 import { ProductHistoryDialog } from "@/components/features/estoque/ProductHistoryDialog";
 import { ProductDefectsDialog } from "@/components/features/estoque/ProductDefectsDialog";
 import { ProductTransferDialog } from "@/components/features/estoque/ProductTransferDialog";
+import { ImeiDuplicateDialog } from "@/components/features/estoque/ImeiDuplicateDialog";
+import { findProductByImei, isDuplicateImeiError, type ImeiOwner } from "@/lib/imeiLookup";
 import { ProductEditDialog } from "@/components/features/estoque/ProductEditDialog";
 import { ProductDeleteDialog } from "@/components/features/estoque/ProductDeleteDialog";
 import { AccessoryModal } from "@/components/features/estoque/AccessoryModal";
@@ -198,10 +200,22 @@ const Estoque = () => {
 
   useEffect(() => { fetchData(); }, [activeStoreId]);
 
+  // aviso de IMEI repetido (popup)
+  const [dupImei, setDupImei] = useState<{ imei: string; owner: ImeiOwner | null } | null>(null);
+  const warnDuplicateImei = async (imei: string, excludeId?: string) => {
+    setDupImei({ imei, owner: await findProductByImei(supabase, imei, excludeId) });
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
     setLoading(true);
+
+    const typedImei = form.imei.trim();
+    if (typedImei) {
+      const owner = await findProductByImei(supabase, typedImei);
+      if (owner) { setDupImei({ imei: typedImei, owner }); setLoading(false); return; }
+    }
 
     const initialStatus = form.needsRepair ? "repair" : "in_stock";
 
@@ -222,7 +236,8 @@ const Estoque = () => {
     } as any).select().single();
     
     if (error) {
-      toast.error(error.message.includes("imei") ? "IMEI já cadastrado!" : error.message);
+      if (isDuplicateImeiError(error)) await warnDuplicateImei(typedImei);
+      else toast.error(error.message);
     } else if (data) {
       await supabase.from("product_history" as any).insert({
         product_id: data.id, action: "Entrada inicial", new_cost: data.cost_price, created_by: user.id,
@@ -660,6 +675,11 @@ const Estoque = () => {
     if (!editProduct || !user) return;
     if (!editForm.justification) { toast.error("Informe o motivo da alteração!"); return; }
     setLoading(true);
+    const typedEditImei = editForm.imei.trim();
+    if (typedEditImei && typedEditImei !== (editProduct.imei ?? "")) {
+      const owner = await findProductByImei(supabase, typedEditImei, editProduct.id);
+      if (owner) { setDupImei({ imei: typedEditImei, owner }); setLoading(false); return; }
+    }
     const oldCost = Number(editProduct.cost_price);
     const newCost = parseFloat(editForm.cost_price);
     const updatePayload = {
@@ -680,7 +700,8 @@ const Estoque = () => {
     const { error } = await supabase.from("products").update(updatePayload as any).eq("id", editProduct.id);
 
     if (error) {
-      toast.error(error.message);
+      if (isDuplicateImeiError(error)) await warnDuplicateImei(typedEditImei, editProduct.id);
+      else toast.error(error.message);
     } else {
       logAction("UPDATE_RECORD", "products", editProduct.id, editProduct, { ...updatePayload, justification: editForm.justification }, editForm.store_id);
       if (oldCost !== newCost) {
@@ -1146,6 +1167,8 @@ const Estoque = () => {
         loading={loading}
       />
       
+      <ImeiDuplicateDialog imei={dupImei?.imei ?? null} owner={dupImei?.owner ?? null} onClose={() => setDupImei(null)} />
+
       <DeviceRepairModal
         product={repairProduct}
         isOpen={repairModalOpen}

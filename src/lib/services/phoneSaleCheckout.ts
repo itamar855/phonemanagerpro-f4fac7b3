@@ -12,6 +12,36 @@ export interface TradeInDeviceInput {
   imei?: string;
   value: string | number;
   evaluation_id?: string;
+  /** dados que vão junto para o estoque */
+  color?: string;
+  capacity?: string;
+  battery_percentage?: string | number;
+  serial_number?: string;
+  notes?: string;
+}
+
+/** "128" -> "128GB"; "1tb" -> "1TB"; vazio -> tenta achar no nome ("iPhone 13 128 GB"). */
+export function tradeInCapacity(device: Pick<TradeInDeviceInput, "capacity" | "name">): string | null {
+  const raw = (device.capacity ?? "").trim().toUpperCase().replace(/\s+/g, "");
+  if (raw) return /(GB|TB)$/.test(raw) ? raw : `${raw}GB`;
+  const m = (device.name ?? "").toUpperCase().match(/(\d{2,4})\s?(GB|TB)(?![A-Z])/);
+  return m ? `${m[1]}${m[2]}` : null;
+}
+
+/** Dados extras do aparelho de troca como colunas do estoque (só o que foi informado). */
+export function tradeInExtraColumns(device: TradeInDeviceInput): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const color = device.color?.trim();
+  if (color) out.color = color;
+  const capacity = tradeInCapacity(device);
+  if (capacity) out.capacity = capacity;
+  const battery = parseInt(String(device.battery_percentage ?? ""), 10);
+  if (Number.isFinite(battery) && battery >= 0 && battery <= 100) out.battery_percentage = battery;
+  const serial = device.serial_number?.trim();
+  if (serial) out.serial_number = serial;
+  const notes = device.notes?.trim();
+  if (notes) out.notes = notes;
+  return out;
 }
 
 /** Campos do formulário de venda que o fechamento usa. */
@@ -201,9 +231,15 @@ export async function registerPhoneSale(input: CheckoutInput, deps: CheckoutDeps
     let currentProductId: string | null = null;
     const historyNote = `Aparelho recebido como troca na venda do produto ${product.name}`;
 
+    if (existingTradeIn?.status === "in_stock") {
+      return { ok: false, message: `O IMEI ${device.imei} já está no estoque${existingTradeIn.name ? ` (${existingTradeIn.name})` : ""}. Confira o aparelho da troca antes de fechar a venda.` };
+    }
+
+    const extra = tradeInExtraColumns(device);
+
     if (existingTradeIn) {
       const { data: updatedTip, error: tiErr } = await db.from("products")
-        .update({ status: "in_stock", cost_price: deviceVal, original_cost_price: deviceVal, store_id: storeId, sale_price: null })
+        .update({ ...extra, status: "in_stock", cost_price: deviceVal, original_cost_price: deviceVal, store_id: storeId, sale_price: null })
         .eq("id", existingTradeIn.id).select("id").maybeSingle();
       if (tiErr) return { ok: false, message: tiErr.message };
       currentProductId = updatedTip?.id || existingTradeIn.id;
@@ -213,7 +249,7 @@ export async function registerPhoneSale(input: CheckoutInput, deps: CheckoutDeps
         model: device.model || "N/A", imei: device.imei || null,
         cost_price: deviceVal, original_cost_price: deviceVal,
         store_id: storeId, created_by: userId, status: "in_stock",
-        product_type: "celular", condition: "used",
+        product_type: "celular", condition: "used", ...extra,
       }).select("id").single();
       if (tiErr) return { ok: false, message: tiErr.message };
       currentProductId = tip.id;
