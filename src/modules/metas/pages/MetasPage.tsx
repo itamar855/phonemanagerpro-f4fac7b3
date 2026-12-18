@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { MetricField } from "../components/MetricField";
+import { PersonHeader } from "../components/PersonHeader";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { CurrencyInput } from "@/components/ui/currency-input";
@@ -127,26 +129,20 @@ export default function MetasPage() {
           const mine = types.filter((t) => t.active && t.profile === p.profile);
           return (
             <div key={p.user_id} className="space-y-1">
-              <h3 className="text-sm font-bold">{p.name} <span className="text-xs font-normal uppercase text-muted-foreground">{p.profile}</span></h3>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <PersonHeader name={p.name} role={p.profile} sub={`${mine.length} ${mine.length === 1 ? "meta" : "metas"} para definir`} />
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {mine.map((t) => {
                   const k = `${p.user_id}|${t.id}`;
                   const d = deriveTargets(Number(vals[k] || 0), month);
                   return (
-                    <label key={t.id} className="space-y-1 text-xs">
-                      <span className="block text-muted-foreground">{t.name} (mês)</span>
+                    <MetricField key={t.id} name={`${t.name} (mês)`} unit={t.unit} auto={t.source !== "manual"}
+                      hint={Number(vals[k]) > 0 ? `semana ${fmtValue(d.weekly, t.unit)} · dia ${fmtValue(d.daily, t.unit)}` : undefined}>
                       {t.unit === "money" ? (
                         <CurrencyInput value={vals[k] ?? ""} onChange={(e) => setVals((s) => ({ ...s, [k]: e.target.value }))} className="h-11 text-base" />
                       ) : (
-                        <Input type="number" inputMode="decimal" min="0" value={vals[k] ?? ""}
-                          onChange={(e) => setVals((s) => ({ ...s, [k]: e.target.value }))} className="h-11 text-base" />
+                        <Input type="number" inputMode="decimal" min="0" value={vals[k] ?? ""} onChange={(e) => setVals((s) => ({ ...s, [k]: e.target.value }))} className="h-11 text-base" />
                       )}
-                      {Number(vals[k]) > 0 && (
-                        <span className="block text-xs text-muted-foreground">
-                          semana {fmtValue(d.weekly, t.unit)} · dia {fmtValue(d.daily, t.unit)}
-                        </span>
-                      )}
-                    </label>
+                    </MetricField>
                   );
                 })}
               </div>

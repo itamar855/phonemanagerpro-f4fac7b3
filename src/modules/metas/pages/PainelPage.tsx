@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { AlertTriangle } from "lucide-react";
 import { listParts } from "../api/pecas";
 import { summarizeParts, ALERT_DAYS } from "../lib/pecas";
+import { PersonHeader } from "../components/PersonHeader";
 import { GoalRow } from "../components/GoalRow";
 import { ProgressRing } from "../components/ProgressRing";
 import { RotinaResumo } from "../components/RotinaResumo";
@@ -108,22 +109,23 @@ export default function PainelPage() {
         const patent = withGoal.length ? patentFromPct(overall) : null;
         const stRot = stats(p);
         return (
-          <Card key={p.user_id} className="space-y-2 p-3">
-            <div className="flex items-baseline justify-between gap-2">
-              <h2 className="font-display text-sm font-bold">{p.name}</h2>
-              <span className="flex items-center gap-2 text-xs uppercase text-muted-foreground">
-                {withGoal.length > 0 && <span className="normal-case tabular-nums">{overall.toFixed(0)}% da meta</span>}
-                {patent && <span className={cn("rounded-full border px-2 py-0.5 normal-case", patent.badgeClass)}>{patent.icon} {patent.label}</span>}
-                {p.profile === "dono" ? "adm" : p.profile}
-              </span>
-            </div>
+          <Card key={p.user_id} className="space-y-3 p-4">
+            <PersonHeader
+              as="h2" name={p.name} role={p.profile} self={p.user_id === userId}
+              sub={withGoal.length > 0 ? `${withGoal.length} ${withGoal.length === 1 ? "meta" : "metas"} no mês` : undefined}
+              progress={withGoal.length > 0 ? { pct: overall, label: `${overall.toFixed(0)}% da meta` } : undefined}
+              actions={patent && <span className={cn("rounded-full border px-2 py-0.5 text-xs", patent.badgeClass)}>{patent.icon} {patent.label}</span>}
+            />
             {rows.length === 0 && p.profile !== "dono" && <p className="text-sm text-muted-foreground">Sem tipos de meta para este perfil.</p>}
             {rows.some((r) => r.monthly > 0) && (
-              <div className="flex flex-wrap justify-around gap-2 rounded-lg bg-muted/30 p-2" aria-label="Resumo das metas">
-                {rows.filter((r) => r.monthly > 0).map(({ t, pace }) => (
-                  <div key={t.id} className="flex w-20 flex-col items-center gap-0.5 text-center">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4" aria-label="Resumo das metas">
+                {rows.filter((r) => r.monthly > 0).map(({ t, pace, done, monthly }) => (
+                  <div key={t.id} className="flex items-center gap-2.5 rounded-xl border border-border/60 bg-muted/20 p-2.5">
                     <ProgressRing pct={pace.pct} label={t.name} size={52} />
-                    <span className="text-xs leading-tight text-muted-foreground">{t.name}</span>
+                    <div className="min-w-0">
+                      <p className="line-clamp-2 text-xs font-medium leading-tight">{t.name}</p>
+                      <p className="mt-0.5 text-xs tabular-nums text-muted-foreground"><b className="text-foreground">{fmtValue(done, t.unit)}</b> / {fmtValue(monthly, t.unit)}</p>
+                    </div>
                   </div>
                 ))}
               </div>

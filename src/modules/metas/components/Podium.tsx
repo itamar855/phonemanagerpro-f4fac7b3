@@ -1,8 +1,8 @@
 import { Crown } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { avatarTone, initials } from "../lib/people";
 import type { Ranked } from "../lib/ranking";
 
-const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
 const tone = (pct: number) => (pct >= 100 ? "text-emerald-600 dark:text-emerald-400" : pct >= 70 ? "text-amber-600 dark:text-amber-400" : "text-red-600 dark:text-red-400");
 
 function Spot({ p, place, me }: { p: Ranked; place: 1 | 2 | 3; me: boolean }) {
@@ -10,7 +10,7 @@ function Spot({ p, place, me }: { p: Ranked; place: 1 | 2 | 3; me: boolean }) {
   return (
     <div className={cn("flex flex-1 flex-col items-center gap-1 rounded-2xl border p-3 text-center", first ? "border-amber-500/60 bg-amber-500/10 sm:-mt-3 sm:pb-6" : "border-border/60 bg-muted/30", me && "ring-2 ring-primary")}>
       <span className="flex items-center gap-1 text-xs font-semibold text-muted-foreground">{first && <Crown className="h-4 w-4 text-amber-500" aria-hidden="true" />}{place}º</span>
-      <span className={cn("flex items-center justify-center rounded-full border-2 font-bold", first ? "h-14 w-14 border-amber-500 text-lg" : "h-11 w-11 border-border text-sm")} aria-hidden="true">{initials(p.name)}</span>
+      <span className={cn("flex items-center justify-center rounded-full border-2 font-bold", first ? "h-14 w-14 border-amber-500 text-lg" : "h-11 w-11 border-border text-sm", avatarTone(p.name))} aria-hidden="true">{initials(p.name)}</span>
       <span className="line-clamp-2 text-sm font-semibold leading-tight">{p.name}{me && " (você)"}</span>
       <span className={cn("text-lg font-bold tabular-nums", tone(p.pct))}>{p.pct.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%</span>
       <span className="text-xs text-muted-foreground">{p.detail}</span>
