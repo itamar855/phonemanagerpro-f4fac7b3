@@ -1,5 +1,6 @@
 import { osExecutorId } from "@/lib/osExecutor";
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef } from "react";
+import { sameRows } from "@/lib/sameRows";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/contexts/AuthContext";
@@ -126,6 +127,11 @@ const Relatorios = () => {
   useEffect(() => {
     if (activeStoreId && !isAdmin) setStoreId(activeStoreId);
   }, [activeStoreId, isAdmin]);
+
+  const profilesRef = useRef(profiles);
+  profilesRef.current = profiles;
+  const storesRef = useRef(stores);
+  storesRef.current = stores;
 
   const profileMap = useMemo(() => new Map(profiles.map(p => [p.user_id, p.display_name ?? p.user_id])), [profiles]);
   const storeMap = useMemo(() => new Map(stores.map(s => [s.id, s])), [stores]);
@@ -381,10 +387,13 @@ const Relatorios = () => {
     const roles = (rolesRes.data ?? []) as any[];
     const roleMap = new Map(roles.map((r: any) => [r.user_id, r]));
     const allAccTx = (accTxRes.data ?? []) as any[];
-    const activeProfiles = (profsRes.data && profsRes.data.length > 0) ? profsRes.data : profiles;
-    const activeStores = (storesRes.data && storesRes.data.length > 0) ? storesRes.data : stores;
-    if (profsRes.data && profsRes.data.length > 0) setProfiles(profsRes.data);
-    if (storesRes.data && storesRes.data.length > 0) setStores(storesRes.data);
+    // profiles/stores entram por ref e só viram estado se mudaram de fato: antes, cada busca trocava o
+    // array, isso recriava fetchRanking e o efeito da aba o rodava de novo (sincronizando em loop).
+    const activeProfiles = (profsRes.data && profsRes.data.length > 0) ? profsRes.data : profilesRef.current;
+    const activeStores = (storesRes.data && storesRes.data.length > 0) ? storesRes.data : storesRef.current;
+    if (profsRes.data && profsRes.data.length > 0 && !sameRows(profilesRef.current, profsRes.data, "user_id", "display_name")) setProfiles(profsRes.data);
+    if (storesRes.data && storesRes.data.length > 0 && !sameRows(storesRef.current, storesRes.data, "id", "name")) setStores(storesRes.data);
+    const nameOf = new Map<string, string>(activeProfiles.map((p: any) => [p.user_id, p.display_name ?? p.user_id]));
 
     const { settledSaleIds: sSaleIds, settledOsIds: sOsIds } = settledIdsRes;
     setSettledSaleIds(sSaleIds);
@@ -494,7 +503,7 @@ const Relatorios = () => {
         const role = roleMap.get(uid)?.role || "vendedor";
         stats[uid] = {
           uid,
-          nome: profileMap.get(uid) ?? "Usuário",
+          nome: nameOf.get(uid) ?? "Usuário",
           role,
           totalVendas: 0,
           qtdVendas: 0,
@@ -559,7 +568,7 @@ const Relatorios = () => {
     const sorted = Object.values(stats).sort((a, b) => b.totalVendas - a.totalVendas);
     setRanking(sorted);
     setComissoes(sorted.filter(s => s.comissoes > 0).sort((a, b) => b.comissoes - a.comissoes));
-  }, [rankPeriod, storeId, rankCustomStart, rankCustomEnd, rankSpecificDay, profileMap, isAdmin, activeStoreId, profiles, stores]);
+  }, [rankPeriod, storeId, rankCustomStart, rankCustomEnd, rankSpecificDay, isAdmin, activeStoreId]);
 
   const fetchLeads = useCallback(async () => {
     const { start, end } = getPeriodDates(period, customStart, customEnd, specificDay);
