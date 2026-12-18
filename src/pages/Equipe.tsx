@@ -467,9 +467,11 @@ const Equipe = () => {
                       step="0.1" 
                       min="0" 
                       max="100" 
-                      value={editSalesCommission} 
-                      onChange={e => setEditSalesCommission(e.target.value)} 
-                      className="h-10 bg-background" 
+                      value={editSalesCommission}
+                      onChange={e => setEditSalesCommission(e.target.value)}
+                      disabled
+                      title="A comissão de vendas de celular agora é automática, por faixa mensal (0% / 10% / 12% / 14%)"
+                      className="h-10 bg-background"
                     />
                   </div>
                   <div className="space-y-1.5">

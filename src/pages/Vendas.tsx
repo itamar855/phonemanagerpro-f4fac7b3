@@ -46,6 +46,7 @@ import {
 import { createPendingCashEntry, formatDescription } from "@/lib/services/salesService";
 import { floorDecision } from "@/lib/savingCommission";
 import { useCardRates, useCashFee } from "@/hooks/features/commission/useCommission";
+import { newSaleTierText } from "@/lib/commissionTiers";
 import { computeSaleTotals, registerPhoneSale } from "@/lib/services/phoneSaleCheckout";
 import { readTradeInHandoff, saleTradeBrand } from "@/lib/tradeinHandoff";
 // Note: cash_register_id is now delegated to salesService.ts to keep this component clean.
@@ -63,8 +64,11 @@ const Vendas = () => {
     pdvSales, setPdvSales,
     loading, setLoading,
     currentUserCommissionPercent,
+    commissionStatus,
     fetchData
   } = useVendas();
+  // com esta venda: celulares do mês + 1
+  const commissionTierText = newSaleTierText(commissionStatus);
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [notaLoading, setNotaLoading] = useState<string | null>(null);
@@ -859,6 +863,7 @@ const Vendas = () => {
             pixVal={pixVal}
             remaining={remaining}
             commissionValue={commissionValue}
+            commissionTierText={commissionTierText}
             userRole={userRole}
             activeStoreId={activeStoreId}
             loading={loading}
