@@ -1,4 +1,5 @@
 import { osExecutorId } from "@/lib/osExecutor";
+import { commissionOwner } from "@/lib/commissionTiers";
 import React, { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -217,7 +218,7 @@ export const CommissionPayoutModal: React.FC<CommissionPayoutModalProps> = ({
         .from("sales")
         .select("*, products(*)")
         .eq("store_id", selectedStoreId)
-        .eq("created_by", selectedUserId)
+        .or(`seller_id.eq.${selectedUserId},and(seller_id.is.null,created_by.eq.${selectedUserId})`)
         .gte("created_at", startBuf)
         .lte("created_at", endBuf),
       supabase
@@ -434,9 +435,9 @@ export const CommissionPayoutModal: React.FC<CommissionPayoutModalProps> = ({
 
     const items: PendingCommissionItem[] = [];
 
-    // 1. Vendas pendentes (CANONICAL_SALES_COMMISSION_OWNER = created_by)
+    // 1. Vendas pendentes (dono = vendedor da venda, senão quem lançou)
     effectiveSales.forEach((s) => {
-      if (s.created_by === selectedUserId && s.store_id === selectedStoreId) {
+      if (commissionOwner(s) === selectedUserId && s.store_id === selectedStoreId) {
         if (!settledSaleIds.has(s.id)) {
           const commVal = Number(s.commission_value || 0);
           if (commVal > 0) {

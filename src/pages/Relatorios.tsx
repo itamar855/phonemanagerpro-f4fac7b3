@@ -1,6 +1,7 @@
 import { osExecutorId } from "@/lib/osExecutor";
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { sameRows } from "@/lib/sameRows";
+import { commissionOwner } from "@/lib/commissionTiers";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/contexts/AuthContext";
@@ -519,21 +520,22 @@ const Relatorios = () => {
       }
     };
     
-    // CANONICAL_SALES_COMMISSION_OWNER = created_by
-    sales.forEach((s: any) => { 
-      ensure(s.created_by); 
-      stats[s.created_by].totalVendas += Number(s.sale_price); 
-      stats[s.created_by].qtdVendas++; 
-      const p: any = productMap.get(s.product_id); 
-      stats[s.created_by].lucro += Number(s.sale_price) - Number(p?.cost_price || 0); 
+    // dono da comissão = vendedor da venda (seller_id), senão quem lançou (created_by)
+    sales.forEach((s: any) => {
+      const owner = commissionOwner(s);
+      ensure(owner);
+      stats[owner].totalVendas += Number(s.sale_price);
+      stats[owner].qtdVendas++;
+      const p: any = productMap.get(s.product_id);
+      stats[owner].lucro += Number(s.sale_price) - Number(p?.cost_price || 0);
       const comm = Number(s.commission_value || 0);
-      stats[s.created_by].comissoes += comm; 
-      stats[s.created_by].comissoesVendas += comm;
+      stats[owner].comissoes += comm;
+      stats[owner].comissoesVendas += comm;
 
       if (sSaleIds.has(s.id)) {
-        stats[s.created_by].comissoesLiquidadas += comm;
+        stats[owner].comissoesLiquidadas += comm;
       } else {
-        stats[s.created_by].comissoesPendentes += comm;
+        stats[owner].comissoesPendentes += comm;
       }
     });
 
@@ -721,7 +723,7 @@ const Relatorios = () => {
     // Top sellers
     const sellerMap: Record<string, number> = {};
     (sales as any[]).forEach((s: any) => {
-      const uid = s.created_by;
+      const uid = commissionOwner(s);
       sellerMap[uid] = (sellerMap[uid] || 0) + Number(s.sale_price);
     });
     const topSellers = Object.entries(sellerMap)

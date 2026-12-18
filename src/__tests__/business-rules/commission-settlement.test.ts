@@ -47,7 +47,8 @@ interface BankAccount {
 interface Sale {
   id: string;
   store_id: string;
-  created_by: string; // CANONICAL_SALES_COMMISSION_OWNER
+  created_by: string; // quem lançou
+  seller_id?: string | null; // vendedor da venda: dono da comissão quando existe
   sale_price: number;
   discount: number;
   commission_percent: number;
@@ -376,8 +377,8 @@ function executeSettleCommissionsRPC(
         throw new Error(`STORE_MISMATCH: Venda ${sid} pertence a outra loja`);
       }
 
-      // CANONICAL_SALES_COMMISSION_OWNER = created_by
-      if (sale.created_by !== payload.user_id) {
+      // dono = vendedor da venda (seller_id), senão quem lançou (created_by)
+      if ((sale.seller_id ?? sale.created_by) !== payload.user_id) {
         throw new Error(`OWNER_MISMATCH: Venda ${sid} pertence a outro colaborador`);
       }
 

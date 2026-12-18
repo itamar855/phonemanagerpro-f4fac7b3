@@ -54,6 +54,14 @@ export interface CommissionMonthStatus {
   commission_on_sales: boolean;
 }
 
+/**
+ * Dono da comissão de uma venda: o vendedor da venda (seller_id) e, sem ele, quem lançou (created_by).
+ * Mesma regra do banco: COALESCE(seller_id, created_by).
+ */
+export function commissionOwner(sale: { seller_id?: string | null; created_by?: string | null }): string {
+  return (sale.seller_id || sale.created_by || "") as string;
+}
+
 /** Comissão (R$) de uma venda, no mesmo cálculo do banco: lucro x %, mínimo 0, 2 casas. */
 export function saleCommissionValue(salePrice: number, costPrice: number, percent: number): number {
   const v = ((Number(salePrice) || 0) - (Number(costPrice) || 0)) * percent / 100;

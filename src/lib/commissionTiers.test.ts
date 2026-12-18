@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { commissionPercentForCount, nextTier, tierSummary, saleCommissionValue } from "./commissionTiers";
+import { commissionPercentForCount, nextTier, tierSummary, saleCommissionValue, commissionOwner } from "./commissionTiers";
 
 describe("faixas mensais de comissão", () => {
   it("limites das faixas", () => {
@@ -31,6 +31,14 @@ describe("faixas mensais de comissão", () => {
     expect(tierSummary(4)).toBe("Faixa automática: 0% (4 celulares no mês) — faltam 1 para 10%");
     expect(tierSummary(1)).toContain("1 celular no mês");
     expect(tierSummary(90)).toContain("faixa máxima");
+  });
+
+  it("dono da comissão: vendedor da venda, senão quem lançou", () => {
+    expect(commissionOwner({ seller_id: "gaby", created_by: "admin" })).toBe("gaby");
+    expect(commissionOwner({ seller_id: null, created_by: "admin" })).toBe("admin");
+    expect(commissionOwner({ created_by: "admin" })).toBe("admin");
+    expect(commissionOwner({ seller_id: "", created_by: "admin" })).toBe("admin");
+    expect(commissionOwner({})).toBe("");
   });
 
   it("valor da comissão: lucro x %, nunca negativo", () => {
