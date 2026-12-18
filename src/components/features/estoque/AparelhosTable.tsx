@@ -187,6 +187,35 @@ export const AparelhosTable: React.FC<AparelhosTableProps> = ({
                   <CurrencyInput value={form.sale_price} onChange={(e) => setForm({ ...form, sale_price: e.target.value })} placeholder="3500.00" className="h-10" />
                 </div>
               </div>
+              <div className="border border-border/80 rounded-xl p-3.5 space-y-3 bg-muted/20">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <Label className="text-xs font-bold text-foreground cursor-pointer" htmlFor="device-cash-out-toggle">Lançar saída no caixa (comprei este aparelho)</Label>
+                    <p className="text-[10px] text-muted-foreground">Registra o valor do custo como saída no caixa aberto e como despesa</p>
+                  </div>
+                  <input
+                    id="device-cash-out-toggle"
+                    type="checkbox"
+                    checked={!!form.launch_cash_out}
+                    onChange={(e) => setForm({ ...form, launch_cash_out: e.target.checked })}
+                    className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary accent-primary cursor-pointer"
+                  />
+                </div>
+                {form.launch_cash_out && (
+                  <div className="space-y-1.5 animate-in fade-in-50 duration-200">
+                    <Label className="text-xs">Forma de Pagamento</Label>
+                    <Select value={form.payment_method} onValueChange={(v) => setForm({ ...form, payment_method: v })}>
+                      <SelectTrigger className="h-10"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="dinheiro">Dinheiro</SelectItem>
+                        <SelectItem value="pix">PIX</SelectItem>
+                        <SelectItem value="cartao_debito">Cartão de Débito</SelectItem>
+                        <SelectItem value="cartao_credito">Cartão de Crédito</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+              </div>
               <div className="space-y-1.5 grayscale opacity-60 pointer-events-none">
                 <Label className="text-xs">Loja (Vinculada à Loja Ativa)</Label>
                 <Input value={storeMap.get(activeStoreId || "") || ""} readOnly className="h-10" />
