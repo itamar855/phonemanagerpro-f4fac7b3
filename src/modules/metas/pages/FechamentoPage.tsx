@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { MetricField } from "../components/MetricField";
+import { PersonHeader } from "../components/PersonHeader";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { CurrencyInput } from "@/components/ui/currency-input";
@@ -119,32 +121,21 @@ export default function FechamentoPage() {
         const mine = types.filter((t) => t.active && t.profile === p.profile);
         return (
           <Card key={p.user_id} className="space-y-2 p-3">
-            <h3 className="font-display text-sm font-bold">{p.name} <span className="text-xs font-normal uppercase text-muted-foreground">{p.profile}</span></h3>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <PersonHeader name={p.name} role={p.profile} self={p.user_id === userId} sub={`${mine.length} ${mine.length === 1 ? "métrica" : "métricas"} do dia`} />
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {mine.map((t) => {
                 const k = `${p.user_id}|${t.id}`;
                 const a = autoMap.get(`${k}|${date}`);
                 return (
-                  <label key={t.id} className="space-y-1 text-xs">
-                    <span className="block text-muted-foreground">{t.name}</span>
+                  <MetricField key={t.id} name={t.name} unit={t.unit} auto={t.source !== "manual"}
+                    hint={t.source === "manual" ? "lançamento manual" : `sistema: ${a ?? 0}`}
+                    warn={drifts.has(k) ? `⚠ mudou: conferido com ${entries.find((e) => e.user_id === p.user_id && e.goal_type_id === t.id)?.auto_value ?? 0}, agora ${a ?? 0}` : undefined}>
                     {t.unit === "money" ? (
                       <CurrencyInput value={vals[k] ?? ""} onChange={(e) => setVals((s) => ({ ...s, [k]: e.target.value }))} className="h-11 text-base" />
                     ) : (
-                      <Input
-                        type="number" inputMode="decimal" step="1" min="0"
-                        value={vals[k] ?? ""} onChange={(e) => setVals((s) => ({ ...s, [k]: e.target.value }))}
-                        className="h-11 text-base"
-                      />
+                      <Input type="number" inputMode="decimal" step="1" min="0" value={vals[k] ?? ""} onChange={(e) => setVals((s) => ({ ...s, [k]: e.target.value }))} className="h-11 text-base" />
                     )}
-                    <span className="block text-xs text-muted-foreground">
-                      {t.source === "manual" ? "lançamento manual" : `sistema: ${a ?? 0}`}
-                    </span>
-                    {drifts.has(k) && (
-                      <span className="block text-xs font-semibold text-amber-700 dark:text-amber-400">
-                        ⚠ mudou: conferido com {entries.find((e) => e.user_id === p.user_id && e.goal_type_id === t.id)?.auto_value ?? 0}, agora {a ?? 0}
-                      </span>
-                    )}
-                  </label>
+                  </MetricField>
                 );
               })}
             </div>
