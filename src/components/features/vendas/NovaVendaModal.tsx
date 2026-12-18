@@ -22,6 +22,9 @@ import { NegotiationCard } from "./NegotiationCard";
 import { CommissionSummary } from "./CommissionSummary";
 import { listPrice } from "@/lib/savingCommission";
 import { ProductPicker } from "./ProductPicker";
+import { supabase } from "@/integrations/supabase/client";
+import { ImeiDuplicateDialog } from "@/components/features/estoque/ImeiDuplicateDialog";
+import { findProductByImei, type ImeiOwner } from "@/lib/imeiLookup";
 import { CustomerPicker } from "@/components/features/customers/CustomerPicker";
 
 interface NovaVendaModalProps {
@@ -122,6 +125,7 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
   setNewCustomerForm,
   handleCreateCustomer,
 }) => {
+  const [dupImei, setDupImei] = React.useState<{ imei: string; owner: ImeiOwner | null } | null>(null);
   const cardRates = useCardRates(selectedProduct?.store_id).data ?? {};
   const refFee = useCashFee(selectedProduct?.store_id).data ?? null;
   const formEl = (
@@ -435,10 +439,76 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
                           devices[index].imei = e.target.value;
                           setForm({ ...form, trade_in_devices: devices });
                         }}
+                        onBlur={async (e) => {
+                          const typed = e.target.value.trim();
+                          if (!typed) return;
+                          const owner = await findProductByImei(supabase, typed);
+                          if (owner) setDupImei({ imei: typed, owner });
+                        }}
                         placeholder="Opcional"
                         className="h-10 bg-background"
                       />
                     </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">Cor</Label>
+                      <Input
+                        value={device.color ?? ""}
+                        onChange={(e) => {
+                          const devices = [...(form.trade_in_devices || [])];
+                          devices[index].color = e.target.value;
+                          setForm({ ...form, trade_in_devices: devices });
+                        }}
+                        placeholder="Ex: Preto"
+                        className="h-10 bg-background"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">Capacidade</Label>
+                      <Input
+                        value={device.capacity ?? ""}
+                        onChange={(e) => {
+                          const devices = [...(form.trade_in_devices || [])];
+                          devices[index].capacity = e.target.value;
+                          setForm({ ...form, trade_in_devices: devices });
+                        }}
+                        placeholder="Ex: 128GB"
+                        className="h-10 bg-background"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">Bateria (%)</Label>
+                      <Input
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        max={100}
+                        value={device.battery_percentage ?? ""}
+                        onChange={(e) => {
+                          const devices = [...(form.trade_in_devices || [])];
+                          devices[index].battery_percentage = e.target.value;
+                          setForm({ ...form, trade_in_devices: devices });
+                        }}
+                        placeholder="Ex: 87"
+                        className="h-10 bg-background"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Observações do aparelho</Label>
+                    <Input
+                      value={device.notes ?? ""}
+                      onChange={(e) => {
+                        const devices = [...(form.trade_in_devices || [])];
+                        devices[index].notes = e.target.value;
+                        setForm({ ...form, trade_in_devices: devices });
+                      }}
+                      placeholder="Riscos, tela trocada, caixa, carregador..."
+                      className="h-10 bg-background"
+                    />
                   </div>
 
                   <div className="space-y-1.5">
@@ -661,6 +731,7 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
           >
             {loading ? "Registrando..." : "Registrar Venda"}
           </Button>
+          <ImeiDuplicateDialog imei={dupImei?.imei ?? null} owner={dupImei?.owner ?? null} onClose={() => setDupImei(null)} />
         </form>
   );
 
