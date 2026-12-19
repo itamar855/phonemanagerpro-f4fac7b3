@@ -315,6 +315,15 @@ const Vendas = () => {
       if (!result.ok) { toast.error(result.message); return; }
 
       toast.success("Venda registrada! Confirme o recebimento no caixa.");
+      // o banco recalcula a comissão logo após gravar: relê para mostrar o valor certo
+      if (result.sale?.id) {
+        const { data: fresh } = await supabase.from("sales").select("commission_value, commission_percent").eq("id", result.sale.id).maybeSingle();
+        if (fresh && Number(fresh.commission_value) >= 0) {
+          toast.success(`Você ganhou ${formatCurrency(Number(fresh.commission_value))} nesta venda`, {
+            description: `Faixa ${Number(fresh.commission_percent)}% do lucro. Veja o mês em Minha comissão.`,
+          });
+        }
+      }
       {
         const faltam = [!result.sale?.customer_phone && "telefone", !result.sale?.customer_cpf && "CPF"].filter(Boolean).join(" e ");
         if (faltam) toast.warning(`Atenção: a venda ficou sem ${faltam} da cliente. Complete o cadastro para sair na nota.`);
