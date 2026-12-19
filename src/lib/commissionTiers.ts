@@ -67,3 +67,24 @@ export function saleCommissionValue(salePrice: number, costPrice: number, percen
   const v = ((Number(salePrice) || 0) - (Number(costPrice) || 0)) * percent / 100;
   return Math.max(0, Math.round(v * 100) / 100);
 }
+
+export interface PhoneTierProjection {
+  /** celulares já vendidos no mês, sem esta venda */
+  count: number;
+  /** faixa hoje */
+  percentNow: number;
+  /** faixa depois desta venda (conta ela) */
+  percentAfter: number;
+  /** esta venda faz subir de faixa: as vendas do mês também passam a valer a faixa nova */
+  crossing: boolean;
+  next: { at: number; percent: number; missing: number } | null;
+}
+
+/** Faixa de celular que a venda em andamento vai ter, e o que falta para a próxima. */
+export function phoneTierProjection(status: CommissionMonthStatus | null | undefined): PhoneTierProjection | null {
+  if (!status || status.commission_on_sales === false) return null;
+  const count = Math.max(0, Math.floor(Number(status.phone_count) || 0));
+  const percentNow = commissionPercentForCount(count);
+  const percentAfter = commissionPercentForCount(count + 1);
+  return { count, percentNow, percentAfter, crossing: percentAfter > percentNow, next: nextTier(count + 1) };
+}

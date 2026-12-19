@@ -81,3 +81,28 @@ describe("faixa de comissão de acessórios", () => {
     expect(computeAccessoryCommissions(txs)[0].total).toBe(1);
   });
 });
+
+import { accessorySaleGain } from "./accessoryCommission";
+describe("o que uma venda de acessório rende", () => {
+  it("venda comum numa faixa: percentual sobre o valor", () => {
+    const g = accessorySaleGain(6000, 100);
+    expect(g).toMatchObject({ percentBefore: 2, percentAfter: 2, gain: 2, crossing: false });
+  });
+  it("venda que faz subir de faixa leva junto o salto nas vendas anteriores", () => {
+    const g = accessorySaleGain(4800, 300); // 4.800 (0%) + 300 = 5.100 (2%)
+    expect(g.crossing).toBe(true);
+    expect(g.percentAfter).toBe(2);
+    expect(g.gain).toBe(102);
+  });
+  it("abaixo da primeira faixa não rende nada e mostra quanto falta", () => {
+    const g = accessorySaleGain(1000, 200);
+    expect(g.gain).toBe(0);
+    expect(g.next).toEqual({ at: 5000, percent: 2, missing: 3800 });
+  });
+  it("faixa máxima: sem próxima", () => {
+    expect(accessorySaleGain(25000, 500)).toMatchObject({ gain: 20, next: null });
+  });
+  it("entradas inválidas viram zero", () => {
+    expect(accessorySaleGain(NaN, -5)).toMatchObject({ monthTotalAfter: 0, gain: 0 });
+  });
+});

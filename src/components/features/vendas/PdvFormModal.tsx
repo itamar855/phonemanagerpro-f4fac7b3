@@ -6,6 +6,7 @@ import { CurrencyInput } from "@/components/ui/currency-input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Trash2, Search, Zap, FileText, Tag } from "lucide-react";
+import { AccessoryGainCard } from "./AccessoryGainCard";
 
 type Accessory = { id: string; store_id: string; name: string; category: string; brand: string | null; quantity: number; cost_price: number; sale_price: number | null };
 type CartItem = { acc: Accessory; qty: number; price: number };
@@ -237,6 +238,12 @@ export const PdvFormModal: React.FC<PdvFormModalProps> = ({
                     <Input value={pdvPayment.cpfCnpj} onChange={e => setPdvPayment({ ...pdvPayment, cpfCnpj: e.target.value })} placeholder="000.000.000-00" className="h-9" />
                   </div>
                 </div>
+                <AccessoryGainCard
+                  storeId={activeStoreId === "all" ? pdvPayment.store_id : activeStoreId}
+                  sellerId={pdvPayment.seller_id}
+                  sellerName={sellers.find((x) => x.id === pdvPayment.seller_id)?.name}
+                  saleAmount={cartTotal}
+                />
                 <div className="grid grid-cols-3 gap-2">
                   {[["cash","Dinheiro"], ["card","Cartão"], ["pix","PIX"]].map(([k, l]) => (
                     <div key={k} className="space-y-1">

@@ -49,3 +49,25 @@ describe("faixas mensais de comissão", () => {
     expect(saleCommissionValue(2999.99, 2000, 12)).toBe(120);
   });
 });
+
+import { phoneTierProjection } from "./commissionTiers";
+describe("faixa projetada da venda de celular", () => {
+  it("4 no mês: esta venda é a 5ª e sobe para 10%", () => {
+    expect(phoneTierProjection({ phone_count: 4, percent: 0, commission_on_sales: true })).toEqual({
+      count: 4, percentNow: 0, percentAfter: 10, crossing: true, next: { at: 75, percent: 12, missing: 70 },
+    });
+  });
+  it("2 no mês: continua 0% e faltam 2 depois desta", () => {
+    const p = phoneTierProjection({ phone_count: 2, percent: 0, commission_on_sales: true })!;
+    expect(p.crossing).toBe(false);
+    expect(p.percentAfter).toBe(0);
+    expect(p.next?.missing).toBe(2);
+  });
+  it("faixa máxima não tem próxima", () => {
+    expect(phoneTierProjection({ phone_count: 90, percent: 14, commission_on_sales: true })?.next).toBeNull();
+  });
+  it("sem comissão de vendas no cadastro ou sem dado: nada para mostrar", () => {
+    expect(phoneTierProjection({ phone_count: 9, percent: 0, commission_on_sales: false })).toBeNull();
+    expect(phoneTierProjection(null)).toBeNull();
+  });
+});
