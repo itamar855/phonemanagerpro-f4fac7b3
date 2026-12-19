@@ -3,21 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Tag } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { computeAccessoryCommissions, type AccessoryTx } from "@/lib/accessoryCommission";
+import { computeAccessoryCommissions, monthBoundsBrasilia, type AccessoryTx } from "@/lib/accessoryCommission";
 const formatCurrency = (v: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v);
-
-// Mês atual no fuso de Brasília (a faixa é mensal)
-function monthBoundsBrasilia(now = new Date()) {
-  const ymd = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
-  const [y, m] = ymd.split("-").map(Number);
-  const next = m === 12 ? { y: y + 1, m: 1 } : { y, m: m + 1 };
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return {
-    from: `${y}-${pad(m)}-01T00:00:00-03:00`,
-    to: `${next.y}-${pad(next.m)}-01T00:00:00-03:00`,
-    label: new Date(`${y}-${pad(m)}-15T12:00:00-03:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "America/Sao_Paulo" }),
-  };
-}
 
 interface Props { storeId: string; /** sem o mapa, o cartão busca os nomes sozinho (uso na tela de Performance) */ profileMap?: Map<string, string>; userId?: string | null }
 

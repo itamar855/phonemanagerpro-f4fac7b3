@@ -76,3 +76,46 @@ export function computeAccessoryCommissions(txs: AccessoryTx[]): AccessoryCommis
     })
     .sort((a, b) => b.total - a.total);
 }
+
+export interface AccessorySaleGain {
+  monthTotalBefore: number;
+  monthTotalAfter: number;
+  percentBefore: number;
+  percentAfter: number;
+  /** quanto esta venda acrescenta à comissão do mês (inclui o salto de faixa nas vendas anteriores) */
+  gain: number;
+  /** a venda faz a pessoa subir de faixa */
+  crossing: boolean;
+  next: { at: number; percent: number; missing: number } | null;
+}
+
+/** O que UMA venda de acessório rende: a comissão do mês com ela menos a comissão do mês sem ela. */
+export function accessorySaleGain(monthTotal: number, saleAmount: number): AccessorySaleGain {
+  const before = money(Math.max(0, Number(monthTotal) || 0));
+  const sale = money(Math.max(0, Number(saleAmount) || 0));
+  const after = money(before + sale);
+  const percentBefore = accessoryPercentForTotal(before);
+  const percentAfter = accessoryPercentForTotal(after);
+  return {
+    monthTotalBefore: before,
+    monthTotalAfter: after,
+    percentBefore,
+    percentAfter,
+    gain: money((after * percentAfter) / 100 - (before * percentBefore) / 100),
+    crossing: percentAfter > percentBefore,
+    next: nextAccessoryTier(after),
+  };
+}
+
+/** Limites do mês atual no fuso de Brasília (a faixa é mensal). */
+export function monthBoundsBrasilia(now = new Date()) {
+  const ymd = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  const [y, m] = ymd.split("-").map(Number);
+  const next = m === 12 ? { y: y + 1, m: 1 } : { y, m: m + 1 };
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return {
+    from: `${y}-${pad(m)}-01T00:00:00-03:00`,
+    to: `${next.y}-${pad(next.m)}-01T00:00:00-03:00`,
+    label: new Date(`${y}-${pad(m)}-15T12:00:00-03:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "America/Sao_Paulo" }),
+  };
+}

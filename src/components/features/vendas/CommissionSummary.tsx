@@ -2,12 +2,13 @@
 import { Coins, PiggyBank, Smartphone, TrendingUp } from "lucide-react";
 import { useCardRates, useCashFee, useMyCommissionRule } from "@/hooks/features/commission/useCommission";
 import { commissionOn, saleSaving } from "@/lib/savingCommission";
+import type { PhoneTierProjection } from "@/lib/commissionTiers";
 
 const money = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-export function CommissionSummary({ storeId, base, final, cardPart, installments, saleCommission, salePercent }: {
+export function CommissionSummary({ storeId, base, final, cardPart, installments, saleCommission, salePercent, tier }: {
   storeId?: string | null; base: number; final: number; cardPart: number; installments: number;
-  saleCommission: number; salePercent: number;
+  saleCommission: number; salePercent: number; tier?: PhoneTierProjection | null;
 }) {
   const refFee = useCashFee(storeId).data ?? null;
   const rates = useCardRates(storeId).data ?? {};
@@ -35,6 +36,15 @@ export function CommissionSummary({ storeId, base, final, cardPart, installments
           <div className="bg-primary transition-all" style={{ width: `${pctSale}%` }} />
           <div className="bg-emerald-500 transition-all" style={{ width: `${100 - pctSale}%` }} />
         </div>
+      )}
+
+      {tier && (
+        <p className="rounded-lg bg-card/70 px-3 py-2 text-xs text-muted-foreground">
+          {tier.crossing
+            ? <span className="font-medium text-emerald-600 dark:text-emerald-400">Este é o seu celular nº {tier.count + 1} do mês: você sobe para a faixa de {tier.percentAfter}% e as vendas do mês também passam a valer.</span>
+            : <>Celular nº {tier.count + 1} do mês · faixa de {tier.percentAfter}%.</>}
+          {tier.next && !tier.crossing ? ` Faltam ${tier.next.missing} para ${tier.next.percent}%.` : tier.next ? ` Depois, faltam ${tier.next.missing} para ${tier.next.percent}%.` : " Faixa máxima."}
+        </p>
       )}
 
       <ul className="space-y-2 text-sm">

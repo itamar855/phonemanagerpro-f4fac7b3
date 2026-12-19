@@ -20,6 +20,7 @@ import { Customer } from "./types";
 import { useCardRates, useCashFee } from "@/hooks/features/commission/useCommission";
 import { NegotiationCard } from "./NegotiationCard";
 import { CommissionSummary } from "./CommissionSummary";
+import type { PhoneTierProjection } from "@/lib/commissionTiers";
 import { listPrice } from "@/lib/savingCommission";
 import { ProductPicker } from "./ProductPicker";
 import { supabase } from "@/integrations/supabase/client";
@@ -53,6 +54,7 @@ interface NovaVendaModalProps {
   commissionValue: number;
   /** texto da faixa mensal ("4 celulares no mês, faltam 1 para 10%") */
   commissionTierText?: string;
+  commissionTier?: PhoneTierProjection | null;
   userRole?: string;
   activeStoreId: string;
   loading: boolean;
@@ -102,6 +104,7 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
   remaining,
   commissionValue,
   commissionTierText,
+  commissionTier,
   userRole,
   activeStoreId,
   loading,
@@ -694,7 +697,7 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
 
           {selectedProduct && (
             <CommissionSummary storeId={selectedProduct.store_id} base={Number(selectedProduct.sale_price) || 0} final={salePriceAfterDiscount}
-              cardPart={cardVal} installments={parseInt(form.installments) || 1} saleCommission={commissionValue} salePercent={parseFloat(form.commission_percent) || 0} />
+              cardPart={cardVal} installments={parseInt(form.installments) || 1} saleCommission={commissionValue} salePercent={parseFloat(form.commission_percent) || 0} tier={commissionTier} />
           )}
 
           <div className="space-y-1.5">
