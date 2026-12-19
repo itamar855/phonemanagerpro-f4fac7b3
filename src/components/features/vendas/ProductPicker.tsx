@@ -35,7 +35,8 @@ export function ProductPicker({ products, storeName, value, onChange }: Props) {
   const manyStores = useMemo(() => new Set(products.map((p) => p.store_id)).size > 1, [products]);
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    // modal: a lista fica em portal fora do diálogo da venda; sem isso o diálogo trava a rolagem (roda do mouse e toque) da lista
+    <Popover open={open} onOpenChange={setOpen} modal>
       <PopoverTrigger asChild>
         <Button type="button" variant="outline" role="combobox" aria-expanded={open} className="h-11 w-full justify-between px-3 font-normal">
           <span className="flex min-w-0 items-center gap-2">
@@ -45,10 +46,10 @@ export function ProductPicker({ products, storeName, value, onChange }: Props) {
           <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" aria-hidden="true" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[--radix-popover-trigger-width] min-w-[280px] p-0" align="start">
+      <PopoverContent className="w-[--radix-popover-trigger-width] min-w-[280px] p-0" align="start" onWheel={(e) => e.stopPropagation()} onTouchMove={(e) => e.stopPropagation()}>
         <Command filter={(v, search) => (v.toLowerCase().includes(search.toLowerCase().trim()) ? 1 : 0)}>
           <CommandInput placeholder="Buscar por nome ou IMEI" />
-          <CommandList className="max-h-[320px]">
+          <CommandList className="max-h-[min(320px,50dvh)] overflow-y-auto overscroll-contain touch-pan-y">
             <CommandEmpty>Nenhum aparelho encontrado.</CommandEmpty>
             {products.map((p) => (
               <CommandItem key={p.id} value={`${p.name} ${p.brand ?? ""} ${p.imei ?? ""} ${details(p).join(" ")}`} onSelect={() => { onChange(p.id); setOpen(false); }}
