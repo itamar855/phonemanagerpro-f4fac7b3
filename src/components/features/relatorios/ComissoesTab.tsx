@@ -30,6 +30,7 @@ import {
 import { formatCurrency, formatPct, exportComissoesPDF, exportCSV } from "./relatorioPdf";
 import { RankBadge, PeriodSelect, ExportBtns } from "./types";
 import { CommissionPayoutModal } from "./CommissionPayoutModal";
+import { AccessoryCommissionCard } from "./AccessoryCommissionCard";
 import {
   fetchSettlementItems,
   generateSettlementReceiptPDF,
@@ -270,6 +271,8 @@ export const ComissoesTab: React.FC<ComissoesTabProps> = ({
           </CardContent>
         </Card>
       </div>
+
+      <AccessoryCommissionCard storeId={storeId} profileMap={profileMap} isAdmin={isAdmin} userId={user?.id} />
 
       {/* Listagem de Colaboradores */}
       <Card className="border-border/50">
