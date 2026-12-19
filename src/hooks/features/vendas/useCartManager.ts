@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import { createPendingCashEntry } from "@/lib/services/salesService";
 import { formatPhoneBr, normalizePhoneBr } from "@/utils/phoneBr";
 import { accessorySellerMetadata, resolveAccessorySeller, type SellerOption } from "@/lib/accessorySeller";
+import { accessorySaleGain } from "@/lib/accessoryCommission";
+import { fetchAccessoryMonthTotal } from "@/hooks/features/commission/useAccessoryMonth";
 import { gerarNotaFiscalInterna, type NotaFiscalData } from "@/utils/notaFiscalInterna";
 
 type Accessory = { id: string; store_id: string; name: string; category: string; brand: string | null; quantity: number; cost_price: number; sale_price: number | null };
@@ -74,6 +76,8 @@ export const useCartManager = (
     isPdvSubmitting.current = true;
     setLoading(true);
     try {
+      // quanto a pessoa já vendeu no mês, para avisar o que esta venda rendeu de comissão (não trava a venda se falhar)
+      const monthBefore = await fetchAccessoryMonthTotal(storeToUse, seller.id).catch(() => null);
       // 1. Validar e atualizar estoque de cada item no banco de dados
       for (const item of cart) {
         const { data: currentAcc, error: fetchErr } = await supabase
@@ -213,7 +217,16 @@ export const useCartManager = (
         }
       }
 
-      toast.success("Venda rápida registrada!"); setPdvOpen(false); resetPdv(); fetchData();
+      if (monthBefore != null) {
+        const g = accessorySaleGain(monthBefore, cartTotal);
+        const first = seller.name.split(" ")[0];
+        toast.success(`Venda registrada! ${first} ganhou ${formatCurrency(g.gain)}`, {
+          description: `Faixa ${g.percentAfter}% · acessórios no mês: ${formatCurrency(g.monthTotalAfter)}${g.crossing ? " · subiu de faixa" : ""}`,
+        });
+      } else {
+        toast.success("Venda rápida registrada!");
+      }
+      setPdvOpen(false); resetPdv(); fetchData();
     } catch (err: any) { 
       toast.error(err.message || "Erro"); 
     } finally {

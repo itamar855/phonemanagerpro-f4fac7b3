@@ -46,6 +46,7 @@ const BalcaoModule = lazy(() => import("./modules/balcao"));
 const PedidosModule = lazy(() => import("./modules/pedidos"));
 // link público da avaliação de troca (cliente sem login)
 const AvaliacaoTrocaPublica = lazy(() => import("./modules/troca/public/AvaliacaoPublicaPage"));
+const MinhaComissao = lazy(() => import("./pages/MinhaComissao"));
 const Privacidade = lazy(() => import("./pages/Privacidade"));
 const Termos = lazy(() => import("./pages/Termos"));
 const IntegracaoInstagram = lazy(() => import("./pages/IntegracaoInstagram"));
@@ -99,6 +100,7 @@ const App = () => (
                 <Route path="/equipe" element={<ProtectedRoute><Equipe /></ProtectedRoute>} />
                 <Route path="/clientes" element={<ProtectedRoute><Clientes /></ProtectedRoute>} />
                 <Route path="/relatorios" element={<ProtectedRoute><Relatorios /></ProtectedRoute>} />
+                <Route path="/minha-comissao" element={<ProtectedRoute><Suspense fallback={<ModuleFallback />}><MinhaComissao /></Suspense></ProtectedRoute>} />
                 <Route path="/ranking" element={<ProtectedRoute><Ranking /></ProtectedRoute>} />
                 <Route path="/caixa" element={<ProtectedRoute><Caixa /></ProtectedRoute>} />
                 <Route path="/configuracoes" element={<ProtectedRoute><Configuracoes /></ProtectedRoute>} />
