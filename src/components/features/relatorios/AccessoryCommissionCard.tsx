@@ -19,10 +19,10 @@ function monthBoundsBrasilia(now = new Date()) {
   };
 }
 
-interface Props { storeId: string; profileMap: Map<string, string>; isAdmin: boolean; userId?: string | null }
+interface Props { storeId: string; profileMap: Map<string, string>; userId?: string | null }
 
 /** Faixa de comissão de acessórios no mês: quanto cada vendedor(a) vendeu, a faixa e a comissão estimada. Só mostra, não paga. */
-export const AccessoryCommissionCard: React.FC<Props> = ({ storeId, profileMap, isAdmin, userId }) => {
+export const AccessoryCommissionCard: React.FC<Props> = ({ storeId, profileMap, userId }) => {
   const b = monthBoundsBrasilia();
   const q = useQuery({
     queryKey: ["comissao-acessorios", storeId, b.from],
@@ -39,7 +39,7 @@ export const AccessoryCommissionCard: React.FC<Props> = ({ storeId, profileMap, 
     },
   });
 
-  const rows = computeAccessoryCommissions(q.data ?? []).filter((r) => isAdmin || r.uid === userId);
+  const rows = computeAccessoryCommissions(q.data ?? []);
 
   return (
     <Card className="border-border/50">
@@ -47,7 +47,7 @@ export const AccessoryCommissionCard: React.FC<Props> = ({ storeId, profileMap, 
         <CardTitle className="font-display text-sm flex items-center gap-2">
           <Tag className="h-4 w-4 text-primary" aria-hidden="true" /> Acessórios: faixa do mês <span className="text-xs font-normal capitalize text-muted-foreground">({b.label})</span>
         </CardTitle>
-        <p className="text-xs text-muted-foreground">Abaixo de R$ 5 mil: 0% · a partir de R$ 5 mil: 2% · R$ 10 mil: 3% · R$ 20 mil: 4%. A faixa vale para todas as vendas do mês, sobre o valor vendido. Estimativa: o pagamento ainda é feito por fora.</p>
+        <p className="text-xs text-muted-foreground">Abaixo de R$ 5 mil: 0% · a partir de R$ 5 mil: 2% · R$ 10 mil: 3% · R$ 20 mil: 4%. A faixa vale para todas as vendas do mês, sobre o valor vendido. A equipe toda vê o andamento de todo mundo. Estimativa: o pagamento ainda é feito por fora.</p>
       </CardHeader>
       <CardContent>
         {q.isLoading ? (
@@ -59,9 +59,9 @@ export const AccessoryCommissionCard: React.FC<Props> = ({ storeId, profileMap, 
         ) : (
           <ul className="space-y-2">
             {rows.map((r) => (
-              <li key={r.uid} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/50 p-3 text-sm">
+              <li key={r.uid} className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm ${r.uid === userId ? "border-primary/50 bg-primary/5" : "border-border/50"}`}>
                 <div className="min-w-0">
-                  <p className="truncate font-semibold">{profileMap.get(r.uid) ?? "Colaborador"}</p>
+                  <p className="truncate font-semibold">{profileMap.get(r.uid) ?? "Colaborador"}{r.uid === userId && <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">você</span>}</p>
                   <p className="text-xs text-muted-foreground">
                     {formatCurrency(r.total)} em {r.sales} {r.sales === 1 ? "venda" : "vendas"}
                     {r.next ? ` · faltam ${formatCurrency(r.next.missing)} para ${r.next.percent}%` : " · faixa máxima"}
