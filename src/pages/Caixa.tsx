@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { logAction } from "@/utils/auditLogger";
+import { isSystemOwner } from "@/lib/ownerAccess";
 import { SuppliersTab } from "@/components/features/caixa/SuppliersTab";
 import { convertToWebP, RECEIPT_IMAGE } from "@/utils/imageOptimizer";
 import { openComprovante } from "@/lib/storageHelper";
@@ -1008,16 +1009,20 @@ const Caixa = () => {
     setConfirmDialog(true);
   };
 
+  // só o dono (a conta dele) confirma um lançamento sem comprovante; fica registrado na auditoria
+  const canSkipReceipt = isSystemOwner(user?.id);
+
   const handleConfirmEntry = async (fromDetailDialog = false) => {
     if (!confirmEntry) return;
     const isCash = confirmEntry.payment_method === "dinheiro";
     const filesToUpload = confirmFiles.length > 0 ? confirmFiles : (confirmFile ? [confirmFile] : []);
 
     // Se não for dinheiro em espécie, é obrigatório anexar comprovante
-    if (!isCash && filesToUpload.length === 0) {
+    if (!isCash && filesToUpload.length === 0 && !canSkipReceipt) {
       toast.error("Anexe pelo menos um comprovante para confirmar este lançamento!");
       return;
     }
+    const confirmedWithoutReceipt = !isCash && filesToUpload.length === 0;
 
     setLoading(true);
     const confirmStoreId = (confirmEntry as any).store_id || activeStoreId;
@@ -1051,7 +1056,10 @@ const Caixa = () => {
     if (updateErr) {
       toast.error("Erro ao confirmar lançamento: " + updateErr.message);
     } else {
-      toast.success("Confirmado com sucesso!");
+      toast.success(confirmedWithoutReceipt ? "Confirmado sem comprovante." : "Confirmado com sucesso!");
+      if (confirmedWithoutReceipt) {
+        await logAction("UPDATE_RECORD" as any, "cash_entries", confirmEntry.id, { confirmed: false }, { confirmed: true, sem_comprovante: true, confirmado_por: user?.id }, confirmStoreId);
+      }
       if (fromDetailDialog) {
         setEntryDetailDialog(false);
         setSelectedEntry(null);
@@ -1496,6 +1504,7 @@ const Caixa = () => {
         confirmOrderFile={confirmOrderFile}
         setConfirmOrderFile={setConfirmOrderFile}
         handleConfirmEntry={handleConfirmEntry}
+        canSkipReceipt={canSkipReceipt}
         closeDialog={closeDialog}
         setCloseDialog={setCloseDialog}
         closeForm={closeForm}
@@ -1557,6 +1566,7 @@ const Caixa = () => {
         confirmOrderFile={confirmOrderFile}
         setConfirmOrderFile={setConfirmOrderFile}
         handleConfirmEntry={handleConfirmEntry}
+        canSkipReceipt={canSkipReceipt}
         loading={loading}
         handleOpenFullOs={handleOpenFullOs}
         osModalOpen={osModalOpen}

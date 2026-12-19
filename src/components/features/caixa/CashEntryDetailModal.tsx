@@ -30,6 +30,8 @@ interface CashEntryDetailModalProps {
   confirmOrderFile: File | null;
   setConfirmOrderFile: (file: File | null) => void;
   handleConfirmEntry: (fromDetailModal: boolean) => Promise<void>;
+  /** só o dono confirma sem comprovante */
+  canSkipReceipt?: boolean;
   loading: boolean;
 
   handleOpenFullOs: (order: any) => void;
@@ -61,6 +63,7 @@ export const CashEntryDetailModal: React.FC<CashEntryDetailModalProps> = ({
   confirmOrderFile,
   setConfirmOrderFile,
   handleConfirmEntry,
+  canSkipReceipt = false,
   loading,
 
   handleOpenFullOs,
@@ -451,11 +454,11 @@ export const CashEntryDetailModal: React.FC<CashEntryDetailModalProps> = ({
                       <Label className="text-xs flex items-center justify-between">
                         <span className="flex items-center gap-1">
                           <CreditCard className="h-3 w-3 text-primary" /> Comprovante de Pagamento
-                          {!isCash && <span className="text-destructive">*</span>}
+                          {!isCash && !canSkipReceipt && <span className="text-destructive">*</span>}
                         </span>
-                        {isCash ? (
+                        {isCash || canSkipReceipt ? (
                           <span className="text-[10px] text-emerald-600 font-medium">
-                            (Opcional em dinheiro)
+                            {isCash ? "(Opcional em dinheiro)" : "(Opcional para o dono)"}
                           </span>
                         ) : (
                           <span className="text-[10px] text-muted-foreground">
@@ -495,7 +498,7 @@ export const CashEntryDetailModal: React.FC<CashEntryDetailModalProps> = ({
                     <Button
                       className="w-full h-8 text-xs"
                       onClick={() => handleConfirmEntry(true)}
-                      disabled={loading || (!isCash && currentFilesCount === 0)}
+                      disabled={loading || (!isCash && !canSkipReceipt && currentFilesCount === 0)}
                     >
                       {loading ? "Confirmando..." : "Confirmar Lançamento"}
                     </Button>
