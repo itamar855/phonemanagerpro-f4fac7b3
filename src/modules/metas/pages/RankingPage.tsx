@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { AccessoryCommissionCard } from "@/components/features/relatorios/AccessoryCommissionCard";
 import { listRanking } from "../api/ranking";
 import { Podium } from "../components/Podium";
 import { monthLabel, useMetas } from "../hooks";
@@ -36,6 +37,7 @@ export default function RankingPage() {
           <Podium people={g.people} meId={userId} />
         </Card>
       ))}
+      <AccessoryCommissionCard storeId={storeId} userId={userId} />
       <p className="text-xs text-muted-foreground">O dono/admin não entra no ranking. Este ranking mede cumprimento de meta; o Ranking de patentes e bônus continua separado, no menu Ranking.</p>
     </div>
   );

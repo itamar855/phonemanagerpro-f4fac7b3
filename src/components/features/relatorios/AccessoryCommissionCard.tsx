@@ -4,7 +4,7 @@ import { Tag } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { computeAccessoryCommissions, type AccessoryTx } from "@/lib/accessoryCommission";
-import { formatCurrency } from "./relatorioPdf";
+const formatCurrency = (v: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v);
 
 // Mês atual no fuso de Brasília (a faixa é mensal)
 function monthBoundsBrasilia(now = new Date()) {
@@ -19,7 +19,7 @@ function monthBoundsBrasilia(now = new Date()) {
   };
 }
 
-interface Props { storeId: string; profileMap: Map<string, string>; userId?: string | null }
+interface Props { storeId: string; /** sem o mapa, o cartão busca os nomes sozinho (uso na tela de Performance) */ profileMap?: Map<string, string>; userId?: string | null }
 
 /** Faixa de comissão de acessórios no mês: quanto cada vendedor(a) vendeu, a faixa e a comissão estimada. Só mostra, não paga. */
 export const AccessoryCommissionCard: React.FC<Props> = ({ storeId, profileMap, userId }) => {
@@ -40,12 +40,22 @@ export const AccessoryCommissionCard: React.FC<Props> = ({ storeId, profileMap, 
   });
 
   const rows = computeAccessoryCommissions(q.data ?? []);
+  const uids = rows.map((r) => r.uid);
+  const namesQ = useQuery({
+    queryKey: ["comissao-acessorios-nomes", uids.join(",")],
+    enabled: !profileMap && uids.length > 0,
+    queryFn: async () => {
+      const { data } = await supabase.from("profiles").select("user_id, display_name").in("user_id", uids);
+      return new Map((data ?? []).map((p: { user_id: string; display_name: string | null }) => [p.user_id, p.display_name ?? ""] as [string, string]));
+    },
+  });
+  const names = profileMap ?? namesQ.data;
 
   return (
     <Card className="border-border/50">
       <CardHeader className="pb-2">
         <CardTitle className="font-display text-sm flex items-center gap-2">
-          <Tag className="h-4 w-4 text-primary" aria-hidden="true" /> Acessórios: faixa do mês <span className="text-xs font-normal capitalize text-muted-foreground">({b.label})</span>
+          <Tag className="h-4 w-4 text-primary" aria-hidden="true" /> Acessórios: faixa do mês <span className="text-xs font-normal first-letter:uppercase text-muted-foreground">({b.label})</span>
         </CardTitle>
         <p className="text-xs text-muted-foreground">Abaixo de R$ 5 mil: 0% · a partir de R$ 5 mil: 2% · R$ 10 mil: 3% · R$ 20 mil: 4%. A faixa vale para todas as vendas do mês, sobre o valor vendido. A equipe toda vê o andamento de todo mundo. Estimativa: o pagamento ainda é feito por fora.</p>
       </CardHeader>
@@ -61,7 +71,7 @@ export const AccessoryCommissionCard: React.FC<Props> = ({ storeId, profileMap, 
             {rows.map((r) => (
               <li key={r.uid} className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm ${r.uid === userId ? "border-primary/50 bg-primary/5" : "border-border/50"}`}>
                 <div className="min-w-0">
-                  <p className="truncate font-semibold">{profileMap.get(r.uid) ?? "Colaborador"}{r.uid === userId && <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">você</span>}</p>
+                  <p className="truncate font-semibold">{names?.get(r.uid) || "Colaborador"}{r.uid === userId && <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">você</span>}</p>
                   <p className="text-xs text-muted-foreground">
                     {formatCurrency(r.total)} em {r.sales} {r.sales === 1 ? "venda" : "vendas"}
                     {r.next ? ` · faltam ${formatCurrency(r.next.missing)} para ${r.next.percent}%` : " · faixa máxima"}
