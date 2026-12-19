@@ -272,7 +272,7 @@ export const ComissoesTab: React.FC<ComissoesTabProps> = ({
         </Card>
       </div>
 
-      <AccessoryCommissionCard storeId={storeId} profileMap={profileMap} isAdmin={isAdmin} userId={user?.id} />
+      <AccessoryCommissionCard storeId={storeId} profileMap={profileMap} userId={user?.id} />
 
       {/* Listagem de Colaboradores */}
       <Card className="border-border/50">
