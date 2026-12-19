@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,6 +25,9 @@ interface PdvFormModalProps {
   pdvPayment: any;
   setPdvPayment: (payment: any) => void;
   stores: any[];
+  sellers: { id: string; name: string }[];
+  /** vendedor já marcado ao abrir (vazio para admin/dono) */
+  defaultSellerId: string;
   handlePdvSubmit: (
     gerarNotinha: boolean,
     pdvCash: number,
@@ -57,11 +60,19 @@ export const PdvFormModal: React.FC<PdvFormModalProps> = ({
   pdvPayment,
   setPdvPayment,
   stores,
+  sellers,
+  defaultSellerId,
   handlePdvSubmit,
   loading
 }) => {
   const [discountInput, setDiscountInput] = useState("");
   const [discountType, setDiscountType] = useState<"fixed" | "percent">("fixed");
+
+  // abre com o vendedor padrão (a própria pessoa; admin/dono escolhem)
+  useEffect(() => {
+    if (pdvOpen && !pdvPayment.seller_id && defaultSellerId) setPdvPayment({ ...pdvPayment, seller_id: defaultSellerId });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pdvOpen, defaultSellerId]);
 
   const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
   const rawDiscount = parseFloat(discountInput) || 0;
@@ -202,6 +213,17 @@ export const PdvFormModal: React.FC<PdvFormModalProps> = ({
                   </Select>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
+                  <div className="col-span-2 space-y-1.5">
+                    <Label className="text-xs font-semibold">Vendedor(a) desta venda *</Label>
+                    <Select value={pdvPayment.seller_id || undefined} onValueChange={(v) => setPdvPayment({ ...pdvPayment, seller_id: v })}>
+                      <SelectTrigger className={`h-9 ${pdvPayment.seller_id ? "" : "border-destructive/60"}`} aria-label="Vendedor da venda" aria-required="true">
+                        <SelectValue placeholder="Quem vendeu? Escolha..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {sellers.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
                   <div className="col-span-2 space-y-1.5">
                     <Label htmlFor="pdv-cliente" className="text-xs">Cliente / Empresa (Opcional)</Label>
                     <Input id="pdv-cliente" value={pdvPayment.customer} onChange={e => setPdvPayment({ ...pdvPayment, customer: e.target.value })} placeholder="Nome do cliente/empresa" autoComplete="off" className="h-9" />

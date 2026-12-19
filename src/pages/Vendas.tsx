@@ -27,6 +27,7 @@ import { gerarNotaFiscalInterna, type NotaFiscalData } from "@/utils/notaFiscalI
 import { triggerWebhook } from "@/utils/webhookSender";
 import { logAction } from "@/utils/auditLogger";
 import { useCustomerManager } from "@/hooks/features/vendas/useCustomerManager";
+import { defaultAccessorySeller } from "@/lib/accessorySeller";
 import { useCartManager } from "@/hooks/features/vendas/useCartManager";
 import { useVendas } from "@/hooks/features/vendas/useVendas";
 import { PdvFormModal } from "@/components/features/vendas/PdvFormModal";
@@ -76,7 +77,7 @@ const Vendas = () => {
   const {
     cart, setCart, accSearch, setAccSearch, pdvOpen, setPdvOpen, pdvPayment, setPdvPayment,
     filteredAcc, addToCart, updateCartQty, updateCartPrice, resetPdv, handlePdvSubmit
-  } = useCartManager(accessories, activeStoreId, user, setLoading, fetchData, stores);
+  } = useCartManager(accessories, activeStoreId, user, setLoading, fetchData, stores, profiles.map((p: any) => ({ id: p.user_id, name: p.display_name ?? p.user_id })));
 
   const {
     customerSearch, setCustomerSearch,
@@ -836,6 +837,8 @@ const Vendas = () => {
             pdvPayment={pdvPayment}
             setPdvPayment={setPdvPayment}
             stores={stores}
+            sellers={profiles.map((p: any) => ({ id: p.user_id, name: p.display_name ?? p.user_id }))}
+            defaultSellerId={defaultAccessorySeller(userRole, user?.id)}
             handlePdvSubmit={handlePdvSubmit}
             loading={loading}
           />
