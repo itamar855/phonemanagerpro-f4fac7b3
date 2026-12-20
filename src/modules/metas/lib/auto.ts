@@ -30,6 +30,7 @@ export function autoValueMap(rows: AutoRow[], types: GoalTypeLite[]): Map<string
 
 export const DEFAULT_GOAL_TYPES = [
   { name: "Aparelhos vendidos", unit: "qty", profile: "vendedor", source: "phones_qty" },
+  { name: "Valor vendido em aparelhos", unit: "money", profile: "vendedor", source: "phones_revenue" },
   { name: "Acessórios premium", unit: "money", profile: "vendedor", source: "acc_premium_revenue" },
   { name: "Acessórios normais", unit: "money", profile: "vendedor", source: "acc_normal_revenue" },
   { name: "Serviços fechados", unit: "qty", profile: "vendedor", source: "os_opened_qty" },
@@ -38,6 +39,11 @@ export const DEFAULT_GOAL_TYPES = [
   { name: "Faturamento de serviços", unit: "money", profile: "tecnico", source: "os_done_revenue" },
   { name: "Aparelhos comprados para a loja", unit: "qty", profile: "tecnico", source: "devices_bought_qty" },
 ] as const;
+
+/** Tipos padrão que a loja ainda não tem (compara pela fonte; "Aparelhos vendidos" pelo nome, porque as faixas também são phones_qty). */
+export function missingDefaultTypes(types: { name: string; source: string }[]) {
+  return DEFAULT_GOAL_TYPES.filter((d) => !types.some((t) => t.source === d.source && (d.source !== "phones_qty" || t.name === d.name)));
+}
 
 /** "acc_premium_revenue" -> "acc_premium". Manual não tem detalhe do sistema (null). */
 export function sourceBase(source: string): string | null {

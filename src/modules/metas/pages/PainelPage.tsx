@@ -8,6 +8,9 @@ import { summarizeParts, ALERT_DAYS } from "../lib/pecas";
 import { PersonHeader } from "../components/PersonHeader";
 import { GoalRow } from "../components/GoalRow";
 import { ProgressRing } from "../components/ProgressRing";
+import { CommissionDetail } from "../components/CommissionDetail";
+import { TierGroupCard } from "../components/TierGroupCard";
+import { splitTierRows, tierCard } from "../lib/comissaoDetalhe";
 import { RotinaResumo } from "../components/RotinaResumo";
 import { listChecks, listRoutineAssign, listTasks } from "../api/routine";
 import { defaultRoutineRole, routineStats, type RoutineRole } from "../lib/routine";
@@ -117,9 +120,9 @@ export default function PainelPage() {
               actions={patent && <span className={cn("rounded-full border px-2 py-0.5 text-xs", patent.badgeClass)}>{patent.icon} {patent.label}</span>}
             />
             {rows.length === 0 && p.profile !== "dono" && <p className="text-sm text-muted-foreground">Sem tipos de meta para este perfil.</p>}
-            {rows.some((r) => r.monthly > 0) && (
+            {splitTierRows(rows).others.some((r) => r.monthly > 0) && (
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4" aria-label="Resumo das metas">
-                {rows.filter((r) => r.monthly > 0).map(({ t, pace, done, monthly }) => (
+                {splitTierRows(rows).others.filter((r) => r.monthly > 0).map(({ t, pace, done, monthly }) => (
                   <div key={t.id} className="flex items-center gap-2.5 rounded-xl border border-border/60 bg-muted/20 p-2.5">
                     <ProgressRing pct={pace.pct} label={t.name} size={52} />
                     <div className="min-w-0">
@@ -130,10 +133,20 @@ export default function PainelPage() {
                 ))}
               </div>
             )}
-            {rows.map(({ t, monthly, done, todayV, week, d, pace }) => (
-              <GoalRow key={t.id} type={t} userId={p.user_id} monthly={monthly} done={done} todayV={todayV} week={week} d={d} pace={pace}
-                entries={entries.filter((e) => e.user_id === p.user_id && e.goal_type_id === t.id)} monthFrom={month} today={today} />
-            ))}
+            {(() => {
+              const { tiers, others } = splitTierRows(rows);
+              const goalRow = ({ t, monthly, done, todayV, week, d, pace }: (typeof rows)[number]) => (
+                <GoalRow key={t.id} type={t} userId={p.user_id} monthly={monthly} done={done} todayV={todayV} week={week} d={d} pace={pace}
+                  entries={entries.filter((e) => e.user_id === p.user_id && e.goal_type_id === t.id)} monthFrom={month} today={today} />
+              );
+              return (
+                <>
+                  {tiers.length > 0 && <TierGroupCard card={tierCard(Math.max(...tiers.map((r) => r.done)))}>{tiers.map(goalRow)}</TierGroupCard>}
+                  {others.map(goalRow)}
+                </>
+              );
+            })()}
+            {p.profile === "vendedor" && <CommissionDetail userId={p.user_id} storeId={storeId} showCost={isManager} />}
             {stRot && <RotinaResumo role={stRot.role} month={stRot.month} week={stRot.week} showUnchecked={isManager} />}
           </Card>
         );
