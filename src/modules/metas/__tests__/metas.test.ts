@@ -91,3 +91,19 @@ describe("driftSinceConfirmed", () => {
     expect(driftSinceConfirmed(3, undefined)).toBeNull();
   });
 });
+
+import { missingDefaultTypes, sourceBase } from "../lib/auto";
+describe("tipos padrão que faltam", () => {
+  it("loja só com as faixas de celular: faltam todos os outros, inclusive troca", () => {
+    const m = missingDefaultTypes([{ name: "Celulares vendidos no mês: faixa 10% (5 aparelhos)", source: "phones_qty", profile: "vendedor" }]);
+    expect(m.some((d) => d.source === "devices_traded_qty")).toBe(true);
+    expect(m.some((d) => d.name === "Aparelhos vendidos")).toBe(true);
+  });
+  it("comprados vale por perfil: técnico já tem, vendedor ainda não", () => {
+    const m = missingDefaultTypes([{ name: "Aparelhos comprados para a loja", source: "devices_bought_qty", profile: "tecnico" }]);
+    expect(m.filter((d) => d.source === "devices_bought_qty").map((d) => d.profile)).toEqual(["vendedor"]);
+  });
+  it("devices_traded_qty vira a fonte 'devices_traded' do detalhe", () => {
+    expect(sourceBase("devices_traded_qty")).toBe("devices_traded");
+  });
+});
