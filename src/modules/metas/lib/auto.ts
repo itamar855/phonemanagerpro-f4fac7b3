@@ -38,11 +38,13 @@ export const DEFAULT_GOAL_TYPES = [
   { name: "OS concluídas", unit: "qty", profile: "tecnico", source: "os_done_qty" },
   { name: "Faturamento de serviços", unit: "money", profile: "tecnico", source: "os_done_revenue" },
   { name: "Aparelhos comprados para a loja", unit: "qty", profile: "tecnico", source: "devices_bought_qty" },
+  { name: "Aparelhos comprados para a loja", unit: "qty", profile: "vendedor", source: "devices_bought_qty" },
+  { name: "Aparelhos recebidos em troca", unit: "qty", profile: "vendedor", source: "devices_traded_qty" },
 ] as const;
 
-/** Tipos padrão que a loja ainda não tem (compara pela fonte; "Aparelhos vendidos" pelo nome, porque as faixas também são phones_qty). */
-export function missingDefaultTypes(types: { name: string; source: string }[]) {
-  return DEFAULT_GOAL_TYPES.filter((d) => !types.some((t) => t.source === d.source && (d.source !== "phones_qty" || t.name === d.name)));
+/** Tipos padrão que a loja ainda não tem (compara pela fonte e pelo perfil; "Aparelhos vendidos" pelo nome, porque as faixas também são phones_qty). */
+export function missingDefaultTypes(types: { name: string; source: string; profile?: string }[]) {
+  return DEFAULT_GOAL_TYPES.filter((d) => !types.some((t) => t.source === d.source && (t.profile === undefined || t.profile === d.profile) && (d.source !== "phones_qty" || t.name === d.name)));
 }
 
 /** "acc_premium_revenue" -> "acc_premium". Manual não tem detalhe do sistema (null). */
