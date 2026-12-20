@@ -4,6 +4,7 @@
 // Fica fora da página para o futuro Balcão (simulador + venda) usar o mesmo caminho de dinheiro.
 
 import { saleSaving } from "@/lib/savingCommission";
+import { COST_REQUIRED_MESSAGE, isCostMissing } from "@/lib/saleCost";
 
 export interface TradeInDeviceInput {
   name: string;
@@ -67,7 +68,7 @@ export interface PhoneSaleForm {
   notes: string;
 }
 
-export interface SaleProduct { id?: string; name: string; store_id: string; cost_price?: number | string | null; sale_price?: number | string | null }
+export interface SaleProduct { id?: string; product_type?: string | null; name: string; store_id: string; cost_price?: number | string | null; sale_price?: number | string | null }
 export interface SaleCustomer { id: string; name: string; phone?: string | null; cpf?: string | null; address?: string | null }
 export interface SaleBankAccount {
   id: string;
@@ -188,7 +189,7 @@ export interface CheckoutInput {
   pricing?: { refFeePercent: number; cardRates: Record<number, number> } | null;
 }
 
-export type CheckoutResult = { ok: true; sale: any; message?: undefined } | { ok: false; message: string; sale?: undefined };
+export type CheckoutResult = { ok: true; sale: any; message?: undefined; code?: undefined } | { ok: false; message: string; sale?: undefined; code?: "COST_REQUIRED" };
 
 /**
  * Registra a venda: cliente, entrada das trocas no estoque, baixa do aparelho, venda, transações,
@@ -198,6 +199,8 @@ export type CheckoutResult = { ok: true; sale: any; message?: undefined } | { ok
 export async function registerPhoneSale(input: CheckoutInput, deps: CheckoutDeps): Promise<CheckoutResult> {
   const { db } = deps;
   const { userId, product, form, selectedCustomer, customerSearch, bankAccounts } = input;
+  // sem custo a comissão (sobre o lucro) sai errada: não deixa fechar, em qualquer tela que venda celular
+  if (isCostMissing(product)) return { ok: false, code: "COST_REQUIRED", message: COST_REQUIRED_MESSAGE };
   const t = computeSaleTotals(form, product);
   const { discount, tradeInVal, cashVal, cardVal, pixVal, salePriceAfterDiscount, commissionPercent, commissionValue } = t;
   const storeId = product.store_id;
