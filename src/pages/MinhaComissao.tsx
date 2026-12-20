@@ -47,7 +47,7 @@ export default function MinhaComissao() {
   if (q.error) return <div role="alert" className="space-y-2 p-4 text-sm"><p className="text-destructive">Não consegui carregar a sua comissão. {(q.error as Error).message}</p><button type="button" onClick={() => q.refetch()} className="min-h-[44px] rounded-md border px-4">Tentar de novo</button></div>;
 
   const { phoneSales, acc, status } = q.data!;
-  const s = summarizeMyMonth(uid, phoneSales, acc);
+  const s = summarizeMyMonth(uid, phoneSales, acc, 500);
   const phonesNow = status?.phone_count ?? s.phoneCount;
   const phoneNext = status?.commission_on_sales === false ? null : nextTier(phonesNow);
   const accNext = nextAccessoryTier(s.accessoryTotal);
@@ -83,7 +83,7 @@ export default function MinhaComissao() {
       </div>
 
       <Card className="space-y-2 p-4">
-        <h2 className="font-display text-sm font-bold">Últimas vendas de celular</h2>
+        <h2 className="font-display text-sm font-bold">Celulares vendidos no mês</h2>
         {s.recent.length === 0 ? <p className="text-sm text-muted-foreground">Você ainda não vendeu celular neste mês.</p> : (
           <ul className="divide-y divide-border/50">
             {s.recent.map((r) => (

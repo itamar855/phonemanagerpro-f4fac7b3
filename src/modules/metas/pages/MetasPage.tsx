@@ -12,7 +12,7 @@ import {
   createTypes, getTeamVisible, listMembers, listTargets, listTypes, saveTargets, setTeamVisible, setTypeActive,
 } from "../api/metas";
 import { fmtValue, monthLabel, useMetas } from "../hooks";
-import { DEFAULT_GOAL_TYPES } from "../lib/auto";
+import { DEFAULT_GOAL_TYPES, missingDefaultTypes } from "../lib/auto";
 import { addMonths, deriveTargets, monthStart, ymd } from "../lib/period";
 
 // Cadastro: tipos de meta + meta mensal de cada colaborador. A semanal e a diária saem da mensal.
@@ -90,6 +90,11 @@ export default function MetasPage() {
           {types.length === 0 && (
             <Button className="h-11" onClick={() => run(() => createTypes(storeId, userId, DEFAULT_GOAL_TYPES.map((d) => ({ ...d }))), "Tipos padrão criados.")}>
               Criar tipos padrão
+            </Button>
+          )}
+          {types.length > 0 && missingDefaultTypes(types).length > 0 && (
+            <Button variant="outline" className="h-11" onClick={() => run(() => createTypes(storeId, userId, missingDefaultTypes(types).map((d) => ({ ...d }))), "Tipos que faltavam foram adicionados.")}>
+              Adicionar os que faltam ({missingDefaultTypes(types).length})
             </Button>
           )}
         </div>
