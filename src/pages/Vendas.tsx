@@ -49,6 +49,8 @@ import { floorDecision } from "@/lib/savingCommission";
 import { useCardRates, useCashFee } from "@/hooks/features/commission/useCommission";
 import { newSaleTierText, phoneTierProjection } from "@/lib/commissionTiers";
 import { computeSaleTotals, registerPhoneSale } from "@/lib/services/phoneSaleCheckout";
+import { canSetSaleCost, isCostMissing } from "@/lib/saleCost";
+import { CostRequiredDialog } from "@/components/features/vendas/CostRequiredDialog";
 import { readTradeInHandoff, saleTradeBrand } from "@/lib/tradeinHandoff";
 // Note: cash_register_id is now delegated to salesService.ts to keep this component clean.
 
@@ -281,6 +283,21 @@ const Vendas = () => {
     clearCustomer();
   };
 
+  const [costDialogOpen, setCostDialogOpen] = useState(false);
+  const [costSaving, setCostSaving] = useState(false);
+  const saveSaleCost = async (cost: number) => {
+    if (!selectedProduct) return;
+    setCostSaving(true);
+    try {
+      const { error } = await supabase.from("products").update({ cost_price: cost, original_cost_price: cost } as any).eq("id", selectedProduct.id);
+      if (error) { toast.error(error.message); return; }
+      logAction("UPDATE_RECORD", "products", selectedProduct.id, { cost_price: selectedProduct.cost_price }, { cost_price: cost, motivo: "custo informado na venda" }, selectedProduct.store_id);
+      await fetchData();
+      setCostDialogOpen(false);
+      toast.success("Custo salvo. Agora é só registrar a venda.");
+    } finally { setCostSaving(false); }
+  };
+
   // ── Submit venda ──────────────────────────────────────────────────────────
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -294,7 +311,9 @@ const Vendas = () => {
     const floor = floorDecision(userRole, Number(selectedProduct.sale_price) || 0, salePriceAfterDiscount, !!cashFee);
     if (floor === "bloqueado") { toast.error("Valor abaixo do limite (sem juros). Peça a aprovação do dono ou gerente."); return; }
     if (floor === "confirmar" && !window.confirm("Esta venda está abaixo do valor sem juros do aparelho. Aprovar mesmo assim?")) return;
-    
+    // sem custo a comissão sai errada: pop-up pede o custo ao admin/dono e a venda só segue depois
+    if (isCostMissing(selectedProduct as any)) { setCostDialogOpen(true); return; }
+
     isSubmitting.current = true;
     setLoading(true);
 
@@ -854,6 +873,7 @@ const Vendas = () => {
           />
 
           {/* Nova Venda */}
+          <CostRequiredDialog open={costDialogOpen} onOpenChange={setCostDialogOpen} productName={selectedProduct?.name ?? ""} canSetCost={canSetSaleCost(userRole, user?.id)} saving={costSaving} onSave={saveSaleCost} />
           <NovaVendaModal
             dialogOpen={dialogOpen}
             setDialogOpen={setDialogOpen}
