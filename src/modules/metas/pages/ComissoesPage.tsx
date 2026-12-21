@@ -123,7 +123,7 @@ export default function ComissoesPage() {
         {members.filter((m) => m.profile !== "tecnico").map((m) => (
           <div key={m.user_id} className="space-y-1">
             <p className="text-sm font-semibold">{m.name} <span className="text-xs font-normal uppercase text-muted-foreground">{m.role}</span></p>
-            <CommissionDetail userId={m.user_id} storeId={storeId} showCost month={month} />
+            <CommissionDetail userId={m.user_id} storeId={storeId} showCost month={month} sellerName={m.name} />
           </div>
         ))}
       </Card>

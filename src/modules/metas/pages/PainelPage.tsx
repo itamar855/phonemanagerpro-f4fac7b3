@@ -146,7 +146,7 @@ export default function PainelPage() {
                 </>
               );
             })()}
-            {p.profile === "vendedor" && <CommissionDetail userId={p.user_id} storeId={storeId} showCost={isManager} />}
+            {p.profile === "vendedor" && <CommissionDetail userId={p.user_id} storeId={storeId} showCost={isManager} sellerName={p.name} />}
             {stRot && <RotinaResumo role={stRot.role} month={stRot.month} week={stRot.week} showUnchecked={isManager} />}
           </Card>
         );

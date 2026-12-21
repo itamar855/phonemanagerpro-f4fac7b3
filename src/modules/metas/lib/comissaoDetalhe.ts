@@ -14,10 +14,11 @@ export interface SaleRow {
   seller_id?: string | null;
   created_by?: string | null;
   product_id?: string | null;
+  customer_name?: string | null;
 }
 export interface ProductInfo { name?: string | null; cost_price?: number | string | null }
 
-export interface PhoneLine { id: string; date: string; label: string; price: number; cost: number | null; percent: number; commission: number }
+export interface PhoneLine { id: string; date: string; label: string; customer: string | null; price: number; cost: number | null; profit: number | null; percent: number; commission: number }
 
 /** Uma linha por celular vendido pela pessoa (vendedor da venda; sem vendedor, quem lançou), mais novas primeiro. */
 export function buildPhoneLines(userId: string, sales: SaleRow[], products: Map<string, ProductInfo>): PhoneLine[] {
@@ -27,8 +28,9 @@ export function buildPhoneLines(userId: string, sales: SaleRow[], products: Map<
     .map((s) => {
       const p = s.product_id ? products.get(s.product_id) : undefined;
       return {
-        id: s.id, date: s.created_at, label: p?.name?.trim() || "Celular",
+        id: s.id, date: s.created_at, label: p?.name?.trim() || "Celular", customer: s.customer_name?.trim() || null,
         price: num(s.sale_price), cost: p && p.cost_price != null ? num(p.cost_price) : null,
+        profit: p && p.cost_price != null ? money(num(s.sale_price) - num(p.cost_price)) : null,
         percent: num(s.commission_percent), commission: money(num(s.commission_value)),
       };
     });
