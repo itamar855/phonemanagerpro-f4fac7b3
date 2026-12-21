@@ -18,7 +18,8 @@ export default defineConfig(({ mode }) => ({
       manifest: false,
       workbox: {
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
-        navigateFallbackDenylist: [/^\/~oauth/],
+        // /w/<slug> é o link rastreável de anúncio (a Vercel repassa para a função): o app instalado não pode responder no lugar dela
+        navigateFallbackDenylist: [/^\/~oauth/, /^\/w\//],
         // avisos do CRM no celular (push + toque abre a conversa)
         importScripts: ["crm-push-sw.js"],
       },
