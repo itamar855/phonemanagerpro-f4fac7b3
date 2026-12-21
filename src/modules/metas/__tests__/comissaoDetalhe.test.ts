@@ -13,6 +13,11 @@ describe("detalhe de comissão por pessoa", () => {
     expect(l[1]).toMatchObject({ label: "iPhone 13", price: 3000, cost: 2000, percent: 10, commission: 100 });
     expect(l[0]).toMatchObject({ label: "Celular", cost: 1500.5, commission: 80.5 });
   });
+  it("traz o lucro (preço − custo) e para quem foi a venda", () => {
+    const l = buildPhoneLines(GABI, [sale("a", "03", { customer_name: "  Maria Souza " }), sale("b", "04", { product_id: null })], prods);
+    expect(l.find((x) => x.id === "a")).toMatchObject({ customer: "Maria Souza", profit: 1000 });
+    expect(l.find((x) => x.id === "b")).toMatchObject({ customer: null, profit: null });
+  });
   it("ignora venda de outra pessoa e respeita admin lançando para a vendedora", () => {
     const s = [sale("a", "03"), sale("x", "04", { seller_id: ANA, created_by: ANA }), sale("c", "05", { seller_id: GABI, created_by: ADM })];
     expect(buildPhoneLines(GABI, s, prods).map((x) => x.id).sort()).toEqual(["a", "c"]);

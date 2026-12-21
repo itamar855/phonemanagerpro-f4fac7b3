@@ -4,13 +4,14 @@ import { ChevronDown, Coins } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { computeAccessoryCommissions, monthBoundsBrasilia, type AccessoryCommissionRow } from "@/lib/accessoryCommission";
+import { PhoneSaleCard } from "./PhoneSaleCard";
 import { buildAccessoryLines, buildPhoneLines, type AccTxRow, type ProductInfo, type SaleRow } from "../lib/comissaoDetalhe";
 
 const money = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const day = (iso: string) => (iso ? new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" }) : "");
 
 /** Detalhe da comissão do mês de uma pessoa: cada celular vendido e cada venda de acessório. Fechado por padrão. */
-export function CommissionDetail({ userId, storeId, showCost, month }: { userId: string; storeId: string; showCost: boolean; month?: string }) {
+export function CommissionDetail({ userId, storeId, showCost, month, sellerName }: { userId: string; storeId: string; showCost: boolean; month?: string; sellerName?: string }) {
   const [open, setOpen] = useState(false);
   // month = "AAAA-MM-DD" (qualquer dia do mês); sem ele, o mês atual
   const b = monthBoundsBrasilia(month ? new Date(`${month.slice(0, 7)}-15T12:00:00-03:00`) : undefined);
@@ -19,7 +20,7 @@ export function CommissionDetail({ userId, storeId, showCost, month }: { userId:
     enabled: open,
     queryFn: async () => {
       const [salesRes, txRes] = await Promise.all([
-        supabase.from("sales").select("id, created_at, sale_price, commission_percent, commission_value, seller_id, created_by, product_id")
+        supabase.from("sales").select("id, created_at, sale_price, commission_percent, commission_value, seller_id, created_by, product_id, customer_name")
           .eq("store_id", storeId).or(`seller_id.eq.${userId},and(seller_id.is.null,created_by.eq.${userId})`)
           .gte("created_at", b.from).lt("created_at", b.to).order("created_at", { ascending: false }).limit(500),
         supabase.from("transactions").select("id, created_at, type, category, status, amount, created_by, description, metadata")
@@ -61,15 +62,9 @@ export function CommissionDetail({ userId, storeId, showCost, month }: { userId:
               <section aria-label="Celulares vendidos">
                 <h4 className="mb-1 flex items-center justify-between text-xs font-semibold uppercase text-muted-foreground"><span>Celulares ({d.phones.length})</span><span className="tabular-nums">{money(phoneTotal)}</span></h4>
                 {d.phones.length === 0 ? <p className="text-xs text-muted-foreground">Nenhum celular vendido no mês.</p> : (
-                  <ul className="divide-y divide-border/50 text-sm">
+                  <ul className="space-y-2">
                     {d.phones.map((l) => (
-                      <li key={l.id} className="flex min-h-[48px] items-center justify-between gap-3 py-1.5">
-                        <div className="min-w-0">
-                          <p className="truncate">{l.label}</p>
-                          <p className="text-xs text-muted-foreground">{day(l.date)} · vendido {money(l.price)}{showCost && l.cost != null && ` · custo ${money(l.cost)}`} · {l.percent}%</p>
-                        </div>
-                        <b className="shrink-0 tabular-nums">{money(l.commission)}</b>
-                      </li>
+                      <PhoneSaleCard key={l.id} label={l.label} date={l.date} customer={l.customer} seller={sellerName} price={l.price} profit={showCost ? l.profit : null} percent={l.percent} commission={l.commission} />
                     ))}
                   </ul>
                 )}

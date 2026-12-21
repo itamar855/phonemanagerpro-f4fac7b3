@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { computeAccessoryCommissions, monthBoundsBrasilia, nextAccessoryTier, type AccessoryTx } from "@/lib/accessoryCommission";
+import { PhoneSaleCard } from "@/modules/metas/components/PhoneSaleCard";
 import { commissionPercentForCount, nextTier, type CommissionMonthStatus } from "@/lib/commissionTiers";
 import { summarizeMyMonth, type MyPhoneSale } from "@/lib/myCommission";
 
@@ -21,7 +22,7 @@ export default function MinhaComissao() {
     enabled: !!uid,
     queryFn: async () => {
       const [salesRes, txRes, statusRes] = await Promise.all([
-        supabase.from("sales").select("id, created_at, sale_price, commission_percent, commission_value, seller_id, created_by, product_id")
+        supabase.from("sales").select("id, created_at, sale_price, commission_percent, commission_value, seller_id, created_by, product_id, customer_name")
           .or(`seller_id.eq.${uid},and(seller_id.is.null,created_by.eq.${uid})`)
           .gte("created_at", b.from).lt("created_at", b.to).order("created_at", { ascending: false }).limit(500),
         supabase.from("transactions").select("type, category, status, amount, created_by, metadata")
@@ -88,18 +89,9 @@ export default function MinhaComissao() {
       <Card className="space-y-2 p-4">
         <h2 className="font-display text-sm font-bold">Celulares vendidos no mês</h2>
         {s.recent.length === 0 ? <p className="text-sm text-muted-foreground">Você ainda não vendeu celular neste mês.</p> : (
-          <ul className="divide-y divide-border/50">
+          <ul className="space-y-2">
             {s.recent.map((r) => (
-              <li key={r.id} className="flex min-h-[52px] items-center justify-between gap-3 py-2 text-sm">
-                <div className="min-w-0">
-                  <p className="truncate font-medium">{r.label}</p>
-                  <p className="text-xs text-muted-foreground">{day(r.date)} · vendido por {money(r.sale)}{r.profit != null && ` · lucro ${money(r.profit)}`} · {r.percent}%</p>
-                </div>
-                <div className="shrink-0 text-right">
-                  <p className="font-bold tabular-nums">{money(r.commission)}</p>
-                  <p className="text-[11px] text-muted-foreground">você ganhou</p>
-                </div>
-              </li>
+              <PhoneSaleCard key={r.id} label={r.label} date={r.date} customer={r.customer} price={r.sale} profit={r.profit} percent={r.percent} commission={r.commission} />
             ))}
           </ul>
         )}
