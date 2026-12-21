@@ -10,9 +10,10 @@ const money = (v: number) => v.toLocaleString("pt-BR", { style: "currency", curr
 const day = (iso: string) => (iso ? new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" }) : "");
 
 /** Detalhe da comissão do mês de uma pessoa: cada celular vendido e cada venda de acessório. Fechado por padrão. */
-export function CommissionDetail({ userId, storeId, showCost }: { userId: string; storeId: string; showCost: boolean }) {
+export function CommissionDetail({ userId, storeId, showCost, month }: { userId: string; storeId: string; showCost: boolean; month?: string }) {
   const [open, setOpen] = useState(false);
-  const b = monthBoundsBrasilia();
+  // month = "AAAA-MM-DD" (qualquer dia do mês); sem ele, o mês atual
+  const b = monthBoundsBrasilia(month ? new Date(`${month.slice(0, 7)}-15T12:00:00-03:00`) : undefined);
   const q = useQuery({
     queryKey: ["metas", "comissao-detalhe", storeId, userId, b.from],
     enabled: open,

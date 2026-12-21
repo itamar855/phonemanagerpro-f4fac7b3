@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+import { CommissionDetail } from "../components/CommissionDetail";
 import { commissionReport, deleteRule, getEnabled, listRules, saveRule, setEnabled } from "../api/comissao";
 import { listMembers, type Member } from "../api/metas";
 import { monthLabel, useMetas } from "../hooks";
@@ -112,6 +113,19 @@ export default function ComissoesPage() {
             </div>
           );
         })}
+      </Card>
+
+      <Card className="space-y-2 p-3">
+        <div>
+          <h2 className="font-display text-sm font-bold first-letter:uppercase">Comissão de cada pessoa · {monthLabel(month)}</h2>
+          <p className="text-xs text-muted-foreground">O que o sistema calcula hoje (faixa do mês sobre o lucro de cada aparelho). Abra para ver venda por venda, com custo. Troque o mês no relatório logo abaixo.</p>
+        </div>
+        {members.filter((m) => m.profile !== "tecnico").map((m) => (
+          <div key={m.user_id} className="space-y-1">
+            <p className="text-sm font-semibold">{m.name} <span className="text-xs font-normal uppercase text-muted-foreground">{m.role}</span></p>
+            <CommissionDetail userId={m.user_id} storeId={storeId} showCost month={month} />
+          </div>
+        ))}
       </Card>
 
       <Card className="space-y-2 p-3">
