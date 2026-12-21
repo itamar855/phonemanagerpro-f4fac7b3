@@ -10,6 +10,8 @@ import { formatCurrency } from "@/components/features/vendas/types";
 import { useCustomerManager } from "@/hooks/features/vendas/useCustomerManager";
 import type { useVendas } from "@/hooks/features/vendas/useVendas";
 import { floorDecision } from "@/lib/savingCommission";
+import { requestSaleApproval } from "@/lib/services/saleApproval";
+import { COST_REQUIRED_MESSAGE, isCostMissing } from "@/lib/saleCost";
 import { useCardRates, useCashFee } from "@/hooks/features/commission/useCommission";
 import { newSaleTierText } from "@/lib/commissionTiers";
 import { createPendingCashEntry } from "@/lib/services/salesService";
@@ -79,7 +81,18 @@ export function SaleStep({ vendas, customerId, tradeIn, onDone }: Props) {
     const problem = validateSale(t);
     if (problem) { toast.error(problem); return; }
     const floor = floorDecision(userRole, Number(selectedProduct.sale_price) || 0, t.salePriceAfterDiscount, !!cashFee);
-    if (floor === "bloqueado") { toast.error("Valor abaixo do limite (sem juros). Peça a aprovação do dono ou gerente."); return; }
+    if (floor === "analise") {
+      if (isCostMissing(selectedProduct as any)) { toast.error(COST_REQUIRED_MESSAGE); return; }
+      isSubmitting.current = true; setLoading(true);
+      try {
+        const res = await requestSaleApproval(supabase, { productId: selectedProduct.id, offeredPrice: t.salePriceAfterDiscount, form, customer: cm.selectedCustomer as any, customerSearch: cm.customerSearch });
+        if (!res.ok) { toast.error(res.message); return; }
+        toast.success("Pedido enviado para aprovação do dono ou admin. O aparelho ficou reservado e a venda só vale depois da aprovação.");
+        fetchData();
+        onDone();
+      } finally { isSubmitting.current = false; setLoading(false); }
+      return;
+    }
     if (floor === "confirmar" && !window.confirm("Esta venda está abaixo do valor sem juros do aparelho. Aprovar mesmo assim?")) return;
 
     isSubmitting.current = true;
