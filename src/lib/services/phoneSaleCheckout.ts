@@ -318,6 +318,8 @@ export async function registerPhoneSale(input: CheckoutInput, deps: CheckoutDeps
   if (saleError) {
     // Rollback do status do produto se a venda falhar
     await db.from("products").update({ status: "in_stock", sale_price: null }).eq("id", form.product_id);
+    // a trava do banco (venda de celular sem custo) vira o mesmo aviso da tela
+    if (/CUSTO_OBRIGATORIO/.test(saleError.message ?? "")) return { ok: false, code: "COST_REQUIRED", message: COST_REQUIRED_MESSAGE };
     return { ok: false, message: saleError.message };
   }
 
