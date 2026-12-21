@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -46,6 +47,8 @@ import {
 
 import { createPendingCashEntry, formatDescription } from "@/lib/services/salesService";
 import { floorDecision } from "@/lib/savingCommission";
+import { requestSaleApproval } from "@/lib/services/saleApproval";
+import { SaleApprovalsPanel } from "@/components/features/vendas/SaleApprovalsPanel";
 import { useCardRates, useCashFee } from "@/hooks/features/commission/useCommission";
 import { newSaleTierText, phoneTierProjection } from "@/lib/commissionTiers";
 import { computeSaleTotals, registerPhoneSale } from "@/lib/services/phoneSaleCheckout";
@@ -59,6 +62,7 @@ const emptyCustomerForm = { name: "", phone: "", cpf: "", address: "", email: ""
 const Vendas = () => {
   const navigate = useNavigate();
   const { user, userRole, activeStoreId, setActiveStoreId } = useAuth();
+  const queryClient = useQueryClient();
   const {
     sales, setSales,
     products, setProducts,
@@ -308,11 +312,22 @@ const Vendas = () => {
       return;
     }
     if (Math.abs(remaining) > 0.01) { toast.error("A soma dos pagamentos deve ser igual ao valor de venda!"); return; }
-    const floor = floorDecision(userRole, Number(selectedProduct.sale_price) || 0, salePriceAfterDiscount, !!cashFee);
-    if (floor === "bloqueado") { toast.error("Valor abaixo do limite (sem juros). Peça a aprovação do dono ou gerente."); return; }
-    if (floor === "confirmar" && !window.confirm("Esta venda está abaixo do valor sem juros do aparelho. Aprovar mesmo assim?")) return;
     // sem custo a comissão sai errada: pop-up pede o custo ao admin/dono e a venda só segue depois
     if (isCostMissing(selectedProduct as any)) { setCostDialogOpen(true); return; }
+    const floor = floorDecision(userRole, Number(selectedProduct.sale_price) || 0, salePriceAfterDiscount, !!cashFee);
+    if (floor === "analise") {
+      // abaixo do valor sem juros: não vende; vira pedido de aprovação e o aparelho fica reservado
+      isSubmitting.current = true; setLoading(true);
+      try {
+        const res = await requestSaleApproval(supabase, { productId: selectedProduct.id, offeredPrice: salePriceAfterDiscount, form: form as any, customer: selectedCustomer as any, customerSearch });
+        if (!res.ok) { toast.error(res.message); return; }
+        toast.success("Pedido enviado para aprovação do dono ou admin. O aparelho ficou reservado e a venda só vale depois da aprovação.");
+        setDialogOpen(false); resetForm(); fetchData();
+        queryClient.invalidateQueries({ queryKey: ["sale-approvals"] });
+      } finally { isSubmitting.current = false; setLoading(false); }
+      return;
+    }
+    if (floor === "confirmar" && !window.confirm("Esta venda está abaixo do valor sem juros do aparelho. Aprovar mesmo assim?")) return;
 
     isSubmitting.current = true;
     setLoading(true);
@@ -850,6 +865,7 @@ const Vendas = () => {
           Ranking & Metas
         </Button>
       </div>
+      <SaleApprovalsPanel onChanged={fetchData} />
       <div className="flex justify-end gap-2">
           <PdvFormModal
             pdvOpen={pdvOpen}

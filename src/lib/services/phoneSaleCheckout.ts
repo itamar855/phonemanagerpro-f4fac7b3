@@ -187,6 +187,8 @@ export interface CheckoutInput {
   bankAccounts: SaleBankAccount[];
   /** taxas da maquineta da loja; quando informadas, grava a economia da venda (o que a loja recebe acima do valor sem juros do estoque) */
   pricing?: { refFeePercent: number; cardRates: Record<number, number> } | null;
+  /** aprovação de pedido: quem aprova grava a venda (created_by) no nome da vendedora (seller_id) e o aparelho está reservado */
+  approval?: { sellerId: string };
 }
 
 export type CheckoutResult = { ok: true; sale: any; message?: undefined; code?: undefined } | { ok: false; message: string; sale?: undefined; code?: "COST_REQUIRED" };
@@ -269,9 +271,9 @@ export async function registerPhoneSale(input: CheckoutInput, deps: CheckoutDeps
   const finalNotes = buildFinalNotes(form.notes, tradeInDetailsText);
 
   // 1. Baixa do produto do estoque
-  const { data: updatedProduct, error: updateError } = await db.from("products")
-    .update({ status: "sold", sale_price: salePriceAfterDiscount })
-    .eq("id", form.product_id).eq("status", "in_stock").select().maybeSingle();
+  const baixa = db.from("products").update({ status: "sold", sale_price: salePriceAfterDiscount }).eq("id", form.product_id);
+  // pedido aprovado: o aparelho está reservado para essa venda
+  const { data: updatedProduct, error: updateError } = await (input.approval ? baixa.in("status", ["in_stock", "reserved"]) : baixa.eq("status", "in_stock")).select().maybeSingle();
 
   if (updateError || !updatedProduct) {
     const { data: checkProd } = await db.from("products").select("status").eq("id", form.product_id).maybeSingle();
@@ -308,7 +310,7 @@ export async function registerPhoneSale(input: CheckoutInput, deps: CheckoutDeps
     customer_address: customerData?.address ?? null,
     notes: finalNotes || null, commission_percent: commissionPercent,
     commission_value: commissionValue, created_by: userId,
-    seller_id: userId, discount,
+    seller_id: input.approval?.sellerId ?? userId, discount,
     warranty_days: parseInt(form.warranty_days) || 90,
     installments: parseInt(form.installments) || 1,
     ...cashSavingFields,

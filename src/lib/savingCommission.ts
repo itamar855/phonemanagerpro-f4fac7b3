@@ -56,8 +56,8 @@ export function saleSaving(base: number, final: number, cardPart = 0, cardFeePer
 /** Abaixo do valor sem juros (o limite de desconto)? */
 export const belowFloor = (base: number, final: number) => Number(base) > 0 && Number(final) < Number(base) - 0.01;
 
-/** Venda abaixo do limite (valor sem juros): só dono/admin/gerente aprovam. Devolve a mensagem de bloqueio, "confirmar" ou null (livre). */
-export function floorDecision(role: string | null | undefined, base: number, final: number, pricingActive: boolean): "bloqueado" | "confirmar" | null {
+/** Venda abaixo do limite (valor sem juros): dono/admin/gerente confirmam na hora; os outros mandam um pedido de aprovação ("analise"). Null = livre. */
+export function floorDecision(role: string | null | undefined, base: number, final: number, pricingActive: boolean): "analise" | "confirmar" | null {
   if (!pricingActive || !belowFloor(base, final)) return null;
-  return role === "admin" || role === "dono" || role === "gerente" ? "confirmar" : "bloqueado";
+  return role === "admin" || role === "dono" || role === "gerente" ? "confirmar" : "analise";
 }
