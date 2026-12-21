@@ -11,6 +11,7 @@ export interface MyPhoneSale {
   seller_id?: string | null;
   created_by?: string | null;
   product_name?: string | null;
+  cost_price?: number | string | null;
 }
 
 export interface MyMonthSummary {
@@ -20,7 +21,7 @@ export interface MyMonthSummary {
   accessoryPercent: number;
   accessoryCommission: number;
   total: number;
-  recent: { id: string; date: string; label: string; sale: number; percent: number; commission: number }[];
+  recent: { id: string; date: string; label: string; sale: number; profit: number | null; percent: number; commission: number }[];
 }
 
 const num = (v: unknown) => Number(v) || 0;
@@ -34,7 +35,7 @@ export function summarizeMyMonth(userId: string, phoneSales: MyPhoneSale[], acce
   const recent = [...mine]
     .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
     .slice(0, recentLimit)
-    .map((s) => ({ id: s.id, date: s.created_at, label: s.product_name?.trim() || "Celular", sale: num(s.sale_price), percent: num(s.commission_percent), commission: money(num(s.commission_value)) }));
+    .map((s) => ({ id: s.id, date: s.created_at, label: s.product_name?.trim() || "Celular", sale: num(s.sale_price), profit: s.cost_price == null ? null : money(num(s.sale_price) - num(s.cost_price)), percent: num(s.commission_percent), commission: money(num(s.commission_value)) }));
   return {
     phoneCount: mine.length,
     phoneCommission,

@@ -32,12 +32,15 @@ export default function MinhaComissao() {
       if (txRes.error) throw txRes.error;
       const sales = (salesRes.data ?? []) as unknown as (MyPhoneSale & { product_id: string | null })[];
       const ids = [...new Set(sales.map((s) => s.product_id).filter((x): x is string => !!x))].slice(0, 100);
-      const names = new Map<string, string>();
+      const names = new Map<string, { name: string; cost: number | null }>();
       if (ids.length) {
-        const { data } = await supabase.from("products").select("id, name").in("id", ids);
-        for (const p of data ?? []) names.set(p.id, p.name);
+        let rows: { id: string; name: string; cost_price?: number | null }[] = [];
+        const full = await supabase.from("products").select("id, name, cost_price").in("id", ids);
+        if (full.error) rows = (await supabase.from("products").select("id, name").in("id", ids)).data ?? [];
+        else rows = full.data ?? [];
+        for (const p of rows) names.set(p.id, { name: p.name, cost: p.cost_price ?? null });
       }
-      const phoneSales = sales.map((s) => ({ ...s, product_name: s.product_id ? names.get(s.product_id) ?? null : null }));
+      const phoneSales = sales.map((s) => { const p = s.product_id ? names.get(s.product_id) : undefined; return { ...s, product_name: p?.name ?? null, cost_price: p?.cost ?? null }; });
       const acc = computeAccessoryCommissions((txRes.data ?? []) as unknown as AccessoryTx[]).find((r) => r.uid === uid) ?? null;
       return { phoneSales, acc, status: statusRes?.data ?? null };
     },
@@ -90,9 +93,12 @@ export default function MinhaComissao() {
               <li key={r.id} className="flex min-h-[52px] items-center justify-between gap-3 py-2 text-sm">
                 <div className="min-w-0">
                   <p className="truncate font-medium">{r.label}</p>
-                  <p className="text-xs text-muted-foreground">{day(r.date)} · vendido por {money(r.sale)} · {r.percent}%</p>
+                  <p className="text-xs text-muted-foreground">{day(r.date)} · vendido por {money(r.sale)}{r.profit != null && ` · lucro ${money(r.profit)}`} · {r.percent}%</p>
                 </div>
-                <p className="shrink-0 font-bold tabular-nums">{money(r.commission)}</p>
+                <div className="shrink-0 text-right">
+                  <p className="font-bold tabular-nums">{money(r.commission)}</p>
+                  <p className="text-[11px] text-muted-foreground">você ganhou</p>
+                </div>
               </li>
             ))}
           </ul>
