@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advanceBalance, groupByPerson, openBalanceNotice, type AdvanceRow, type DeductionRow } from "./advances";
+import { advanceBalance, groupByPerson, maxAdvanceDiscount, openBalanceNotice, splitAdvanceDiscount, type AdvanceRow, type DeductionRow } from "./advances";
 
 const adv = (id: string, user: string, amount: number | string, o: Partial<AdvanceRow> = {}): AdvanceRow =>
   ({ id, store_id: "s", user_id: user, amount, advance_date: "2026-12-10", method: "dinheiro", note: null, receipt_url: null, from_cash: false, status: "open", created_at: "2026-12-10T10:00:00Z", ...o });
@@ -24,5 +24,19 @@ describe("adiantamentos", () => {
     expect(openBalanceNotice("Gabriely", 0)).toBeNull();
     expect(openBalanceNotice("Gabriely", 150)).toContain("Gabriely");
     expect(openBalanceNotice("Gabriely", 150)).toContain("150,00");
+  });
+});
+
+describe("desconto do vale no pagamento", () => {
+  it("não passa do saldo nem zera a liquidação", () => {
+    expect(maxAdvanceDiscount(110, [200])).toBe(110);
+    expect(maxAdvanceDiscount(500, [200])).toBe(199.99);
+    expect(maxAdvanceDiscount(500, [200, 50])).toBe(249.98);
+    expect(maxAdvanceDiscount(0, [200])).toBe(0);
+  });
+  it("reparte entre as liquidações na ordem", () => {
+    expect(splitAdvanceDiscount(80, [200, 50])).toEqual([80, 0]);
+    expect(splitAdvanceDiscount(220, [200, 50])).toEqual([199.99, 20.01]);
+    expect(splitAdvanceDiscount(0, [200])).toEqual([0]);
   });
 });
