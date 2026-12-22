@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import {
   settleCommissionsRPC,
+  settleEapCommissionsRPC,
   generateSettlementReceiptPDF,
   fetchSettlementItems,
   toBrasiliaDateString,
@@ -37,6 +38,20 @@ import { convertToWebP, RECEIPT_IMAGE } from "@/utils/imageOptimizer";
 import { isOSCommissionWaived } from "@/utils/osCalculations";
 import { Ban } from "lucide-react";
 import { AdvanceBalanceNotice } from "./AdvanceBalanceNotice";
+import { eventLabel } from "@/modules/metas/lib/comissao";
+import type { CommissionEvent } from "@/modules/metas/lib/comissao";
+
+interface EapLine {
+  key: string;
+  event: string;
+  sourceId: string;
+  date: string;
+  ref: string;
+  base: number;
+  mode: string;
+  ruleValue: number;
+  commission: number;
+}
 
 interface PendingCommissionItem {
   id: string;
@@ -100,6 +115,8 @@ export const CommissionPayoutModal: React.FC<CommissionPayoutModalProps> = ({
   const [selectedCashRegisterId, setSelectedCashRegisterId] = useState<string>("");
   const [loadingOpenRegister, setLoadingOpenRegister] = useState(false);
   const [selectedItemIds, setSelectedItemIds] = useState<Set<string>>(new Set());
+  const [eapLines, setEapLines] = useState<EapLine[]>([]);
+  const [selectedEapKeys, setSelectedEapKeys] = useState<Set<string>>(new Set());
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [directOsParts, setDirectOsParts] = useState<any[]>([]);
   const [loadingParts, setLoadingParts] = useState(false);
@@ -594,12 +611,39 @@ export const CommissionPayoutModal: React.FC<CommissionPayoutModalProps> = ({
     [selectedItems]
   );
 
+  // Ganhos de negociação e metas (EAP) pendentes da pessoa no período: o que ainda não foi pago.
+  useEffect(() => {
+    if (!open || !selectedUserId || !selectedStoreId) { setEapLines([]); setSelectedEapKeys(new Set()); return; }
+    let cancelled = false;
+    (async () => {
+      const db = supabase as any;
+      const { data, error } = await db.rpc("eap_commission_report", { p_store: selectedStoreId, p_from: startDate, p_to: endDate });
+      if (error || cancelled) return;
+      const mine = ((data ?? []) as any[]).filter((r) => r.user_id === selectedUserId && !r.simulated && r.source_id && Number(r.commission) > 0);
+      const paid = new Set<string>();
+      if (mine.length) {
+        const { data: pay } = await db.from("eap_commission_payments").select("event, source_id").eq("user_id", selectedUserId).in("source_id", mine.map((r) => r.source_id));
+        (pay ?? []).forEach((x: any) => paid.add(`${x.event}|${x.source_id}`));
+      }
+      if (cancelled) return;
+      const lines: EapLine[] = mine
+        .filter((r) => !paid.has(`${r.event}|${r.source_id}`))
+        .map((r) => ({ key: `${r.event}|${r.source_id}`, event: r.event, sourceId: r.source_id, date: r.event_date, ref: r.ref ?? "", base: Number(r.base), mode: r.mode, ruleValue: Number(r.rule_value), commission: Number(r.commission) }));
+      setEapLines(lines);
+      setSelectedEapKeys(new Set(lines.map((l) => l.key)));
+    })();
+    return () => { cancelled = true; };
+  }, [open, selectedUserId, selectedStoreId, startDate, endDate]);
+
+  const eapSelected = useMemo(() => eapLines.filter((l) => selectedEapKeys.has(l.key)), [eapLines, selectedEapKeys]);
+  const eapTotal = useMemo(() => eapSelected.reduce((a, l) => a + l.commission, 0), [eapSelected]);
+
   const isCashBlocked = paymentMethod === "dinheiro" && (!openRegisters.length || !selectedCashRegisterId);
   const canSubmit =
     Boolean(selectedUserId) &&
     Boolean(selectedStoreId) &&
-    selectedItems.length > 0 &&
-    totalToPayout > 0 &&
+    (selectedItems.length > 0 || eapSelected.length > 0) &&
+    totalToPayout + eapTotal > 0 &&
     !isCashBlocked &&
     (paymentMethod === "dinheiro" || Boolean(selectedAccountId)) &&
     !isSubmitting;
@@ -665,6 +709,8 @@ export const CommissionPayoutModal: React.FC<CommissionPayoutModalProps> = ({
         service_order_ids: selectedOsIds,
       };
 
+      const hasSalesOrOs = selectedSalesIds.length + selectedOsIds.length > 0;
+      if (hasSalesOrOs) {
       const result = await settleCommissionsRPC(payload);
 
       toast.success(
@@ -699,6 +745,48 @@ export const CommissionPayoutModal: React.FC<CommissionPayoutModalProps> = ({
         toast.info("Recibo de quitação em PDF gerado e baixado automaticamente!");
       } catch (pdfErr) {
         console.error("Erro ao gerar PDF do recibo:", pdfErr);
+      }
+      }
+
+      if (eapSelected.length > 0) {
+        try {
+          const { sale_ids: _s, service_order_ids: _o, ...base } = payload;
+          const eapRes = await settleEapCommissionsRPC({
+            ...base,
+            items: eapSelected.map((l) => ({ event: l.event, source_id: l.sourceId })),
+          });
+          toast.success(`Ganhos de negociação pagos: ${formatCurrency(eapRes.total_amount)} para ${eapRes.user_name}.`);
+          try {
+            const items = await fetchSettlementItems(eapRes.settlement_id);
+            generateSettlementReceiptPDF({
+              settlement: {
+                id: eapRes.settlement_id,
+                paid_at: new Date().toISOString(),
+                period_start: startDate,
+                period_end: endDate,
+                total_sales_commission: 0,
+                total_service_commission: 0,
+                total_eap_commission: eapRes.total_eap_commission,
+                total_amount: eapRes.total_amount,
+                payment_method: paymentMethod,
+                source_type: payload.source_type,
+                notes,
+              },
+              items,
+              storeName: storeMap.get(selectedStoreId) || "Cell Pro 360",
+              collaboratorName: eapRes.user_name,
+              managerName: currentUserName || "Gestão Financeira",
+            });
+          } catch (pdfErr) {
+            console.error("Erro ao gerar PDF do recibo de negociação:", pdfErr);
+          }
+        } catch (eapErr: any) {
+          // a parte de vendas/OS (se houve) já foi paga: atualiza a lista e mostra o motivo
+          onSuccess();
+          toast.error("Os ganhos de negociação não foram pagos: " + (eapErr?.message || "erro desconhecido"), { duration: 8000 });
+          setIsSubmitting(false);
+          return;
+        }
       }
 
       onSuccess();
@@ -923,6 +1011,35 @@ export const CommissionPayoutModal: React.FC<CommissionPayoutModalProps> = ({
           </div>
 
           {selectedUserId && selectedStoreId && <AdvanceBalanceNotice userId={selectedUserId} storeId={selectedStoreId} name={profileMap.get(selectedUserId) ?? "O colaborador"} />}
+
+          {selectedUserId && eapLines.length > 0 && (
+            <div className="space-y-2 rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3" data-testid="eap-pending">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-xs font-bold text-foreground">Ganhos de negociação e metas ({eapLines.length})</span>
+                <span className="text-[11px] text-muted-foreground">{eapSelected.length} de {eapLines.length} marcados · {formatCurrency(eapTotal)}</span>
+              </div>
+              <ul className="space-y-1">
+                {eapLines.map((l) => (
+                  <li key={l.key}>
+                    <label className="flex min-h-[40px] cursor-pointer items-center gap-2 rounded-md px-1 text-xs hover:bg-muted/40">
+                      <Checkbox
+                        checked={selectedEapKeys.has(l.key)}
+                        onCheckedChange={(v) => setSelectedEapKeys((prev) => { const n = new Set(prev); if (v) n.add(l.key); else n.delete(l.key); return n; })}
+                        aria-label={`Pagar ${eventLabel(l.event as CommissionEvent)} ${l.ref}`}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium">{eventLabel(l.event as CommissionEvent)}{l.ref ? ` · ${l.ref}` : ""}</span>
+                        <span className="block text-[10px] text-muted-foreground">
+                          {formatBrasiliaDate(`${l.date}T12:00:00-03:00`)} · base {formatCurrency(l.base)} · {l.mode === "percent" ? `${l.ruleValue}%` : "valor fixo"}
+                        </span>
+                      </span>
+                      <span className="font-mono font-semibold text-emerald-500">{formatCurrency(l.commission)}</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {/* 3. Lista de Vendas e OSs Pendentes */}
           {selectedUserId ? (
@@ -1290,10 +1407,10 @@ export const CommissionPayoutModal: React.FC<CommissionPayoutModalProps> = ({
           <div className="flex items-center gap-3">
             <div>
               <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">
-                Total da Baixa ({selectedItems.length} itens)
+                Total da Baixa ({selectedItems.length + eapSelected.length} itens)
               </p>
               <p className="font-mono text-xl font-bold text-primary">
-                {formatCurrency(totalToPayout)}
+                {formatCurrency(totalToPayout + eapTotal)}
               </p>
             </div>
           </div>

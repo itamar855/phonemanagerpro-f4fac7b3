@@ -9,6 +9,7 @@ export interface CommissionSettlement {
   period_end: string;
   total_sales_commission: number;
   total_service_commission: number;
+  total_eap_commission?: number;
   total_amount: number;
   payment_method: "dinheiro" | "pix" | "transferencia";
   source_type: "caixa" | "banco";
@@ -35,7 +36,7 @@ export interface CommissionSettlement {
 export interface CommissionSettlementItem {
   id: string;
   settlement_id: string;
-  item_type: "sale" | "service_order";
+  item_type: "sale" | "service_order" | "eap";
   sale_id?: string | null;
   service_order_id?: string | null;
   gross_amount: number;
@@ -107,6 +108,17 @@ export interface SettleCommissionsResponse {
   cash_entry_id?: string | null;
   transaction_id?: string | null;
   payment_method: string;
+}
+
+export interface SettleEapPayload extends Omit<SettleCommissionsPayload, "sale_ids" | "service_order_ids"> {
+  items: { event: string; source_id: string }[];
+}
+
+/** Liquida ganhos de negociação/metas (EAP). O valor é recalculado no banco; a tela só diz quais itens. */
+export async function settleEapCommissionsRPC(payload: SettleEapPayload): Promise<SettleCommissionsResponse & { total_eap_commission: number }> {
+  const { data, error } = await (supabase.rpc("settle_eap_commissions" as any, { p_payload: payload }) as any);
+  if (error) throw new Error(error.message || "Falha ao liquidar os ganhos de negociação.");
+  return data;
 }
 
 export interface CancelCommissionSettlementResponse {
@@ -235,7 +247,45 @@ export async function fetchSettlementsHistory(
  * das Ordens de Serviço (número real, cliente, aparelho, serviço, peças e data) e Vendas.
  * Caso a liquidação tenha sido anulada, recupera o snapshot preservado para auditoria.
  */
+const EAP_EVENT_LABEL: Record<string, string> = {
+  service_closed: "Servico fechado",
+  device_bought: "Aparelho comprado para a loja",
+  trade_in_saving: "Economia na compra do aparelho",
+  cash_discount_saving: "Venda acima do valor sem juros",
+};
+
+/** Ganhos de negociação/metas pagos nesta liquidação, no formato das linhas do recibo. */
+async function fetchEapItems(settlementId: string): Promise<CommissionSettlementItem[]> {
+  const { data, error } = await (supabase
+    .from("eap_commission_payments" as any)
+    .select("id, settlement_id, event, event_date, ref, base, mode, rule_value, amount, created_at")
+    .eq("settlement_id", settlementId)
+    .order("event_date", { ascending: true }) as any);
+  if (error || !Array.isArray(data)) return [];
+  return data.map((r: any) => ({
+    id: r.id,
+    settlement_id: r.settlement_id,
+    item_type: "eap" as const,
+    gross_amount: Number(r.base),
+    cost_amount: null,
+    profit_amount: null,
+    commission_percent: r.mode === "percent" ? Number(r.rule_value) : 0,
+    commission_amount: Number(r.amount),
+    created_at: r.created_at,
+    device_name: [EAP_EVENT_LABEL[r.event] ?? r.event, r.ref].filter(Boolean).join(": "),
+    customer_name: r.mode === "percent" ? null : "Valor fixo por ocorrencia",
+    operation_date: r.event_date ? `${r.event_date}T12:00:00-03:00` : r.created_at,
+  }));
+}
+
 export async function fetchSettlementItems(
+  settlementId: string
+): Promise<CommissionSettlementItem[]> {
+  const [eapItems, saleOsItems] = await Promise.all([fetchEapItems(settlementId), fetchSaleOsItems(settlementId)]);
+  return [...saleOsItems, ...eapItems];
+}
+
+async function fetchSaleOsItems(
   settlementId: string
 ): Promise<CommissionSettlementItem[]> {
   const { data, error } = await (supabase
@@ -353,6 +403,7 @@ export function generateSettlementReceiptPDF(data: {
     period_end: string;
     total_sales_commission: number;
     total_service_commission: number;
+    total_eap_commission?: number;
     total_amount: number;
     payment_method: string;
     source_type: string;
@@ -481,8 +532,10 @@ export function generateSettlementReceiptPDF(data: {
   drawTableHeader();
 
   data.items.forEach((it, idx) => {
-    const isSale = it.item_type === "sale";
-    const refPrimary = isSale
+    const isSale = it.item_type === "sale" || it.item_type === "eap";
+    const refPrimary = it.item_type === "eap"
+      ? "Negociacao"
+      : isSale
       ? "Venda PDV"
       : it.order_number != null
       ? `OS #${it.order_number}`
@@ -623,20 +676,22 @@ export function generateSettlementReceiptPDF(data: {
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7.5);
   doc.setTextColor(107, 114, 128);
-  doc.text("Comissão de Vendas:", M + 94, y + 6);
-  doc.text("Comissão de Serviços (OS):", M + 94, y + 12);
+  doc.text("Comissão de Vendas:", M + 94, y + 5);
+  doc.text("Comissão de Serviços (OS):", M + 94, y + 10);
+  doc.text("Negociação e metas:", M + 94, y + 15);
   doc.setFont("helvetica", "bold");
-  doc.text("TOTAL LIQUIDADO:", M + 94, y + 19);
+  doc.text("TOTAL LIQUIDADO:", M + 94, y + 20.5);
 
   doc.setFont("helvetica", "normal");
   doc.setTextColor(30, 30, 30);
-  doc.text(pdfSafe(formatCurrency(data.settlement.total_sales_commission)), W - M - 4, y + 6, { align: "right" });
-  doc.text(pdfSafe(formatCurrency(data.settlement.total_service_commission)), W - M - 4, y + 12, { align: "right" });
+  doc.text(pdfSafe(formatCurrency(data.settlement.total_sales_commission)), W - M - 4, y + 5, { align: "right" });
+  doc.text(pdfSafe(formatCurrency(data.settlement.total_service_commission)), W - M - 4, y + 10, { align: "right" });
+  doc.text(pdfSafe(formatCurrency(data.settlement.total_eap_commission ?? 0)), W - M - 4, y + 15, { align: "right" });
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(11);
   doc.setTextColor(16, 185, 129);
-  doc.text(pdfSafe(formatCurrency(data.settlement.total_amount)), W - M - 4, y + 20, { align: "right" });
+  doc.text(pdfSafe(formatCurrency(data.settlement.total_amount)), W - M - 4, y + 21, { align: "right" });
 
   y += 32;
 
