@@ -1046,8 +1046,8 @@ export const CommissionPayoutModal: React.FC<CommissionPayoutModalProps> = ({
           {selectedUserId && advanceOpen > 0 && (
             <div className="space-y-1.5 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3" data-testid="advance-discount">
               <Label htmlFor="advance-discount" className="text-xs font-semibold">Descontar do vale neste pagamento (opcional)</Label>
-              <div className="flex items-center gap-2">
-                <CurrencyInput id="advance-discount" className="h-11 flex-1" value={advanceDiscountText} onChange={(e) => setAdvanceDiscountText(e.target.value)} placeholder="0,00" />
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <CurrencyInput id="advance-discount" className="h-11 w-full sm:flex-1" value={advanceDiscountText} onChange={(e) => setAdvanceDiscountText(e.target.value)} placeholder="0,00" />
                 <Button type="button" variant="outline" className="h-11 text-xs" disabled={advanceMax <= 0} onClick={() => setAdvanceDiscountText(String(advanceMax))}>
                   Descontar o máximo ({formatCurrency(advanceMax)})
                 </Button>
