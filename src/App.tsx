@@ -16,6 +16,7 @@ import Vendas from "./pages/Vendas";
 import Lojas from "./pages/Lojas";
 import OrdensServico from "./pages/OrdensServico";
 import Equipe from "./pages/Equipe";
+import Adiantamentos from "./pages/Adiantamentos";
 import Clientes from "./pages/Clientes";
 import Relatorios from "./pages/Relatorios";
 import Ranking from "./pages/Ranking";
@@ -98,6 +99,7 @@ const App = () => (
                 <Route path="/lojas" element={<ProtectedRoute><Lojas /></ProtectedRoute>} />
                 <Route path="/ordens-servico" element={<ProtectedRoute><OrdensServico /></ProtectedRoute>} />
                 <Route path="/equipe" element={<ProtectedRoute><Equipe /></ProtectedRoute>} />
+                <Route path="/adiantamentos" element={<ProtectedRoute><Adiantamentos /></ProtectedRoute>} />
                 <Route path="/clientes" element={<ProtectedRoute><Clientes /></ProtectedRoute>} />
                 <Route path="/relatorios" element={<ProtectedRoute><Relatorios /></ProtectedRoute>} />
                 <Route path="/minha-comissao" element={<ProtectedRoute><Suspense fallback={<ModuleFallback />}><MinhaComissao /></Suspense></ProtectedRoute>} />

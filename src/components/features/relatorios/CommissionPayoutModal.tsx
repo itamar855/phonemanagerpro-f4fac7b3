@@ -36,6 +36,7 @@ import {
 import { convertToWebP, RECEIPT_IMAGE } from "@/utils/imageOptimizer";
 import { isOSCommissionWaived } from "@/utils/osCalculations";
 import { Ban } from "lucide-react";
+import { AdvanceBalanceNotice } from "./AdvanceBalanceNotice";
 
 interface PendingCommissionItem {
   id: string;
@@ -920,6 +921,8 @@ export const CommissionPayoutModal: React.FC<CommissionPayoutModalProps> = ({
               />
             </div>
           </div>
+
+          {selectedUserId && selectedStoreId && <AdvanceBalanceNotice userId={selectedUserId} storeId={selectedStoreId} name={profileMap.get(selectedUserId) ?? "O colaborador"} />}
 
           {/* 3. Lista de Vendas e OSs Pendentes */}
           {selectedUserId ? (

@@ -8,7 +8,7 @@ import {
   LogOut, Smartphone, Wrench, Users, Sun, Moon, UserCircle, FileText, Download, Brain, Settings, Activity, ChevronDown, Wallet, MessageSquare, ShieldCheck,
   MoreHorizontal, X, KeyRound, ReceiptText, Trophy,
   Target, Zap,
-  Eye, ClipboardList, Coins,
+  Eye, ClipboardList, Coins, HandCoins,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -37,6 +37,7 @@ const navItems = [
   { label: "Notas Fiscais", icon: ReceiptText, path: "/notas-fiscais", permission: "fiscal" },
   { label: "Lojas", icon: Store, path: "/lojas", permission: "lojas" },
   { label: "Equipe", icon: Users, path: "/equipe", permission: "equipe" },
+  { label: "Adiantamentos", icon: HandCoins, path: "/adiantamentos", permission: "equipe" },
   { label: "Contas", icon: Landmark, path: "/contas", permission: "contas" },
   { label: "Caixa", icon: PiggyBank, path: "/caixa", permission: "caixa" },
   { label: "Meu PF", icon: Wallet, path: "/financas-pf", permission: "financas_pf" },
