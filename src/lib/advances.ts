@@ -51,3 +51,19 @@ export function openBalanceNotice(name: string, open: number): string | null {
   if (!(open > 0)) return null;
   return `${name} tem ${open.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} de adiantamento em aberto.`;
 }
+
+/** Maior desconto possível: não passa do saldo do vale e deixa ao menos R$ 0,01 a pagar em cada liquidação. */
+export function maxAdvanceDiscount(openBalance: number, grossPerSettlement: number[]): number {
+  const room = grossPerSettlement.reduce((s, g) => s + Math.max(0, cents(g - 0.01)), 0);
+  return Math.max(0, cents(Math.min(num(openBalance), room)));
+}
+
+/** Reparte o desconto entre as liquidações (na ordem), sem deixar nenhuma zerada. */
+export function splitAdvanceDiscount(discount: number, grossPerSettlement: number[]): number[] {
+  let left = Math.max(0, cents(num(discount)));
+  return grossPerSettlement.map((g) => {
+    const take = Math.min(left, Math.max(0, cents(g - 0.01)));
+    left = cents(left - take);
+    return take;
+  });
+}

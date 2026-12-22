@@ -10,6 +10,7 @@ export interface CommissionSettlement {
   total_sales_commission: number;
   total_service_commission: number;
   total_eap_commission?: number;
+  advance_discount?: number;
   total_amount: number;
   payment_method: "dinheiro" | "pix" | "transferencia";
   source_type: "caixa" | "banco";
@@ -95,6 +96,8 @@ export interface SettleCommissionsPayload {
   receipt_url?: string | null;
   sale_ids: string[];
   service_order_ids: string[];
+  /** Quanto do adiantamento (vale) abater do valor pago. O banco confere o saldo. */
+  advance_discount?: number;
 }
 
 export interface SettleCommissionsResponse {
@@ -104,6 +107,7 @@ export interface SettleCommissionsResponse {
   total_amount: number;
   total_sales_commission: number;
   total_service_commission: number;
+  advance_discount?: number;
   items_count: number;
   cash_entry_id?: string | null;
   transaction_id?: string | null;
@@ -404,6 +408,7 @@ export function generateSettlementReceiptPDF(data: {
     total_sales_commission: number;
     total_service_commission: number;
     total_eap_commission?: number;
+    advance_discount?: number;
     total_amount: number;
     payment_method: string;
     source_type: string;
@@ -662,16 +667,16 @@ export function generateSettlementReceiptPDF(data: {
   y += 5;
 
   // Paginação segura antes do Bloco de Totais + Termo + Assinaturas
-  if (y + 62 > 282) {
+  if (y + 68 > 282) {
     doc.addPage();
     y = 20;
   }
 
   // Box de Totais
   doc.setFillColor(243, 244, 246);
-  doc.rect(M + 90, y, CW - 90, 24, "F");
+  doc.rect(M + 90, y, CW - 90, 30, "F");
   doc.setDrawColor(209, 213, 219);
-  doc.rect(M + 90, y, CW - 90, 24);
+  doc.rect(M + 90, y, CW - 90, 30);
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7.5);
@@ -679,21 +684,23 @@ export function generateSettlementReceiptPDF(data: {
   doc.text("Comissão de Vendas:", M + 94, y + 5);
   doc.text("Comissão de Serviços (OS):", M + 94, y + 10);
   doc.text("Negociação e metas:", M + 94, y + 15);
+  doc.text("Adiantamento descontado:", M + 94, y + 20);
   doc.setFont("helvetica", "bold");
-  doc.text("TOTAL LIQUIDADO:", M + 94, y + 20.5);
+  doc.text("TOTAL PAGO:", M + 94, y + 26.5);
 
   doc.setFont("helvetica", "normal");
   doc.setTextColor(30, 30, 30);
   doc.text(pdfSafe(formatCurrency(data.settlement.total_sales_commission)), W - M - 4, y + 5, { align: "right" });
   doc.text(pdfSafe(formatCurrency(data.settlement.total_service_commission)), W - M - 4, y + 10, { align: "right" });
   doc.text(pdfSafe(formatCurrency(data.settlement.total_eap_commission ?? 0)), W - M - 4, y + 15, { align: "right" });
+  doc.text(pdfSafe(`- ${formatCurrency(data.settlement.advance_discount ?? 0)}`), W - M - 4, y + 20, { align: "right" });
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(11);
   doc.setTextColor(16, 185, 129);
-  doc.text(pdfSafe(formatCurrency(data.settlement.total_amount)), W - M - 4, y + 21, { align: "right" });
+  doc.text(pdfSafe(formatCurrency(data.settlement.total_amount)), W - M - 4, y + 27, { align: "right" });
 
-  y += 32;
+  y += 38;
 
   if (data.settlement.notes) {
     const obsLines = doc.splitTextToSize(`Observações: ${pdfSafe(data.settlement.notes)}`, CW) as string[];

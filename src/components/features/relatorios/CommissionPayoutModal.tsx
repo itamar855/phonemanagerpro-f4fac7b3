@@ -37,7 +37,9 @@ import {
 import { convertToWebP, RECEIPT_IMAGE } from "@/utils/imageOptimizer";
 import { isOSCommissionWaived } from "@/utils/osCalculations";
 import { Ban } from "lucide-react";
-import { AdvanceBalanceNotice } from "./AdvanceBalanceNotice";
+import { AdvanceBalanceNotice, useAdvanceOpenBalance } from "./AdvanceBalanceNotice";
+import { CurrencyInput } from "@/components/ui/currency-input";
+import { maxAdvanceDiscount, splitAdvanceDiscount } from "@/lib/advances";
 import { eventLabel } from "@/modules/metas/lib/comissao";
 import type { CommissionEvent } from "@/modules/metas/lib/comissao";
 
@@ -115,6 +117,7 @@ export const CommissionPayoutModal: React.FC<CommissionPayoutModalProps> = ({
   const [selectedCashRegisterId, setSelectedCashRegisterId] = useState<string>("");
   const [loadingOpenRegister, setLoadingOpenRegister] = useState(false);
   const [selectedItemIds, setSelectedItemIds] = useState<Set<string>>(new Set());
+  const [advanceDiscountText, setAdvanceDiscountText] = useState<string>("");
   const [eapLines, setEapLines] = useState<EapLine[]>([]);
   const [selectedEapKeys, setSelectedEapKeys] = useState<Set<string>>(new Set());
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -638,6 +641,21 @@ export const CommissionPayoutModal: React.FC<CommissionPayoutModalProps> = ({
   const eapSelected = useMemo(() => eapLines.filter((l) => selectedEapKeys.has(l.key)), [eapLines, selectedEapKeys]);
   const eapTotal = useMemo(() => eapSelected.reduce((a, l) => a + l.commission, 0), [eapSelected]);
 
+  // Desconto do vale: nunca passa do saldo do colaborador e nunca zera o pagamento.
+  const advanceOpen = useAdvanceOpenBalance(selectedUserId, selectedStoreId).data ?? 0;
+  const grossBySettlement = [
+    selectedItems.length > 0 ? totalToPayout : 0,
+    eapSelected.length > 0 ? eapTotal : 0,
+  ].filter((g) => g > 0);
+  const advanceMax = maxAdvanceDiscount(advanceOpen, grossBySettlement);
+  const advanceDiscount = Math.min(Math.max(0, Number(advanceDiscountText) || 0), advanceMax);
+  const advanceSplit = splitAdvanceDiscount(advanceDiscount, grossBySettlement);
+  const hasSalesPart = selectedItems.length > 0;
+  const salesDiscount = hasSalesPart ? advanceSplit[0] ?? 0 : 0;
+  const eapDiscount = eapSelected.length > 0 ? (hasSalesPart ? advanceSplit[1] : advanceSplit[0]) ?? 0 : 0;
+  const netToPay = totalToPayout + eapTotal - advanceDiscount;
+  useEffect(() => { setAdvanceDiscountText(""); }, [selectedUserId, selectedStoreId, open]);
+
   const isCashBlocked = paymentMethod === "dinheiro" && (!openRegisters.length || !selectedCashRegisterId);
   const canSubmit =
     Boolean(selectedUserId) &&
@@ -707,6 +725,7 @@ export const CommissionPayoutModal: React.FC<CommissionPayoutModalProps> = ({
         receipt_url: uploadedReceiptUrl,
         sale_ids: selectedSalesIds,
         service_order_ids: selectedOsIds,
+        advance_discount: salesDiscount > 0 ? salesDiscount : undefined,
       };
 
       const hasSalesOrOs = selectedSalesIds.length + selectedOsIds.length > 0;
@@ -754,6 +773,7 @@ export const CommissionPayoutModal: React.FC<CommissionPayoutModalProps> = ({
           const eapRes = await settleEapCommissionsRPC({
             ...base,
             items: eapSelected.map((l) => ({ event: l.event, source_id: l.sourceId })),
+            advance_discount: eapDiscount > 0 ? eapDiscount : undefined,
           });
           toast.success(`Ganhos de negociação pagos: ${formatCurrency(eapRes.total_amount)} para ${eapRes.user_name}.`);
           try {
@@ -1011,6 +1031,20 @@ export const CommissionPayoutModal: React.FC<CommissionPayoutModalProps> = ({
           </div>
 
           {selectedUserId && selectedStoreId && <AdvanceBalanceNotice userId={selectedUserId} storeId={selectedStoreId} name={profileMap.get(selectedUserId) ?? "O colaborador"} />}
+          {selectedUserId && advanceOpen > 0 && (
+            <div className="space-y-1.5 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3" data-testid="advance-discount">
+              <Label htmlFor="advance-discount" className="text-xs font-semibold">Descontar do vale neste pagamento (opcional)</Label>
+              <div className="flex items-center gap-2">
+                <CurrencyInput id="advance-discount" className="h-11 flex-1" value={advanceDiscountText} onChange={(e) => setAdvanceDiscountText(e.target.value)} placeholder="0,00" />
+                <Button type="button" variant="outline" className="h-11 text-xs" disabled={advanceMax <= 0} onClick={() => setAdvanceDiscountText(String(advanceMax))}>
+                  Descontar o máximo ({formatCurrency(advanceMax)})
+                </Button>
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                Saldo do vale: {formatCurrency(advanceOpen)}. O valor descontado sai do que você paga agora e abate o vale. Se anular a liquidação, o vale volta.
+              </p>
+            </div>
+          )}
 
           {selectedUserId && eapLines.length > 0 && (
             <div className="space-y-2 rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3" data-testid="eap-pending">
@@ -1410,8 +1444,11 @@ export const CommissionPayoutModal: React.FC<CommissionPayoutModalProps> = ({
                 Total da Baixa ({selectedItems.length + eapSelected.length} itens)
               </p>
               <p className="font-mono text-xl font-bold text-primary">
-                {formatCurrency(totalToPayout + eapTotal)}
+                {formatCurrency(netToPay)}
               </p>
+              {advanceDiscount > 0 && (
+                <p className="text-[10px] text-amber-600">comissão {formatCurrency(totalToPayout + eapTotal)} − vale {formatCurrency(advanceDiscount)}</p>
+              )}
             </div>
           </div>
 
