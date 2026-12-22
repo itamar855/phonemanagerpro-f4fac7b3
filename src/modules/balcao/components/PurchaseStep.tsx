@@ -2,9 +2,11 @@
 // Passo "Compra" do Balcão: o cliente vende o aparelho para a loja (sem venda junto).
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { CheckCircle2, ShieldAlert } from "lucide-react";
+import { CheckCircle2, PiggyBank, ShieldAlert } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useMyCommissionRule } from "@/hooks/features/commission/useCommission";
+import { commissionOn } from "@/lib/savingCommission";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -38,6 +40,8 @@ export function PurchaseStep({ storeId, customer, tradeIn, isManager, bankAccoun
 
   const agreed = tradeIn.value;
   const saving = purchaseSaving(tradeIn.offerMax, agreed);
+  const rule = useMyCommissionRule(storeId, "trade_in_saving").data ?? null;
+  const gain = commissionOn(rule, saving);
   const overLimit = PURCHASE_APPROVAL_LIMIT != null && agreed > PURCHASE_APPROVAL_LIMIT;
 
   const input = {
@@ -74,6 +78,18 @@ export function PurchaseStep({ storeId, customer, tradeIn, isManager, bankAccoun
     <section aria-labelledby="bal-purchase" className="space-y-3">
       <h2 id="bal-purchase" className="font-display text-xl font-bold">Comprar o aparelho</h2>
       <form onSubmit={submit} className="space-y-3">
+        {rule && (
+          <section aria-label="Quanto você ganha nesta compra" aria-live="polite"
+            className="sticky top-2 z-10 space-y-1 rounded-2xl border border-emerald-500/40 bg-gradient-to-br from-emerald-500/20 via-emerald-500/10 to-card p-4 shadow-lg backdrop-blur">
+            <p className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><PiggyBank className="h-4 w-4 text-emerald-500" aria-hidden="true" />Você ganha nesta compra</p>
+            <p className={"font-display text-4xl font-extrabold tabular-nums " + (gain > 0 ? "text-emerald-500" : "text-muted-foreground")}>{formatCurrency(gain)}</p>
+            <p className="text-xs text-muted-foreground">
+              {saving > 0
+                ? `Teto ${formatCurrency(tradeIn.offerMax ?? 0)} − combinado ${formatCurrency(agreed)} = economia de ${formatCurrency(saving)} · ${rule.mode === "percent" ? `${rule.value}% da economia` : "valor fixo"}`
+                : "Quanto mais abaixo do teto você fechar, mais você ganha."}
+            </p>
+          </section>
+        )}
         <div className={card}>
           <p className="font-semibold">{tradeIn.name}</p>
           <p className="text-2xl font-bold tabular-nums">{formatCurrency(agreed)}</p>
