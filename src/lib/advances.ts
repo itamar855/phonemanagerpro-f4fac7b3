@@ -1,0 +1,53 @@
+// Adiantamentos (vales) dos colaboradores: cálculo do saldo e resumo por pessoa. Puro, sem banco.
+
+export interface AdvanceRow {
+  id: string;
+  store_id: string;
+  user_id: string;
+  amount: number | string;
+  advance_date: string;
+  method: "dinheiro" | "pix" | "transferencia" | "outro";
+  note: string | null;
+  receipt_url: string | null;
+  from_cash: boolean;
+  status: "open" | "cancelled";
+  cancel_reason?: string | null;
+  created_at: string;
+}
+export interface DeductionRow { id: string; advance_id: string; amount: number | string; note: string | null; created_at: string; settlement_id?: string | null }
+
+const num = (v: unknown) => Number(v) || 0;
+const cents = (n: number) => Math.round(n * 100) / 100;
+
+export const METHOD_LABEL: Record<AdvanceRow["method"], string> = { dinheiro: "Dinheiro", pix: "Pix", transferencia: "Transferência", outro: "Outro" };
+
+/** Saldo em aberto de um adiantamento (cancelado = 0). */
+export function advanceBalance(a: Pick<AdvanceRow, "amount" | "status" | "id">, deductions: Pick<DeductionRow, "advance_id" | "amount">[]): number {
+  if (a.status !== "open") return 0;
+  const paid = deductions.filter((d) => d.advance_id === a.id).reduce((s, d) => s + num(d.amount), 0);
+  return Math.max(0, cents(num(a.amount) - paid));
+}
+
+export interface PersonAdvances { user_id: string; open: number; given: number; count: number; advances: (AdvanceRow & { balance: number; deductions: DeductionRow[] })[] }
+
+/** Agrupa por colaborador: total já dado, saldo em aberto e a lista (mais novos primeiro). Quem não tem saldo vem depois. */
+export function groupByPerson(advances: AdvanceRow[], deductions: DeductionRow[]): PersonAdvances[] {
+  const by = new Map<string, PersonAdvances>();
+  for (const a of advances) {
+    const cur = by.get(a.user_id) ?? { user_id: a.user_id, open: 0, given: 0, count: 0, advances: [] };
+    const ds = deductions.filter((d) => d.advance_id === a.id);
+    const balance = advanceBalance(a, ds);
+    if (a.status === "open") { cur.given = cents(cur.given + num(a.amount)); cur.open = cents(cur.open + balance); cur.count += 1; }
+    cur.advances.push({ ...a, balance, deductions: ds });
+    by.set(a.user_id, cur);
+  }
+  const list = [...by.values()];
+  for (const p of list) p.advances.sort((x, y) => (x.advance_date < y.advance_date ? 1 : x.advance_date > y.advance_date ? -1 : x.created_at < y.created_at ? 1 : -1));
+  return list.sort((x, y) => y.open - x.open);
+}
+
+/** Texto do aviso na hora de pagar a comissão. Null quando não há saldo. */
+export function openBalanceNotice(name: string, open: number): string | null {
+  if (!(open > 0)) return null;
+  return `${name} tem ${open.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} de adiantamento em aberto.`;
+}
