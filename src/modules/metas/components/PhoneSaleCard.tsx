@@ -18,9 +18,9 @@ export interface PhoneSaleCardProps {
 
 function Stat({ title, value, tone }: { title: string; value: string; tone?: "good" | "bad" | "muted" | "main" }) {
   return (
-    <div className={cn("min-w-0 rounded-lg px-2 py-1.5", tone === "main" ? "bg-primary/15" : "bg-muted/40")}>
+    <div className={cn("flex min-w-0 items-baseline justify-between gap-2 rounded-lg px-2.5 py-1.5 sm:block", tone === "main" ? "bg-primary/15" : "bg-muted/40")}>
       <p className="text-[11px] leading-tight text-muted-foreground">{title}</p>
-      <p className={cn("truncate text-sm font-bold tabular-nums", tone === "good" && "text-emerald-600 dark:text-emerald-400", tone === "bad" && "text-red-600 dark:text-red-400", tone === "main" && "text-primary", tone === "muted" && "text-muted-foreground")}>{value}</p>
+      <p className={cn("whitespace-nowrap text-sm font-bold tabular-nums", tone === "good" && "text-emerald-600 dark:text-emerald-400", tone === "bad" && "text-red-600 dark:text-red-400", tone === "main" && "text-primary", tone === "muted" && "text-muted-foreground")}>{value}</p>
     </div>
   );
 }
@@ -37,7 +37,7 @@ export function PhoneSaleCard({ label, date, customer, seller, price, profit, pe
         <span className="flex items-center gap-1"><User className="h-3.5 w-3.5" aria-hidden="true" />Para: <b className="font-medium text-foreground">{customer?.trim() || "cliente não informado"}</b></span>
         {seller && <span className="flex items-center gap-1"><UserCheck className="h-3.5 w-3.5" aria-hidden="true" />Vendedor(a): <b className="font-medium text-foreground">{seller}</b></span>}
       </p>
-      <div className={cn("grid gap-2", profit != null ? "grid-cols-3" : "grid-cols-2")}>
+      <div className={cn("grid grid-cols-1 gap-1.5 sm:gap-2", profit != null ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
         <Stat title="Valor da venda" value={money(price)} />
         {profit != null && <Stat title="Lucro da loja" value={money(profit)} tone={profit > 0 ? "good" : profit < 0 ? "bad" : "muted"} />}
         <Stat title={`Comissão · ${percent}%`} value={money(commission)} tone={commission > 0 ? "main" : "muted"} />
