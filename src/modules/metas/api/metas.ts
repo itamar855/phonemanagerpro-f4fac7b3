@@ -21,6 +21,8 @@ export interface Member {
   name: string;
   role: string;
   profile: "vendedor" | "tecnico" | "dono";
+  /** Admin/dono marcado para entrar nas metas como vendedor(a). */
+  adminAsSeller?: boolean;
 }
 export interface Target {
   id?: string;
@@ -65,18 +67,22 @@ export async function listMembers(storeId: string): Promise<Member[]> {
   const ms = check<{ user_id: string }[]>(await db.from("member_stores").select("user_id").eq("store_id", storeId));
   const ids = ms.map((m) => m.user_id);
   if (!ids.length) return [];
-  const [profiles, roles] = await Promise.all([
+  const [profiles, roles, settings] = await Promise.all([
     db.from("profiles").select("user_id, display_name").in("user_id", ids),
     db.from("user_roles").select("user_id, role").in("user_id", ids),
+    db.from("goal_settings").select("admins_as_sellers").eq("store_id", storeId).maybeSingle(),
   ]);
+  const asSeller = new Set<string>((settings?.data?.admins_as_sellers as string[] | null) ?? []);
   const nameOf = new Map<string, string>(check<{ user_id: string; display_name: string | null }[]>(profiles).map((p) => [p.user_id, p.display_name ?? "Sem nome"]));
   const roleOf = new Map<string, string>(check<{ user_id: string; role: string }[]>(roles).map((r) => [r.user_id, r.role]));
   return ids
     .filter((id) => roleOf.has(id)) // conta ligada à loja mas sem papel cadastrado (nunca configurada) não é da equipe
     .map((id) => {
       const role = roleOf.get(id) ?? "vendedor";
-      const profile: Member["profile"] = role === "tecnico" ? "tecnico" : role === "admin" || role === "dono" ? "dono" : "vendedor";
-      return { user_id: id, name: nameOf.get(id) ?? "Sem nome", role, profile };
+      const isBoss = role === "admin" || role === "dono";
+      const adminAsSeller = isBoss && asSeller.has(id);
+      const profile: Member["profile"] = role === "tecnico" ? "tecnico" : isBoss && !adminAsSeller ? "dono" : "vendedor";
+      return { user_id: id, name: nameOf.get(id) ?? "Sem nome", role, profile, adminAsSeller };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -117,6 +123,14 @@ export async function getTeamVisible(storeId: string): Promise<boolean> {
 
 export async function setTeamVisible(storeId: string, v: boolean) {
   check(await db.from("goal_settings").upsert({ store_id: storeId, team_visible: v, updated_at: new Date().toISOString() }, { onConflict: "store_id" }));
+}
+
+/** Liga/desliga a participação de um admin/dono nas metas como vendedor(a). Não muda o cargo dele. */
+export async function setAdminAsSeller(storeId: string, userId: string, on: boolean) {
+  const { data } = await db.from("goal_settings").select("admins_as_sellers").eq("store_id", storeId).maybeSingle();
+  const cur = new Set<string>((data?.admins_as_sellers as string[] | null) ?? []);
+  if (on) cur.add(userId); else cur.delete(userId);
+  check(await db.from("goal_settings").upsert({ store_id: storeId, admins_as_sellers: [...cur], updated_at: new Date().toISOString() }, { onConflict: "store_id" }));
 }
 
 export interface BreakdownRow { entry_date: string; label: string; qty: number; amount: number }
