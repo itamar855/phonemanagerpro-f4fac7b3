@@ -116,6 +116,8 @@ export interface SettleCommissionsResponse {
 
 export interface SettleEapPayload extends Omit<SettleCommissionsPayload, "sale_ids" | "service_order_ids"> {
   items: { event: string; source_id: string }[];
+  /** Meses fechados (primeiro dia, AAAA-MM-DD) da faixa de acessórios a pagar. */
+  accessory_months?: string[];
 }
 
 /** Liquida ganhos de negociação/metas (EAP). O valor é recalculado no banco; a tela só diz quais itens. */
@@ -265,8 +267,27 @@ async function fetchEapItems(settlementId: string): Promise<CommissionSettlement
     .select("id, settlement_id, event, event_date, ref, base, mode, rule_value, amount, created_at")
     .eq("settlement_id", settlementId)
     .order("event_date", { ascending: true }) as any);
-  if (error || !Array.isArray(data)) return [];
-  return data.map((r: any) => ({
+  const { data: accData } = await (supabase
+    .from("accessory_commission_payments" as any)
+    .select("id, settlement_id, month, base, percent, amount, created_at")
+    .eq("settlement_id", settlementId)
+    .order("month", { ascending: true }) as any);
+  const accItems: CommissionSettlementItem[] = (Array.isArray(accData) ? accData : []).map((r: any) => ({
+    id: r.id,
+    settlement_id: r.settlement_id,
+    item_type: "eap" as const,
+    gross_amount: Number(r.base),
+    cost_amount: null,
+    profit_amount: null,
+    commission_percent: Number(r.percent),
+    commission_amount: Number(r.amount),
+    created_at: r.created_at,
+    device_name: `Acessorios: faixa de ${String(r.month).slice(5, 7)}/${String(r.month).slice(0, 4)}`,
+    customer_name: "Faixa mensal sobre o valor vendido",
+    operation_date: `${r.month}T12:00:00-03:00`,
+  }));
+  if (error || !Array.isArray(data)) return accItems;
+  const eapRows: CommissionSettlementItem[] = data.map((r: any) => ({
     id: r.id,
     settlement_id: r.settlement_id,
     item_type: "eap" as const,
@@ -280,6 +301,7 @@ async function fetchEapItems(settlementId: string): Promise<CommissionSettlement
     customer_name: r.mode === "percent" ? null : "Valor fixo por ocorrencia",
     operation_date: r.event_date ? `${r.event_date}T12:00:00-03:00` : r.created_at,
   }));
+  return [...eapRows, ...accItems];
 }
 
 export async function fetchSettlementItems(

@@ -8,7 +8,7 @@ const formatCurrency = (v: number) => new Intl.NumberFormat("pt-BR", { style: "c
 
 interface Props { storeId: string; /** sem o mapa, o cartão busca os nomes sozinho (uso na tela de Performance) */ profileMap?: Map<string, string>; userId?: string | null }
 
-/** Faixa de comissão de acessórios no mês: quanto cada vendedor(a) vendeu, a faixa e a comissão estimada. Só mostra, não paga. */
+/** Faixa de comissão de acessórios no mês: quanto cada vendedor(a) vendeu, a faixa e a comissão estimada. Mostra o mês; o pagamento é feito pelo Liquidar depois que o mês fecha. */
 export const AccessoryCommissionCard: React.FC<Props> = ({ storeId, profileMap, userId }) => {
   const b = monthBoundsBrasilia();
   const q = useQuery({
@@ -44,7 +44,7 @@ export const AccessoryCommissionCard: React.FC<Props> = ({ storeId, profileMap, 
         <CardTitle className="font-display text-sm flex items-center gap-2">
           <Tag className="h-4 w-4 text-primary" aria-hidden="true" /> Acessórios: faixa do mês <span className="text-xs font-normal first-letter:uppercase text-muted-foreground">({b.label})</span>
         </CardTitle>
-        <p className="text-xs text-muted-foreground">Abaixo de R$ 5 mil: 0% · a partir de R$ 5 mil: 2% · R$ 10 mil: 3% · R$ 20 mil: 4%. A faixa vale para todas as vendas do mês, sobre o valor vendido. A equipe toda vê o andamento de todo mundo. Estimativa: o pagamento ainda é feito por fora.</p>
+        <p className="text-xs text-muted-foreground">Abaixo de R$ 5 mil: 0% · a partir de R$ 5 mil: 2% · R$ 10 mil: 3% · R$ 20 mil: 4%. A faixa vale para todas as vendas do mês, sobre o valor vendido. A equipe toda vê o andamento de todo mundo. Depois que o mês fecha, o pagamento é feito em Relatórios → Comissões → Liquidar.</p>
       </CardHeader>
       <CardContent>
         {q.isLoading ? (

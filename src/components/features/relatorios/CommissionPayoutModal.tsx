@@ -43,6 +43,8 @@ import { maxAdvanceDiscount, splitAdvanceDiscount } from "@/lib/advances";
 import { eventLabel } from "@/modules/metas/lib/comissao";
 import type { CommissionEvent } from "@/modules/metas/lib/comissao";
 
+const lineLabel = (event: string) => (event === "accessory_month" ? "Acessórios (faixa do mês)" : eventLabel(event as CommissionEvent));
+
 interface EapLine {
   key: string;
   event: string;
@@ -632,8 +634,17 @@ export const CommissionPayoutModal: React.FC<CommissionPayoutModalProps> = ({
       const lines: EapLine[] = mine
         .filter((r) => !paid.has(`${r.event}|${r.source_id}`))
         .map((r) => ({ key: `${r.event}|${r.source_id}`, event: r.event, sourceId: r.source_id, date: r.event_date, ref: r.ref ?? "", base: Number(r.base), mode: r.mode, ruleValue: Number(r.rule_value), commission: Number(r.commission) }));
-      setEapLines(lines);
-      setSelectedEapKeys(new Set(lines.map((l) => l.key)));
+      // faixa mensal de acessórios (meses já fechados e ainda não pagos)
+      const { data: acc } = await db.rpc("accessory_commission_pending", { p_store: selectedStoreId, p_user: selectedUserId });
+      if (cancelled) return;
+      const accLines: EapLine[] = ((acc ?? []) as any[]).map((r) => ({
+        key: `accessory_month|${r.month}`, event: "accessory_month", sourceId: r.month, date: r.month,
+        ref: `${new Date(`${r.month}T12:00:00-03:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "America/Sao_Paulo" })} · ${r.sales} ${r.sales === 1 ? "venda" : "vendas"}`,
+        base: Number(r.total), mode: "percent", ruleValue: Number(r.percent), commission: Number(r.commission),
+      }));
+      const all = [...lines, ...accLines];
+      setEapLines(all);
+      setSelectedEapKeys(new Set(all.map((l) => l.key)));
     })();
     return () => { cancelled = true; };
   }, [open, selectedUserId, selectedStoreId, startDate, endDate]);
@@ -772,7 +783,8 @@ export const CommissionPayoutModal: React.FC<CommissionPayoutModalProps> = ({
           const { sale_ids: _s, service_order_ids: _o, ...base } = payload;
           const eapRes = await settleEapCommissionsRPC({
             ...base,
-            items: eapSelected.map((l) => ({ event: l.event, source_id: l.sourceId })),
+            items: eapSelected.filter((l) => l.event !== "accessory_month").map((l) => ({ event: l.event, source_id: l.sourceId })),
+            accessory_months: eapSelected.filter((l) => l.event === "accessory_month").map((l) => l.sourceId),
             advance_discount: eapDiscount > 0 ? eapDiscount : undefined,
           });
           toast.success(`Ganhos de negociação pagos: ${formatCurrency(eapRes.total_amount)} para ${eapRes.user_name}.`);
@@ -1059,10 +1071,10 @@ export const CommissionPayoutModal: React.FC<CommissionPayoutModalProps> = ({
                       <Checkbox
                         checked={selectedEapKeys.has(l.key)}
                         onCheckedChange={(v) => setSelectedEapKeys((prev) => { const n = new Set(prev); if (v) n.add(l.key); else n.delete(l.key); return n; })}
-                        aria-label={`Pagar ${eventLabel(l.event as CommissionEvent)} ${l.ref}`}
+                        aria-label={`Pagar ${lineLabel(l.event)} ${l.ref}`}
                       />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium">{eventLabel(l.event as CommissionEvent)}{l.ref ? ` · ${l.ref}` : ""}</span>
+                        <span className="block truncate font-medium">{lineLabel(l.event)}{l.ref ? ` · ${l.ref}` : ""}</span>
                         <span className="block text-[10px] text-muted-foreground">
                           {formatBrasiliaDate(`${l.date}T12:00:00-03:00`)} · base {formatCurrency(l.base)} · {l.mode === "percent" ? `${l.ruleValue}%` : "valor fixo"}
                         </span>
