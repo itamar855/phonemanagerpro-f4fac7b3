@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { Switch } from "@/components/ui/switch";
 import {
-  createTypes, getTeamVisible, listMembers, listTargets, listTypes, saveTargets, setTeamVisible, setTypeActive,
+  createTypes, getTeamVisible, listMembers, listTargets, listTypes, saveTargets, setAdminAsSeller, setTeamVisible, setTypeActive,
 } from "../api/metas";
 import { fmtValue, monthLabel, useMetas } from "../hooks";
 import { DEFAULT_GOAL_TYPES, missingDefaultTypes } from "../lib/auto";
@@ -83,6 +83,22 @@ export default function MetasPage() {
         </div>
         <Switch aria-label="Liberar metas para a equipe" checked={visible} onCheckedChange={(v) => run(() => setTeamVisible(storeId, v), v ? "Equipe liberada." : "Equipe bloqueada.")} />
       </Card>
+
+      {members.some((m) => m.role === "admin" || m.role === "dono") && (
+        <Card className="space-y-2 p-3">
+          <div>
+            <h2 className="font-display text-sm font-bold">Admin que também vende</h2>
+            <p className="text-xs text-muted-foreground">Ligado: a pessoa entra nas metas como vendedora, sem perder o acesso de admin.</p>
+          </div>
+          {members.filter((m) => m.role === "admin" || m.role === "dono").map((m) => (
+            <div key={m.user_id} className="flex min-h-[44px] items-center justify-between gap-3">
+              <span className="text-sm">{m.name}</span>
+              <Switch aria-label={`${m.name} entra nas metas como vendedora`} checked={!!m.adminAsSeller}
+                onCheckedChange={(v) => run(() => setAdminAsSeller(storeId, m.user_id, v), v ? `${m.name} agora entra nas metas.` : `${m.name} saiu das metas.`)} />
+            </div>
+          ))}
+        </Card>
+      )}
 
       <Card className="space-y-2 p-3">
         <div className="flex items-center justify-between">
