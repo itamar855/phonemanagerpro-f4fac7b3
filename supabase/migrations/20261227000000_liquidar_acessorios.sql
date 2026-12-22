@@ -1,0 +1,208 @@
+-- Pagar a comissão de acessórios (faixa mensal 0/2/3/4% do valor vendido) pelo Liquidar.
+-- Só mês fechado; uma vez por pessoa e mês; o valor é sempre calculado aqui, nunca vem da tela.
+
+CREATE TABLE IF NOT EXISTS public.accessory_commission_payments (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  settlement_id uuid NOT NULL REFERENCES public.commission_settlements(id) ON DELETE RESTRICT,
+  store_id uuid NOT NULL REFERENCES public.stores(id),
+  user_id uuid NOT NULL,
+  month date NOT NULL,
+  base numeric(12,2) NOT NULL,
+  percent numeric(5,2) NOT NULL,
+  amount numeric(12,2) NOT NULL CHECK (amount > 0),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (store_id, user_id, month)
+);
+CREATE INDEX IF NOT EXISTS idx_acc_pay_settlement ON public.accessory_commission_payments (settlement_id);
+ALTER TABLE public.accessory_commission_payments ENABLE ROW LEVEL SECURITY;
+CREATE POLICY acc_pay_select ON public.accessory_commission_payments FOR SELECT TO authenticated
+  USING (user_id = auth.uid() OR public.goal_is_manager(store_id));
+REVOKE ALL ON TABLE public.accessory_commission_payments FROM anon, authenticated;
+GRANT SELECT ON TABLE public.accessory_commission_payments TO authenticated;
+
+-- total vendido em acessórios no mês por pessoa e a faixa (sem checagem de permissão: uso interno)
+CREATE OR REPLACE FUNCTION private.accessory_commission_calc(p_store uuid, p_month date)
+RETURNS TABLE(user_id uuid, total numeric, sales integer, percent numeric, commission numeric)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $f$
+  WITH tx AS (
+    SELECT COALESCE(NULLIF(t.metadata->>'seller_id', '')::uuid, t.created_by) AS uid, t.amount
+      FROM public.transactions t
+     WHERE t.store_id = p_store AND t.type = 'income' AND t.category = 'acessorio'
+       AND lower(COALESCE(t.status, '')) NOT IN ('cancelled', 'canceled', 'cancelado', 'cancelada')
+       AND t.created_at >= (p_month::timestamp AT TIME ZONE 'America/Sao_Paulo')
+       AND t.created_at <  ((p_month + interval '1 month')::timestamp AT TIME ZONE 'America/Sao_Paulo')
+  ), agg AS (
+    SELECT uid, round(sum(amount), 2) AS total, count(*)::int AS sales FROM tx WHERE uid IS NOT NULL GROUP BY uid
+  )
+  SELECT uid, total, sales,
+         CASE WHEN total >= 20000 THEN 4 WHEN total >= 10000 THEN 3 WHEN total >= 5000 THEN 2 ELSE 0 END::numeric,
+         round(total * (CASE WHEN total >= 20000 THEN 4 WHEN total >= 10000 THEN 3 WHEN total >= 5000 THEN 2 ELSE 0 END) / 100, 2)
+    FROM agg;
+$f$;
+REVOKE ALL ON FUNCTION private.accessory_commission_calc(uuid, date) FROM PUBLIC, anon, authenticated;
+
+-- meses já fechados (últimos 12) com comissão de acessórios ainda não paga
+CREATE OR REPLACE FUNCTION public.accessory_commission_pending(p_store uuid, p_user uuid DEFAULT NULL)
+RETURNS TABLE(month date, user_id uuid, person_name text, total numeric, sales integer, percent numeric, commission numeric)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $f$
+  SELECT m.month, c.user_id, COALESCE(NULLIF(pr.display_name, ''), 'Sem nome'), c.total, c.sales, c.percent, c.commission
+    FROM (SELECT (date_trunc('month', now() AT TIME ZONE 'America/Sao_Paulo') - (g || ' month')::interval)::date AS month
+            FROM generate_series(1, 12) g) m
+   CROSS JOIN LATERAL private.accessory_commission_calc(p_store, m.month) c
+    LEFT JOIN public.profiles pr ON pr.user_id = c.user_id
+   WHERE public.goal_is_manager(p_store)
+     AND c.commission > 0
+     AND (p_user IS NULL OR c.user_id = p_user)
+     AND NOT EXISTS (SELECT 1 FROM public.accessory_commission_payments p WHERE p.store_id = p_store AND p.user_id = c.user_id AND p.month = m.month)
+   ORDER BY m.month DESC, c.commission DESC;
+$f$;
+REVOKE ALL ON FUNCTION public.accessory_commission_pending(uuid, uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.accessory_commission_pending(uuid, uuid) TO authenticated;
+
+-- anular a liquidação libera tudo: ganhos de negociação, faixa de acessórios e o vale
+CREATE OR REPLACE FUNCTION private.eap_release_on_cancel() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $f$
+BEGIN
+  IF NEW.status = 'cancelled' AND OLD.status IS DISTINCT FROM 'cancelled' THEN
+    DELETE FROM public.eap_commission_payments WHERE settlement_id = NEW.id;
+    DELETE FROM public.accessory_commission_payments WHERE settlement_id = NEW.id;
+    DELETE FROM public.employee_advance_deductions WHERE settlement_id = NEW.id;
+  END IF;
+  RETURN NEW;
+END $f$;
+
+CREATE OR REPLACE FUNCTION public.settle_eap_commissions(p_payload jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  v_caller uuid := auth.uid();
+  v_role text; v_perms jsonb;
+  v_store uuid := (p_payload->>'store_id')::uuid;
+  v_user uuid := (p_payload->>'user_id')::uuid;
+  v_from date := (p_payload->>'period_start')::date;
+  v_to date := (p_payload->>'period_end')::date;
+  v_method text := p_payload->>'payment_method';
+  v_source text := p_payload->>'source_type';
+  v_account uuid := (p_payload->>'source_account_id')::uuid;
+  v_notes text := p_payload->>'notes';
+  v_receipt text := p_payload->>'receipt_url';
+  v_items jsonb := COALESCE(p_payload->'items', '[]'::jsonb);
+  v_elem jsonb; v_line record;
+  v_reg uuid; v_regs int; v_cash_entry uuid; v_tx uuid; v_settlement uuid;
+  v_total numeric(12,2) := 0; v_count int := 0; v_name text := 'Colaborador';
+  v_adv_discount numeric(12,2) := 0; v_net numeric(12,2) := 0;
+  v_acc_months jsonb := COALESCE(p_payload->'accessory_months', '[]'::jsonb); v_mon text; v_acc record; v_month date;
+BEGIN
+  IF v_caller IS NULL THEN RAISE EXCEPTION 'UNAUTHENTICATED: Sessão inválida'; END IF;
+  IF v_store IS NULL OR v_user IS NULL OR v_from IS NULL OR v_to IS NULL THEN
+    RAISE EXCEPTION 'INVALID_ARGUMENTS: store_id, user_id, period_start e period_end são obrigatórios'; END IF;
+  IF v_method NOT IN ('dinheiro', 'pix', 'transferencia') THEN RAISE EXCEPTION 'INVALID_PAYMENT_METHOD: %', v_method; END IF;
+  IF v_source NOT IN ('caixa', 'banco') THEN RAISE EXCEPTION 'INVALID_SOURCE_TYPE: source_type deve ser caixa ou banco'; END IF;
+
+  SELECT ur.role, ur.permissions INTO v_role, v_perms FROM public.user_roles ur WHERE ur.user_id = v_caller LIMIT 1;
+  IF NOT (v_role = 'admin' OR (v_role = 'gerente' AND (v_perms->>'gerenciar_financeiro')::boolean IS TRUE)) THEN
+    RAISE EXCEPTION 'PERMISSION_DENIED: Apenas administradores ou gerentes com permissão gerenciar_financeiro podem liquidar comissões'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.member_stores WHERE user_id = v_caller AND store_id = v_store) THEN
+    RAISE EXCEPTION 'STORE_MISMATCH: O operador não possui vínculo com a loja indicada'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.member_stores WHERE user_id = v_user AND store_id = v_store) THEN
+    RAISE EXCEPTION 'STORE_MISMATCH: O colaborador não possui vínculo com a loja indicada'; END IF;
+  IF jsonb_array_length(v_items) = 0 AND jsonb_array_length(v_acc_months) = 0 THEN RAISE EXCEPTION 'NO_ITEMS: Nenhum ganho informado para liquidação'; END IF;
+
+  SELECT COALESCE(display_name, 'Colaborador') INTO v_name FROM public.profiles WHERE user_id = v_user;
+
+  IF v_method = 'dinheiro' THEN
+    IF v_source <> 'caixa' THEN RAISE EXCEPTION 'INVALID_SOURCE: Pagamentos em dinheiro devem sair do caixa'; END IF;
+    v_reg := (p_payload->>'cash_register_id')::uuid;
+    IF v_reg IS NOT NULL THEN
+      IF NOT EXISTS (SELECT 1 FROM public.cash_registers WHERE id = v_reg AND store_id = v_store AND status = 'open') THEN
+        RAISE EXCEPTION 'INVALID_CASH_REGISTER: Caixa informado não está aberto ou não pertence à loja'; END IF;
+    ELSE
+      SELECT count(id) INTO v_regs FROM public.cash_registers WHERE store_id = v_store AND status = 'open';
+      IF v_regs = 0 THEN RAISE EXCEPTION 'NO_OPEN_CASH_REGISTER: Não há caixa aberto na loja';
+      ELSIF v_regs > 1 THEN RAISE EXCEPTION 'MULTIPLE_OPEN_CASH_REGISTERS: Selecione o caixa a ser debitado';
+      ELSE SELECT id INTO v_reg FROM public.cash_registers WHERE store_id = v_store AND status = 'open' LIMIT 1; END IF;
+    END IF;
+  ELSE
+    IF v_source <> 'banco' THEN RAISE EXCEPTION 'INVALID_SOURCE: Pagamentos via % devem sair do banco', v_method; END IF;
+    IF v_account IS NULL THEN RAISE EXCEPTION 'SOURCE_ACCOUNT_REQUIRED: Conta bancária de origem é obrigatória'; END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.store_bank_accounts WHERE id = v_account AND store_id = v_store) THEN
+      RAISE EXCEPTION 'ACCOUNT_NOT_FOUND: Conta bancária não pertence à loja'; END IF;
+  END IF;
+
+  INSERT INTO public.commission_settlements (
+    store_id, user_id, period_start, period_end, total_sales_commission, total_service_commission, total_amount,
+    payment_method, source_type, cash_register_id, source_account_id, status, paid_at, receipt_url, notes, created_by
+  ) VALUES (v_store, v_user, v_from, v_to, 0, 0, 0, v_method, v_source, v_reg, v_account, 'paid', now(), v_receipt,
+            COALESCE(v_notes, '') , v_caller) RETURNING id INTO v_settlement;
+
+  FOR v_elem IN SELECT * FROM jsonb_array_elements(v_items) LOOP
+    SELECT r.* INTO v_line
+      FROM public.eap_commission_report(v_store, v_from, v_to) r
+     WHERE r.user_id = v_user AND r.event = (v_elem->>'event') AND r.source_id = (v_elem->>'source_id')::uuid
+     LIMIT 1;
+    IF v_line.source_id IS NULL THEN
+      RAISE EXCEPTION 'EAP_ITEM_NOT_FOUND: Ganho % não encontrado no período (ou sem permissão)', v_elem; END IF;
+    IF v_line.simulated THEN
+      RAISE EXCEPTION 'EAP_DISABLED: As comissões de negociação estão desligadas nesta loja'; END IF;
+    IF COALESCE(v_line.commission, 0) <= 0 THEN
+      RAISE EXCEPTION 'EAP_ITEM_ZERO: Ganho % não tem valor a pagar', v_elem; END IF;
+    IF EXISTS (SELECT 1 FROM public.eap_commission_payments p WHERE p.event = v_line.event AND p.source_id = v_line.source_id AND p.user_id = v_user) THEN
+      RAISE EXCEPTION 'EAP_ALREADY_SETTLED: Este ganho (% de %) já foi liquidado', v_line.event, v_line.ref; END IF;
+    INSERT INTO public.eap_commission_payments (settlement_id, store_id, user_id, event, source_id, event_date, ref, base, mode, rule_value, amount)
+    VALUES (v_settlement, v_store, v_user, v_line.event, v_line.source_id, v_line.event_date, v_line.ref, v_line.base, v_line.mode, v_line.rule_value, v_line.commission);
+    v_total := v_total + v_line.commission; v_count := v_count + 1;
+  END LOOP;
+
+  -- faixa mensal de acessórios: só mês fechado, uma vez por pessoa/mês, valor calculado aqui
+  FOR v_mon IN SELECT jsonb_array_elements_text(v_acc_months) LOOP
+    v_month := v_mon::date;
+    IF v_month <> date_trunc('month', v_month)::date THEN
+      RAISE EXCEPTION 'ACCESSORY_INVALID_MONTH: Informe o primeiro dia do mês (%)', v_mon; END IF;
+    IF v_month >= date_trunc('month', now() AT TIME ZONE 'America/Sao_Paulo')::date THEN
+      RAISE EXCEPTION 'ACCESSORY_MONTH_OPEN: O mês % ainda não fechou; a faixa só vale com o mês fechado', to_char(v_month, 'MM/YYYY'); END IF;
+    SELECT * INTO v_acc FROM private.accessory_commission_calc(v_store, v_month) c WHERE c.user_id = v_user;
+    IF v_acc.user_id IS NULL OR COALESCE(v_acc.commission, 0) <= 0 THEN
+      RAISE EXCEPTION 'ACCESSORY_ITEM_ZERO: Acessórios de % não geram comissão', to_char(v_month, 'MM/YYYY'); END IF;
+    IF EXISTS (SELECT 1 FROM public.accessory_commission_payments p WHERE p.store_id = v_store AND p.user_id = v_user AND p.month = v_month) THEN
+      RAISE EXCEPTION 'ACCESSORY_ALREADY_SETTLED: Acessórios de % já foram liquidados', to_char(v_month, 'MM/YYYY'); END IF;
+    INSERT INTO public.accessory_commission_payments (settlement_id, store_id, user_id, month, base, percent, amount)
+    VALUES (v_settlement, v_store, v_user, v_month, v_acc.total, v_acc.percent, v_acc.commission);
+    v_total := v_total + v_acc.commission; v_count := v_count + 1;
+  END LOOP;
+
+  IF v_total <= 0 THEN RAISE EXCEPTION 'ZERO_AMOUNT: O montante total apurado da liquidação é zero'; END IF;
+
+  v_adv_discount := COALESCE((p_payload->>'advance_discount')::numeric, 0);
+  IF v_adv_discount < 0 THEN RAISE EXCEPTION 'INVALID_ADVANCE_DISCOUNT: O desconto de adiantamento não pode ser negativo'; END IF;
+  IF v_adv_discount >= v_total THEN RAISE EXCEPTION 'ADVANCE_DISCOUNT_TOO_HIGH: O desconto de adiantamento precisa ser menor que o total'; END IF;
+  v_net := v_total - v_adv_discount;
+  IF v_adv_discount > 0 THEN
+    PERFORM private.apply_advance_discount(v_store, v_user, v_adv_discount, v_settlement, v_caller);
+  END IF;
+
+  IF v_method = 'dinheiro' THEN
+    INSERT INTO public.cash_entries (cash_register_id, store_id, type, amount, description, payment_method, confirmed, created_by)
+    VALUES (v_reg, v_store, 'saida', v_net, 'Liquidação de Comissão (negociação): ' || v_name, 'dinheiro', true, v_caller)
+    RETURNING id INTO v_cash_entry;
+    INSERT INTO public.transactions (type, category, amount, net_amount, description, store_id, created_by, status, reconciled, receipt_url, metadata)
+    VALUES ('expense_pj', 'comissao', v_net, v_net, 'Comissão de negociação paga a ' || v_name || ' (Dinheiro)', v_store, v_caller, 'completed', true, v_receipt,
+            jsonb_build_object('source', 'commission_settlement', 'kind', 'eap', 'settlement_id', v_settlement))
+    RETURNING id INTO v_tx;
+  ELSE
+    INSERT INTO public.transactions (type, category, amount, net_amount, description, store_id, created_by, status, reconciled, receipt_url, source_account_id, metadata)
+    VALUES ('expense_pj', 'comissao', v_net, v_net, 'Comissão de negociação (' || upper(v_method) || ') paga a ' || v_name, v_store, v_caller, 'completed', true, v_receipt, v_account,
+            jsonb_build_object('source', 'commission_settlement', 'kind', 'eap', 'settlement_id', v_settlement))
+    RETURNING id INTO v_tx;
+  END IF;
+
+  UPDATE public.commission_settlements
+     SET total_eap_commission = v_total, total_amount = v_net, advance_discount = v_adv_discount, transaction_id = v_tx, cash_entry_id = v_cash_entry
+   WHERE id = v_settlement;
+
+  RETURN jsonb_build_object('success', true, 'settlement_id', v_settlement, 'user_name', v_name, 'total_amount', v_net, 'advance_discount', v_adv_discount,
+    'total_eap_commission', v_total, 'items_count', v_count, 'cash_entry_id', v_cash_entry, 'transaction_id', v_tx, 'payment_method', v_method);
+END
+$function$;

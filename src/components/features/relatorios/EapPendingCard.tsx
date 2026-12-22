@@ -30,14 +30,21 @@ export function EapPendingCard({ storeIds, canSettle, onPay, refreshKey = 0 }: P
       const rows: Row[] = [];
       for (const storeId of storeIds) {
         const { data, error } = await db.rpc("eap_commission_report", { p_store: storeId, p_from: from, p_to: today });
-        if (error) continue;
-        const lines = ((data ?? []) as any[]).filter((r) => !r.simulated && r.source_id && Number(r.commission) > 0);
-        if (!lines.length) continue;
-        const { data: paid } = await db.from("eap_commission_payments").select("event, source_id").eq("store_id", storeId).in("source_id", lines.map((r) => r.source_id));
+        const lines = error ? [] : ((data ?? []) as any[]).filter((r) => !r.simulated && r.source_id && Number(r.commission) > 0);
+        const { data: acc } = await db.rpc("accessory_commission_pending", { p_store: storeId });
+        const accLines = ((acc ?? []) as any[]).map((r) => ({ user_id: r.user_id, person_name: r.person_name, commission: r.commission, accessory: true }));
+        if (!lines.length && !accLines.length) continue;
+        const { data: paid } = lines.length ? await db.from("eap_commission_payments").select("event, source_id").eq("store_id", storeId).in("source_id", lines.map((r) => r.source_id)) : { data: [] };
         const paidKeys = new Set<string>((paid ?? []).map((p: any) => `${p.event}|${p.source_id}`));
         const by = new Map<string, Row>();
         for (const r of lines) {
           if (paidKeys.has(`${r.event}|${r.source_id}`)) continue;
+          const cur = by.get(r.user_id) ?? { userId: r.user_id, name: r.person_name, storeId, total: 0, count: 0 };
+          cur.total += Number(r.commission);
+          cur.count += 1;
+          by.set(r.user_id, cur);
+        }
+        for (const r of accLines) {
           const cur = by.get(r.user_id) ?? { userId: r.user_id, name: r.person_name, storeId, total: 0, count: 0 };
           cur.total += Number(r.commission);
           cur.count += 1;
@@ -57,7 +64,7 @@ export function EapPendingCard({ storeIds, canSettle, onPay, refreshKey = 0 }: P
     <Card className="border-emerald-500/30 bg-emerald-500/5" data-testid="eap-pending-card">
       <CardHeader className="pb-2">
         <CardTitle className="font-display text-sm flex items-center justify-between gap-2 flex-wrap">
-          <span className="flex items-center gap-2"><HandCoins className="h-4 w-4 text-emerald-500" /> Ganhos de negociação a pagar (mês)</span>
+          <span className="flex items-center gap-2"><HandCoins className="h-4 w-4 text-emerald-500" /> Ganhos de negociação e acessórios a pagar</span>
           <span className="font-mono text-emerald-500">{formatCurrency(total)}</span>
         </CardTitle>
       </CardHeader>
@@ -66,7 +73,7 @@ export function EapPendingCard({ storeIds, canSettle, onPay, refreshKey = 0 }: P
           <div key={`${r.storeId}-${r.userId}`} className="flex min-h-[44px] items-center justify-between gap-2 rounded-md px-1">
             <div className="min-w-0">
               <p className="truncate text-sm font-medium">{r.name}</p>
-              <p className="text-[11px] text-muted-foreground">{r.count} {r.count === 1 ? "ganho" : "ganhos"} · economia na compra, venda acima do valor sem juros e metas</p>
+              <p className="text-[11px] text-muted-foreground">{r.count} {r.count === 1 ? "ganho" : "ganhos"} · economia na compra, venda acima do valor sem juros, acessórios e metas</p>
             </div>
             <div className="flex items-center gap-2">
               <span className="font-mono text-sm font-semibold text-emerald-500">{formatCurrency(r.total)}</span>
