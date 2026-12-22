@@ -30,6 +30,7 @@ import {
 import { formatCurrency, formatPct, exportComissoesPDF, exportCSV } from "./relatorioPdf";
 import { RankBadge, PeriodSelect, ExportBtns } from "./types";
 import { CommissionPayoutModal } from "./CommissionPayoutModal";
+import { EapPendingCard } from "./EapPendingCard";
 import { AccessoryCommissionCard } from "./AccessoryCommissionCard";
 import {
   fetchSettlementItems,
@@ -97,6 +98,7 @@ export const ComissoesTab: React.FC<ComissoesTabProps> = ({
 }) => {
   const [payoutModalOpen, setPayoutModalOpen] = useState(false);
   const [payoutUserId, setPayoutUserId] = useState<string>("");
+  const [eapRefresh, setEapRefresh] = useState(0);
   const [viewingSettlement, setViewingSettlement] = useState<CommissionSettlement | null>(null);
   const [viewingItems, setViewingItems] = useState<CommissionSettlementItem[]>([]);
   const [loadingItems, setLoadingItems] = useState(false);
@@ -271,6 +273,13 @@ export const ComissoesTab: React.FC<ComissoesTabProps> = ({
           </CardContent>
         </Card>
       </div>
+
+      <EapPendingCard
+        storeIds={storeId === "all" ? stores.map((st: any) => st.id) : [storeId]}
+        canSettle={canSettleCommissions}
+        refreshKey={eapRefresh}
+        onPay={(uid) => { setPayoutUserId(uid); setPayoutModalOpen(true); }}
+      />
 
       <AccessoryCommissionCard storeId={storeId} profileMap={profileMap} userId={user?.id} />
 
@@ -563,7 +572,7 @@ export const ComissoesTab: React.FC<ComissoesTabProps> = ({
         settledOsIds={settledOsIds}
         initialUserId={payoutUserId}
         currentUserName={profileMap.get(user?.id ?? "") || "Gestor"}
-        onSuccess={() => fetchRanking()}
+        onSuccess={() => { fetchRanking(); setEapRefresh((n) => n + 1); }}
       />
 
       {/* Modal de Detalhes da Liquidação */}
@@ -687,8 +696,11 @@ export const ComissoesTab: React.FC<ComissoesTabProps> = ({
                         </tr>
                       ) : (
                         viewingItems.map((it) => {
-                          const isSale = it.item_type === "sale";
-                          const primaryRef = isSale
+                          const isEap = it.item_type === "eap";
+                          const isSale = it.item_type === "sale" || isEap;
+                          const primaryRef = isEap
+                            ? "Negociação"
+                            : isSale
                             ? "Venda PDV"
                             : it.order_number != null
                             ? `OS #${it.order_number}`
@@ -723,7 +735,7 @@ export const ComissoesTab: React.FC<ComissoesTabProps> = ({
                               <td className="py-2.5 px-3 min-w-[220px]">
                                 <p className="font-semibold text-foreground leading-snug">{mainTitle}</p>
                                 <p className="text-[11px] text-muted-foreground mt-0.5">
-                                  Cliente: <span className="text-foreground/90">{it.customer_name || "Não informado"}</span>
+                                  {isEap ? <span className="text-foreground/90">{it.customer_name || "Ganho de negociação"}</span> : <>Cliente: <span className="text-foreground/90">{it.customer_name || "Não informado"}</span></>}
                                 </p>
                                 {it.parts_summary && (
                                   <p className="text-[10px] text-muted-foreground mt-0.5">
