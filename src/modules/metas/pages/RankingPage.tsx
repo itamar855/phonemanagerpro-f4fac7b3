@@ -1,10 +1,14 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { useAuth } from "@/contexts/AuthContext";
 import { AccessoryCommissionCard } from "@/components/features/relatorios/AccessoryCommissionCard";
 import { listRanking, listTeamCounts, RankingNotReady } from "../api/ranking";
+import { listTechTiers } from "../api/techTiers";
+import { TechTierEditor } from "../components/TechTierEditor";
+import { TechTierHero } from "../components/TechTierHero";
+import { TECH_METRICS } from "../lib/techTiers";
 import { Podium } from "../components/Podium";
 import { RankBoard } from "../components/RankBoard";
 import { TierHero } from "../components/TierHero";
@@ -22,6 +26,10 @@ export default function RankingPage() {
   const [tab, setTab] = useState<"vendas" | "servicos">("vendas");
   const to = month === monthStart(today) ? today : monthEnd(month);
   const isTech = userRole === "tecnico";
+  const isOwner = userRole === "admin" || userRole === "dono";
+  const qc = useQueryClient();
+  const techTiers = useQuery({ queryKey: ["metas", "tech-tiers", storeId], queryFn: () => listTechTiers(storeId), retry: false });
+  const tiers = techTiers.data ?? [];
 
   const counts = useQuery({ queryKey: ["metas", "ranking-counts", storeId, month, isManager], queryFn: () => listTeamCounts(storeId, month, to, isManager), retry: false });
   const goals = useQuery({ queryKey: ["metas", "ranking", storeId, month], queryFn: () => listRanking(storeId, month, to) });
@@ -61,6 +69,14 @@ export default function RankingPage() {
       {counts.data && (
         <>
           {tab === "vendas" && sells && <TierHero count={myPhones} />}
+          {tab === "servicos" && (
+            <div className="grid gap-3 lg:grid-cols-2">
+              {TECH_METRICS.map((m) => <TechTierHero key={m.key} tiers={tiers} metric={m.key} count={rows.filter((r) => r.user_id === userId && r.source === m.key).reduce((a, r) => a + r.qty, 0)} />)}
+            </div>
+          )}
+          {tab === "servicos" && isOwner && !techTiers.isLoading && (techTiers.error
+            ? <p role="status" className="rounded-lg bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300">As faixas dos técnicos ainda não foram liberadas no banco. Rode a migration das faixas para configurar.</p>
+            : <TechTierEditor storeId={storeId} userId={userId} tiers={tiers} onSaved={() => qc.invalidateQueries({ queryKey: ["metas", "tech-tiers", storeId] })} />)}
           <div className="grid gap-3 lg:grid-cols-2">
             {boards.map((def) => (
               <RankBoard key={def.key} def={def} entries={buildBoard(rows, def.source)} meId={userId} showTier={def.key === "phones"} />
