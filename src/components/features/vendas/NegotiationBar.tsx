@@ -31,7 +31,7 @@ export function NegotiationBar({ storeId, final, profit, discount, commissionPer
         {hasTradeIn && (
           <div className="flex items-center justify-between gap-2">
             <dt className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400"><PiggyBank className="h-3 w-3" aria-hidden="true" />
-              2. Negociação{rule?.mode === "percent" ? ` (${rule.value}%` : " ("}{tradeGain > 0 ? ` de ${money(tradeGain)} abaixo do teto)` : tradeGain === 0 ? " · sem ganho abaixo do teto)" : ")"}</dt>
+              2. Negociação{tradeGain > 0 ? ` (${rule?.mode === "percent" ? `${rule.value}% de ` : ""}${money(tradeGain)} abaixo do teto)` : " (sem ganho abaixo do teto)"}</dt>
             <dd className="font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">+{money(f.tradeCommission)}</dd>
           </div>
         )}
