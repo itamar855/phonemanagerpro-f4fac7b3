@@ -847,7 +847,7 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
           <div className={`sticky z-10 -mx-1 space-y-2 border-t border-border bg-background/95 px-1 pb-1 pt-2 backdrop-blur ${inline ? "bottom-16 sm:bottom-0" : "bottom-0"}`}>
             {step >= 1 && selectedProduct && (
               <NegotiationBar storeId={selectedProduct.store_id} final={salePriceAfterDiscount} profit={profit} discount={discount}
-                commissionPercent={parseFloat(form.commission_percent) || 0} tradeGain={tradeGain} />
+                commissionPercent={parseFloat(form.commission_percent) || 0} tradeGain={tradeGain} hasTradeIn={devices.length > 0} />
             )}
             {!stepOk && step < LAST_SALE_STEP && <p className="text-[11px] text-destructive" role="alert">{stepHint}</p>}
             <div className="flex gap-2">

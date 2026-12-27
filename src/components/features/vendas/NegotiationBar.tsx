@@ -5,8 +5,8 @@ import { negotiationFigures } from "@/lib/negotiationFigures";
 
 const money = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-export function NegotiationBar({ storeId, final, profit, discount, commissionPercent, tradeGain }: {
-  storeId?: string | null; final: number; profit: number; discount: number; commissionPercent: number; tradeGain: number;
+export function NegotiationBar({ storeId, final, profit, discount, commissionPercent, tradeGain, hasTradeIn }: {
+  storeId?: string | null; final: number; profit: number; discount: number; commissionPercent: number; tradeGain: number; hasTradeIn: boolean;
 }) {
   const rule = useMyCommissionRule(storeId, "trade_in_saving").data ?? null;
   const f = negotiationFigures({ profit, discount, commissionPercent, tradeGain, tradeRule: rule });
@@ -23,18 +23,23 @@ export function NegotiationBar({ storeId, final, profit, discount, commissionPer
           <p className="font-display text-lg font-extrabold tabular-nums leading-tight text-primary">{money(f.total)}</p>
         </div>
       </div>
-      {(f.tradeCommission > 0 || f.lostByDiscount > 0) && (
-        <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 text-[11px]">
-          {f.tradeCommission > 0 && (
-            <li className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400"><PiggyBank className="h-3 w-3" aria-hidden="true" />
-              Troca: {money(tradeGain)} abaixo do teto → +{money(f.tradeCommission)}</li>
-          )}
-          {f.lostByDiscount > 0 && (
-            <li className="flex items-center gap-1 text-amber-600 dark:text-amber-400"><TrendingDown className="h-3 w-3" aria-hidden="true" />
-              O desconto custa {money(f.lostByDiscount)} da sua comissão</li>
-          )}
-        </ul>
-      )}
+      <dl className="mt-1.5 space-y-0.5 text-[11px]">
+        <div className="flex items-center justify-between gap-2">
+          <dt className="text-muted-foreground">1. Venda ({commissionPercent}% do lucro)</dt>
+          <dd className="font-semibold tabular-nums">{money(f.saleCommission)}</dd>
+        </div>
+        {hasTradeIn && (
+          <div className="flex items-center justify-between gap-2">
+            <dt className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400"><PiggyBank className="h-3 w-3" aria-hidden="true" />
+              2. Negociação{rule?.mode === "percent" ? ` (${rule.value}%` : " ("}{tradeGain > 0 ? ` de ${money(tradeGain)} abaixo do teto)` : tradeGain === 0 ? " · sem ganho abaixo do teto)" : ")"}</dt>
+            <dd className="font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">+{money(f.tradeCommission)}</dd>
+          </div>
+        )}
+        {f.lostByDiscount > 0 && (
+          <div className="flex items-center gap-1 text-amber-600 dark:text-amber-400"><TrendingDown className="h-3 w-3" aria-hidden="true" />
+            O desconto custa {money(f.lostByDiscount)} da comissão 1</div>
+        )}
+      </dl>
     </div>
   );
 }

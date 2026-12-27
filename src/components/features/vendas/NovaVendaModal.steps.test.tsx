@@ -71,7 +71,8 @@ describe("venda em passos", () => {
     expect((screen.getByRole("button", { name: /Continuar/ }) as HTMLButtonElement).disabled).toBe(false);
     expect(screen.getByText(/Teto R\$ 500\.00/)).toBeTruthy();
     // ganho 200 → 35% = 70
-    expect(screen.getByText(/Troca: R\$ 200,00 abaixo do teto/)).toBeTruthy();
+    expect(screen.getByText(/2\. Negociação \(35% de R\$ 200,00 abaixo do teto\)/)).toBeTruthy();
+    expect(screen.getByText("+R$ 70,00")).toBeTruthy();
   });
 
   it("gerência pode digitar a troca à mão (campo de valor liberado)", () => {
