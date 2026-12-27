@@ -51,7 +51,7 @@ import { requestSaleApproval } from "@/lib/services/saleApproval";
 import { SaleApprovalsPanel } from "@/components/features/vendas/SaleApprovalsPanel";
 import { useCardRates, useCashFee } from "@/hooks/features/commission/useCommission";
 import { newSaleTierText, phoneTierProjection } from "@/lib/commissionTiers";
-import { computeSaleTotals, registerPhoneSale } from "@/lib/services/phoneSaleCheckout";
+import { computeSaleTotals, editBlocksPriceDrop, editSalePriceBeforeDiscount, registerPhoneSale } from "@/lib/services/phoneSaleCheckout";
 import { canSetSaleCost, isCostMissing } from "@/lib/saleCost";
 import { CostRequiredDialog } from "@/components/features/vendas/CostRequiredDialog";
 import { readTradeInHandoff, saleTradeBrand } from "@/lib/tradeinHandoff";
