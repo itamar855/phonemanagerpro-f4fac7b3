@@ -14,7 +14,7 @@ import {
 import {
   Plus, User as UserIcon, History, ChevronDown, ChevronUp,
   Smartphone, Store, Tag, Trash2, Banknote, CreditCard, QrCode, Landmark,
-  Shield, Percent, CalendarDays
+  Shield, Percent, CalendarDays, ArrowLeft, ArrowRight
 } from "lucide-react";
 import { Customer } from "./types";
 import { useCardRates, useCashFee } from "@/hooks/features/commission/useCommission";
@@ -27,6 +27,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { ImeiDuplicateDialog } from "@/components/features/estoque/ImeiDuplicateDialog";
 import { findProductByImei, type ImeiOwner } from "@/lib/imeiLookup";
 import { CustomerPicker } from "@/components/features/customers/CustomerPicker";
+import { NegotiationBar } from "./NegotiationBar";
+import { SaleStepper, LAST_SALE_STEP } from "./SaleStepper";
+import { TradeInEvaluationDialog } from "./TradeInEvaluationDialog";
+import { floorDecision } from "@/lib/savingCommission";
+import { tradeInGain } from "@/lib/negotiationFigures";
+import { tradeInNeedsEvaluation } from "@/lib/services/phoneSaleCheckout";
+import { saleTradeBrand, type TradeInHandoff } from "@/lib/tradeinHandoff";
 
 interface NovaVendaModalProps {
   /** true: mostra só o formulário, sem a janela (usado no Balcão) */
@@ -80,6 +87,15 @@ interface NovaVendaModalProps {
   handleCreateCustomer: () => Promise<void>;
 }
 
+function Row({ k, v, strong, tone }: { k: string; v: string; strong?: boolean; tone?: "warn" }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <span className="text-muted-foreground">{k}</span>
+      <span className={`text-right tabular-nums ${strong ? "font-bold" : "font-medium"} ${tone === "warn" ? "text-yellow-600 dark:text-yellow-500" : ""}`}>{v}</span>
+    </div>
+  );
+}
+
 export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
   inline,
   dialogOpen,
@@ -131,8 +147,44 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
   const [dupImei, setDupImei] = React.useState<{ imei: string; owner: ImeiOwner | null } | null>(null);
   const cardRates = useCardRates(selectedProduct?.store_id).data ?? {};
   const refFee = useCashFee(selectedProduct?.store_id).data ?? null;
+  const [step, setStep] = React.useState(0);
+  const [evalIndex, setEvalIndex] = React.useState<number | null>(null);
+  React.useEffect(() => { if (!dialogOpen && !inline) setStep(0); }, [dialogOpen, inline]);
+  const requireEval = tradeInNeedsEvaluation(userRole);
+  const devices: any[] = form.has_trade_in ? (form.trade_in_devices || []) : [];
+  const tradeGain = tradeInGain(devices);
+  const needsApproval = floorDecision(userRole ?? null, Number(selectedProduct?.sale_price) || 0, salePriceAfterDiscount, !!refFee) === "analise";
+  const [stepOk, stepHint] = ((): [boolean, string] => {
+    if (step === 1) return [!!form.product_id, "Escolha o aparelho para continuar."];
+    if (step === 2 && form.has_trade_in) {
+      if (devices.length === 0 || devices.some((d) => !String(d.name ?? "").trim() || !(parseFloat(String(d.value)) > 0))) return [false, requireEval ? "Avalie o aparelho da troca no simulador para continuar." : "Informe o nome e o valor do aparelho da troca."];
+      if (requireEval && devices.some((d) => !d.evaluation_id)) return [false, "Avalie o aparelho da troca no simulador para continuar."];
+    }
+    if (step === 3 && !(salePriceAfterDiscount > 0)) return [false, "O valor final da venda precisa ser maior que zero."];
+    if (step === 4 && Math.abs(remaining) > 0.01) return [false, `Falta ${formatCurrency(Math.abs(remaining))} ${remaining > 0 ? "para fechar o pagamento" : "a mais nos pagamentos"}.`];
+    return [true, ""];
+  })();
+  // só o último passo grava a venda; Enter nos campos avança em vez de enviar
+  const onFormSubmit = (e: React.FormEvent) => { if (e.target !== e.currentTarget) return; if (step < LAST_SALE_STEP) { e.preventDefault(); return; } return handleSubmit(e); };
+  const onFormKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key !== "Enter" || step >= LAST_SALE_STEP) return;
+    if (!e.currentTarget.contains(e.target as Node)) return; // teclas do simulador (janela por cima) não são do formulário
+    const t = e.target as HTMLElement;
+    if (t.tagName === "TEXTAREA" || t.tagName === "BUTTON") return;
+    e.preventDefault();
+    if (stepOk) setStep(step + 1);
+  };
+  const pickEvaluated = (t: TradeInHandoff) => {
+    const i = evalIndex ?? 0;
+    const list = [...(form.trade_in_devices || [])];
+    list[i] = { ...(list[i] || {}), name: t.name, brand: saleTradeBrand(t.brand, t.model), model: t.model, imei: t.imei, value: String(t.value), evaluation_id: t.evaluationId, offer_max: t.offerMax ?? null };
+    setForm({ ...form, has_trade_in: true, trade_in_devices: list });
+  };
   const formEl = (
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={onFormSubmit} onKeyDown={onFormKeyDown} className="space-y-4">
+          <SaleStepper step={step} onGo={setStep} />
+          {step === 0 && (
+          <div className="space-y-4">
           {/* ── Cliente ── */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
@@ -188,6 +240,10 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
             />
           </div>
 
+          </div>
+          )}
+          {step === 1 && (
+          <div className="space-y-4">
           {/* ── Produto ── */}
           <div className="space-y-1.5">
             <Label className="text-xs">Produto</Label>
@@ -282,6 +338,10 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
             </div>
           )}
 
+          </div>
+          )}
+          {step === 3 && (
+          <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label className="text-xs">Valor de Venda (R$)</Label>
@@ -318,6 +378,10 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
               onPick={(p) => { const list = listPrice(Number(selectedProduct.sale_price) || 0, refFee); setForm({ ...form, sale_price: String(list), discount: String(Math.max(0, list - p)) }); }} />
           )}
 
+          </div>
+          )}
+          {step === 2 && (
+          <div className="space-y-4">
           {/* Trade-in */}
           <div className="flex items-center justify-between rounded-lg border border-border p-3">
             <div className="flex items-center gap-2">
@@ -329,13 +393,14 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
             </div>
             <Switch
               checked={form.has_trade_in}
-              onCheckedChange={(v) =>
+              onCheckedChange={(v) => {
                 setForm({
                   ...form,
                   has_trade_in: v,
                   trade_in_devices: v ? [{ name: "", brand: "iPhone", model: "", imei: "", value: "" }] : [],
-                })
-              }
+                });
+                if (v && requireEval) setEvalIndex(0);
+              }}
             />
           </div>
 
@@ -380,6 +445,22 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
                     )}
                   </div>
 
+                  {device.evaluation_id ? (
+                    <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-2.5 text-xs">
+                      <span className="min-w-0">
+                        <span className="block font-semibold text-emerald-700 dark:text-emerald-300">Avaliado no simulador</span>
+                        <span className="block text-muted-foreground">
+                          {device.offer_max ? `Teto ${formatCurrency(Number(device.offer_max))} · ` : ""}combinado {formatCurrency(parseFloat(String(device.value)) || 0)}
+                        </span>
+                      </span>
+                      <Button type="button" variant="outline" className="h-11 shrink-0" onClick={() => setEvalIndex(index)}>Reavaliar</Button>
+                    </div>
+                  ) : (
+                    <Button type="button" className="h-12 w-full" variant={requireEval ? "default" : "outline"} onClick={() => setEvalIndex(index)}>
+                      Avaliar aparelho no simulador{requireEval ? " (obrigatório)" : ""}
+                    </Button>
+                  )}
+
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">
                       <Label className="text-xs">Nome *</Label>
@@ -392,6 +473,7 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
                         }}
                         placeholder="Ex: iPhone 11 64GB"
                         className="h-10 bg-background"
+                        disabled={requireEval}
                         required
                       />
                     </div>
@@ -523,8 +605,9 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
                         devices[index].value = e.target.value;
                         setForm({ ...form, trade_in_devices: devices });
                       }}
-                      placeholder="0.00"
+                      placeholder={requireEval ? "Vem da avaliação" : "0.00"}
                       className="h-10 bg-background"
+                      disabled={requireEval}
                       required
                     />
                   </div>
@@ -533,6 +616,10 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
             </div>
           )}
 
+          </div>
+          )}
+          {step === 4 && (
+          <div className="space-y-4">
           {/* Pagamento */}
           <div className="space-y-3">
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Forma de Pagamento</p>
@@ -695,11 +782,15 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
             </div>
           </div>
 
-          {selectedProduct && (
+          </div>
+          )}
+          {(step === 3 || step === 5) && selectedProduct && (
             <CommissionSummary storeId={selectedProduct.store_id} base={Number(selectedProduct.sale_price) || 0} final={salePriceAfterDiscount}
               cardPart={cardVal} installments={parseInt(form.installments) || 1} saleCommission={commissionValue} salePercent={parseFloat(form.commission_percent) || 0} tier={commissionTier} />
           )}
 
+          {step === 4 && (
+          <div className="space-y-4">
           <div className="space-y-1.5">
             <Label className="text-xs">Observações</Label>
             <Textarea
@@ -727,14 +818,49 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
             />
           </div>
 
-          <Button
-            type="submit"
-            className="w-full h-11 font-semibold"
-            disabled={loading || !form.product_id || Math.abs(remaining) > 0.01}
-          >
-            {loading ? "Registrando..." : "Registrar Venda"}
-          </Button>
+          </div>
+          )}
+          {step === 5 && (
+            <div className="space-y-4">
+              <section aria-label="Resumo da venda" className="space-y-1.5 rounded-xl border border-border bg-card p-3 text-sm">
+                <Row k="Cliente" v={selectedCustomer?.name || customerSearch || "Venda avulsa"} />
+                <Row k="Aparelho" v={selectedProduct?.name ?? "—"} />
+                <Row k="Valor de venda" v={formatCurrency(salePrice)} />
+                {discount > 0 && <Row k="Desconto" v={`-${formatCurrency(discount)}`} tone="warn" />}
+                <Row k="Valor final" v={formatCurrency(salePriceAfterDiscount)} strong />
+                {form.has_trade_in && (form.trade_in_devices || []).map((d: any, i: number) => (
+                  <Row key={i} k={`Troca: ${d.name || "aparelho"}`} v={`-${formatCurrency(parseFloat(String(d.value)) || 0)}`} />
+                ))}
+                {cashVal > 0 && <Row k="Dinheiro" v={formatCurrency(cashVal)} />}
+                {cardVal > 0 && <Row k="Cartão" v={`${formatCurrency(cardVal)} em ${form.installments}x`} />}
+                {pixVal > 0 && <Row k="PIX" v={formatCurrency(pixVal)} />}
+                <Row k="Garantia" v={`${form.warranty_days} dias`} />
+              </section>
+              {needsApproval && (
+                <p role="alert" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300">
+                  Esta venda está abaixo do valor sem juros do aparelho. Ao confirmar, ela vai para a aprovação do dono ou admin e o aparelho fica reservado até lá.
+                </p>
+              )}
+            </div>
+          )}
+
+          <div className={`sticky z-10 -mx-1 space-y-2 border-t border-border bg-background/95 px-1 pb-1 pt-2 backdrop-blur ${inline ? "bottom-16 sm:bottom-0" : "bottom-0"}`}>
+            {step >= 1 && selectedProduct && (
+              <NegotiationBar storeId={selectedProduct.store_id} final={salePriceAfterDiscount} profit={profit} discount={discount}
+                commissionPercent={parseFloat(form.commission_percent) || 0} tradeGain={tradeGain} />
+            )}
+            {!stepOk && step < LAST_SALE_STEP && <p className="text-[11px] text-destructive" role="alert">{stepHint}</p>}
+            <div className="flex gap-2">
+              {step > 0 && <Button type="button" variant="outline" className="h-12 flex-1" onClick={() => setStep(step - 1)}><ArrowLeft className="mr-1 h-4 w-4" aria-hidden="true" />Voltar</Button>}
+              {step < LAST_SALE_STEP
+                ? <Button type="button" className="h-12 flex-[2] font-semibold" disabled={!stepOk} onClick={() => setStep(step + 1)}>Continuar<ArrowRight className="ml-1 h-4 w-4" aria-hidden="true" /></Button>
+                : <Button type="submit" className="h-12 flex-[2] font-semibold" disabled={loading || !form.product_id || Math.abs(remaining) > 0.01}>
+                    {loading ? "Registrando..." : needsApproval ? "Enviar para aprovação" : "Registrar Venda"}
+                  </Button>}
+            </div>
+          </div>
           <ImeiDuplicateDialog imei={dupImei?.imei ?? null} owner={dupImei?.owner ?? null} onClose={() => setDupImei(null)} />
+          <TradeInEvaluationDialog open={evalIndex !== null} onOpenChange={(v) => { if (!v) setEvalIndex(null); }} storeId={selectedProduct?.store_id ?? (activeStoreId !== "all" ? activeStoreId : null)} customer={selectedCustomer} onPicked={pickEvaluated} />
         </form>
   );
 

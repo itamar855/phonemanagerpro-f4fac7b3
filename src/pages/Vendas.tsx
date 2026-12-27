@@ -51,7 +51,7 @@ import { requestSaleApproval } from "@/lib/services/saleApproval";
 import { SaleApprovalsPanel } from "@/components/features/vendas/SaleApprovalsPanel";
 import { useCardRates, useCashFee } from "@/hooks/features/commission/useCommission";
 import { newSaleTierText, phoneTierProjection } from "@/lib/commissionTiers";
-import { computeSaleTotals, editBlocksPriceDrop, editSalePriceBeforeDiscount, registerPhoneSale } from "@/lib/services/phoneSaleCheckout";
+import { computeSaleTotals, editBlocksPriceDrop, editSalePriceBeforeDiscount, registerPhoneSale, tradeInEvaluationProblem } from "@/lib/services/phoneSaleCheckout";
 import { canSetSaleCost, isCostMissing } from "@/lib/saleCost";
 import { CostRequiredDialog } from "@/components/features/vendas/CostRequiredDialog";
 import { readTradeInHandoff, saleTradeBrand } from "@/lib/tradeinHandoff";
@@ -312,6 +312,8 @@ const Vendas = () => {
       return;
     }
     if (Math.abs(remaining) > 0.01) { toast.error("A soma dos pagamentos deve ser igual ao valor de venda!"); return; }
+    const evalProblem = tradeInEvaluationProblem(form as any, userRole);
+    if (evalProblem) { toast.error(evalProblem); return; }
     // sem custo a comissão sai errada: pop-up pede o custo ao admin/dono e a venda só segue depois
     if (isCostMissing(selectedProduct as any)) { setCostDialogOpen(true); return; }
     const floor = floorDecision(userRole, Number(selectedProduct.sale_price) || 0, salePriceAfterDiscount, !!cashFee);

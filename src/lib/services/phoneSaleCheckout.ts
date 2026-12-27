@@ -13,6 +13,8 @@ export interface TradeInDeviceInput {
   imei?: string;
   value: string | number;
   evaluation_id?: string;
+  /** teto da avaliação do simulador (base do ganho na troca); só para exibição */
+  offer_max?: number | string | null;
   /** dados que vão junto para o estoque */
   color?: string;
   capacity?: string;

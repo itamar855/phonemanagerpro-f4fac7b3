@@ -15,7 +15,7 @@ import { COST_REQUIRED_MESSAGE, isCostMissing } from "@/lib/saleCost";
 import { useCardRates, useCashFee } from "@/hooks/features/commission/useCommission";
 import { newSaleTierText } from "@/lib/commissionTiers";
 import { createPendingCashEntry } from "@/lib/services/salesService";
-import { computeSaleTotals, registerPhoneSale, validateSale, type PhoneSaleForm } from "@/lib/services/phoneSaleCheckout";
+import { computeSaleTotals, registerPhoneSale, tradeInEvaluationProblem, validateSale, type PhoneSaleForm } from "@/lib/services/phoneSaleCheckout";
 import { saleTradeBrand, type TradeInHandoff } from "@/lib/tradeinHandoff";
 import { triggerWebhook } from "@/utils/webhookSender";
 import { logAction } from "@/utils/auditLogger";
@@ -49,7 +49,7 @@ export function SaleStep({ vendas, customerId, tradeIn, onDone }: Props) {
     if (!tradeIn) return f;
     return {
       ...f, has_trade_in: true,
-      trade_in_devices: [{ name: tradeIn.name, brand: saleTradeBrand(tradeIn.brand, tradeIn.model), model: tradeIn.model, imei: tradeIn.imei, value: String(tradeIn.value), evaluation_id: tradeIn.evaluationId }],
+      trade_in_devices: [{ name: tradeIn.name, brand: saleTradeBrand(tradeIn.brand, tradeIn.model), model: tradeIn.model, imei: tradeIn.imei, value: String(tradeIn.value), evaluation_id: tradeIn.evaluationId, offer_max: tradeIn.offerMax ?? null }],
     };
   });
 
@@ -80,6 +80,8 @@ export function SaleStep({ vendas, customerId, tradeIn, onDone }: Props) {
     if (loading || isSubmitting.current) return;
     const problem = validateSale(t);
     if (problem) { toast.error(problem); return; }
+    const evalProblem = tradeInEvaluationProblem(form, userRole);
+    if (evalProblem) { toast.error(evalProblem); return; }
     const floor = floorDecision(userRole, Number(selectedProduct.sale_price) || 0, t.salePriceAfterDiscount, !!cashFee);
     if (floor === "analise") {
       if (isCostMissing(selectedProduct as any)) { toast.error(COST_REQUIRED_MESSAGE); return; }
