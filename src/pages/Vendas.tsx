@@ -51,7 +51,7 @@ import { requestSaleApproval } from "@/lib/services/saleApproval";
 import { SaleApprovalsPanel } from "@/components/features/vendas/SaleApprovalsPanel";
 import { useCardRates, useCashFee } from "@/hooks/features/commission/useCommission";
 import { newSaleTierText, phoneTierProjection } from "@/lib/commissionTiers";
-import { computeSaleTotals, registerPhoneSale } from "@/lib/services/phoneSaleCheckout";
+import { computeSaleTotals, editBlocksPriceDrop, editSalePriceBeforeDiscount, registerPhoneSale, tradeInEvaluationProblem } from "@/lib/services/phoneSaleCheckout";
 import { canSetSaleCost, isCostMissing } from "@/lib/saleCost";
 import { CostRequiredDialog } from "@/components/features/vendas/CostRequiredDialog";
 import { readTradeInHandoff, saleTradeBrand } from "@/lib/tradeinHandoff";
@@ -312,6 +312,8 @@ const Vendas = () => {
       return;
     }
     if (Math.abs(remaining) > 0.01) { toast.error("A soma dos pagamentos deve ser igual ao valor de venda!"); return; }
+    const evalProblem = tradeInEvaluationProblem(form as any, userRole);
+    if (evalProblem) { toast.error(evalProblem); return; }
     // sem custo a comissão sai errada: pop-up pede o custo ao admin/dono e a venda só segue depois
     if (isCostMissing(selectedProduct as any)) { setCostDialogOpen(true); return; }
     const floor = floorDecision(userRole, Number(selectedProduct.sale_price) || 0, salePriceAfterDiscount, !!cashFee);
@@ -486,7 +488,8 @@ const Vendas = () => {
     setEditSaleCustomerId(sale.customer_id || "manual");
     const product = products.find(p => p.id === sale.product_id);
     const cost = product ? Number(product.cost_price) : 0;
-    const salePriceAfterDiscount = Number(sale.sale_price) - (Number(sale.discount) || 0);
+    // sales.sale_price já é o valor FINAL (depois do desconto); o formulário trabalha com o preço antes do desconto
+    const salePriceAfterDiscount = Number(sale.sale_price);
     const profit = salePriceAfterDiscount - cost;
     
     let commPercent = "0";
@@ -495,7 +498,7 @@ const Vendas = () => {
     }
 
     setEditForm({
-      sale_price: sale.sale_price.toString(),
+      sale_price: editSalePriceBeforeDiscount(sale).toString(),
       discount: (sale.discount || 0).toString(),
       payment_cash: (sale.payment_cash || 0).toString(),
       payment_card: (sale.payment_card || 0).toString(),
@@ -541,6 +544,12 @@ const Vendas = () => {
         setLoading(false);
         return;
       }
+      // vendedor não rebaixa o valor de uma venda já fechada (inclusive a aprovada): isso volta para dono/admin/gerente
+      if (editBlocksPriceDrop(userRole, Number(editSale.sale_price), salePriceAfterDiscount)) {
+        toast.error("Só dono, admin ou gerente podem reduzir o valor de uma venda já registrada. Peça a eles para ajustar.");
+        setLoading(false);
+        return;
+      }
 
       const product = products.find(p => p.id === editSale.product_id);
       const cost = product ? Number(product.cost_price) : 0;
@@ -558,7 +567,7 @@ const Vendas = () => {
       const { error: saleError } = await supabase
         .from("sales")
         .update({
-          sale_price: salePrice,
+          sale_price: salePriceAfterDiscount, // igual ao registro da venda: valor final, já sem o desconto
           discount: discount,
           payment_cash: cashVal,
           payment_card: cardVal,

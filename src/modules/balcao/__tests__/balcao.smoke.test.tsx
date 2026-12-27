@@ -59,7 +59,8 @@ describe("Balcão (fumaça)", () => {
     fireEvent.click(screen.getByText("usar na venda"));
     expect(await screen.findByText(/Aparelho do cliente na troca/)).toBeTruthy();
     expect(screen.getByText("iPhone 11 64 GB")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Registrar Venda/ })).toBeTruthy();
+    // a venda abre em passos: o botão de registrar só aparece no último
+    expect(screen.getByText(/Passo 1 de 6/)).toBeTruthy();
   });
 
   it("vender direto abre o formulário sem troca e o PDV continua separado", async () => {
@@ -67,7 +68,7 @@ describe("Balcão (fumaça)", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Pular e continuar/ }));
     expect(screen.getByRole("link", { name: /PDV/ })).toBeTruthy();
     fireEvent.click(screen.getByText("Vender um aparelho"));
-    await waitFor(() => expect(screen.getByRole("button", { name: /Registrar Venda/ })).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/Passo 1 de 6/)).toBeTruthy());
     expect(screen.queryByText(/Aparelho do cliente na troca/)).toBeNull();
   });
 

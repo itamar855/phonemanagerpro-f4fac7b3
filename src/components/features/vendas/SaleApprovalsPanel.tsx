@@ -3,7 +3,7 @@
 // Gerência vê os pedidos abertos (aprova ou recusa); a vendedora vê os dela (e pode cancelar).
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Clock, XCircle } from "lucide-react";
+import { CheckCircle2, Clock, Pencil, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { fetchCardRates, fetchCashFee } from "@/hooks/features/commission/useCommission";
 import { approveSaleRequest, closeSaleApproval, type ApprovalRequest } from "@/lib/services/saleApproval";
+import { computeSaleTotals, type PhoneSaleForm } from "@/lib/services/phoneSaleCheckout";
+import { ReviewApprovalDialog } from "./ReviewApprovalDialog";
 import { createPendingCashEntry } from "@/lib/services/salesService";
 import { triggerWebhook } from "@/utils/webhookSender";
 import { logAction } from "@/utils/auditLogger";
@@ -29,6 +31,7 @@ export function SaleApprovalsPanel({ onChanged }: { onChanged: () => void }) {
   const { user, userRole } = useAuth();
   const qc = useQueryClient();
   const [busy, setBusy] = useState<string | null>(null);
+  const [review, setReview] = useState<{ req: ApprovalRequest; product: any; name: string } | null>(null);
   const isManager = userRole === "admin" || userRole === "dono" || userRole === "gerente";
   const since = new Date(Date.now() - 30 * 86400000).toISOString();
 
@@ -54,9 +57,18 @@ export function SaleApprovalsPanel({ onChanged }: { onChanged: () => void }) {
 
   const refresh = () => { qc.invalidateQueries({ queryKey: ["sale-approvals"] }); onChanged(); };
 
-  const approve = async (req: ApprovalRequest, productName: string) => {
+  /** abre a revisão (editar preço, troca e pagamentos) antes de aprovar */
+  const openReview = async (req: ApprovalRequest, name: string) => {
+    if (busy) return;
+    const { data: product } = await supabase.from("products").select("*").eq("id", req.product_id).maybeSingle();
+    if (!product) { toast.error("Aparelho não encontrado."); return; }
+    setReview({ req, product, name });
+  };
+
+  const approve = async (req: ApprovalRequest, productName: string, revised?: PhoneSaleForm) => {
     if (!user || busy) return;
-    if (!window.confirm(`Aprovar a venda de ${productName} por ${money(req.offered_price)} (limite ${money(req.floor_price)})? A venda será criada agora no nome da vendedora.`)) return;
+    const finalPrice = revised && review ? computeSaleTotals(revised, review.product).salePriceAfterDiscount : req.offered_price;
+    if (!revised && !window.confirm(`Aprovar a venda de ${productName} por ${money(req.offered_price)} (limite ${money(req.floor_price)})? A venda será criada agora no nome da vendedora.`)) return;
     setBusy(req.id);
     try {
       const { data: product } = await supabase.from("products").select("*").eq("id", req.product_id).maybeSingle();
@@ -64,15 +76,16 @@ export function SaleApprovalsPanel({ onChanged }: { onChanged: () => void }) {
       const { data: banks } = await supabase.from("store_bank_accounts").select("*").eq("store_id", req.store_id);
       const [fee, rates] = await Promise.all([fetchCashFee(req.store_id), fetchCardRates(req.store_id)]);
       const res = await approveSaleRequest(req, {
-        approverId: user.id, product: product as any, bankAccounts: banks ?? [], db: supabase,
+        approverId: user.id, product: product as any, bankAccounts: banks ?? [], db: supabase, form: revised,
         pricing: fee ? { refFeePercent: fee, cardRates: rates } : null,
         deps: {
           createCashEntry: (storeId, userId, amount, description, method, retroDate, saleId) => createPendingCashEntry(storeId, userId, amount, description, method, retroDate, saleId),
-          afterSale: (sale, storeId) => { triggerWebhook("sale_completed", storeId, sale); logAction("CREATE_SALE", "sales", sale.id, null, { ...sale, aprovacao: req.id }, storeId); },
+          afterSale: (sale, storeId) => { triggerWebhook("sale_completed", storeId, sale); logAction("CREATE_SALE", "sales", sale.id, null, { ...sale, aprovacao: req.id, ...(revised ? { revisado_por_quem_aprovou: { valor_pedido: req.offered_price, valor_final: finalPrice } } : {}) }, storeId); },
         },
       });
       if (!res.ok) { toast.error(res.message); return; }
       toast.success("Venda aprovada e registrada. Confirme o recebimento no caixa.");
+      setReview(null);
       refresh();
     } catch (e: any) {
       toast.error("Erro ao aprovar: " + (e?.message ?? e));
@@ -126,6 +139,7 @@ export function SaleApprovalsPanel({ onChanged }: { onChanged: () => void }) {
         {r.status === "pending" && (
           <div className="flex flex-wrap gap-2">
             {isManager && <Button className="h-11" disabled={busy === r.id} onClick={() => approve(r, name)}><CheckCircle2 className="mr-2 h-4 w-4" aria-hidden="true" />Aprovar</Button>}
+            {isManager && <Button className="h-11" variant="outline" disabled={busy === r.id} onClick={() => openReview(r, name)}><Pencil className="mr-2 h-4 w-4" aria-hidden="true" />Editar e aprovar</Button>}
             {isManager && <Button className="h-11" variant="outline" disabled={busy === r.id} onClick={() => close(r, true)}><XCircle className="mr-2 h-4 w-4" aria-hidden="true" />Recusar</Button>}
             {!isManager && mine && <Button className="h-11" variant="outline" disabled={busy === r.id} onClick={() => close(r, false)}>Cancelar pedido</Button>}
           </div>
@@ -141,6 +155,8 @@ export function SaleApprovalsPanel({ onChanged }: { onChanged: () => void }) {
         {isManager ? `Vendas em análise (${pending.length})` : `Meus pedidos de aprovação (${shown.length})`}</h2>
       <p className="text-xs text-muted-foreground">Celular vendido abaixo do valor sem juros só vale depois que o dono ou o admin aprovam. Até lá o aparelho fica reservado e a venda não conta no caixa nem na comissão.</p>
       {shown.length > 0 && <ul className="divide-y divide-border/50">{shown.map(item)}</ul>}
+      <ReviewApprovalDialog req={review?.req ?? null} product={review?.product ?? null} productName={review?.name ?? ""} open={!!review} busy={!!review && busy === review.req.id}
+        onOpenChange={(v) => { if (!v) setReview(null); }} onConfirm={(f) => review && approve(review.req, review.name, f)} />
       {mineDecided.length > 0 && <>
         <p className="pt-2 text-xs font-semibold uppercase text-muted-foreground">Respostas recentes</p>
         <ul className="divide-y divide-border/50">{mineDecided.map(item)}</ul>

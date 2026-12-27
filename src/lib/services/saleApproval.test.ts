@@ -51,3 +51,15 @@ describe("pedido de aprovação", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 });
+
+describe("aprovação com formulário revisado", () => {
+  it("usa o formulário de quem aprova no lugar do enviado pela vendedora", async () => {
+    registerPhoneSale.mockResolvedValue({ ok: false, message: "parou" });
+    const req: any = { id: "r1", requested_by: "u2", payload: { customer: null, customerSearch: "", form: { sale_price: "3000", discount: "0" } } };
+    await approveSaleRequest(req, { approverId: "adm", product: { name: "x", store_id: "s" } as any, bankAccounts: [], pricing: null, db: {}, deps: {} as any, form: { sale_price: "2800", discount: "0" } as any });
+    const sent = registerPhoneSale.mock.calls.at(-1)![0];
+    expect(sent.form.sale_price).toBe("2800");
+    expect(sent.form.commission_percent).toBe("0");
+    expect(sent.approval).toEqual({ sellerId: "u2" });
+  });
+});
