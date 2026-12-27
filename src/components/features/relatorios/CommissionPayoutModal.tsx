@@ -43,7 +43,7 @@ import { maxAdvanceDiscount, splitAdvanceDiscount } from "@/lib/advances";
 import { eventLabel } from "@/modules/metas/lib/comissao";
 import type { CommissionEvent } from "@/modules/metas/lib/comissao";
 
-const lineLabel = (event: string) => (event === "accessory_month" ? "Acessórios (faixa do mês)" : eventLabel(event as CommissionEvent));
+const lineLabel = (event: string) => (event === "accessory_month" ? "Acessórios (faixa do mês)" : event === "tech_tier_os_done" ? "Bônus de faixa: serviços concluídos" : event === "tech_tier_os_opened" ? "Bônus de faixa: serviços fechados" : eventLabel(event as CommissionEvent));
 
 interface EapLine {
   key: string;
@@ -642,7 +642,15 @@ export const CommissionPayoutModal: React.FC<CommissionPayoutModalProps> = ({
         ref: `${new Date(`${r.month}T12:00:00-03:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "America/Sao_Paulo" })} · ${r.sales} ${r.sales === 1 ? "venda" : "vendas"}`,
         base: Number(r.total), mode: "percent", ruleValue: Number(r.percent), commission: Number(r.commission),
       }));
-      const all = [...lines, ...accLines];
+      // bônus das faixas dos técnicos (meses já fechados e ainda não pagos)
+      const { data: tech } = await db.rpc("tech_tier_pending", { p_store: selectedStoreId, p_user: selectedUserId });
+      if (cancelled) return;
+      const techLines: EapLine[] = ((tech ?? []) as any[]).map((r) => ({
+        key: `tech_tier|${r.month}|${r.metric}`, event: `tech_tier_${r.metric}`, sourceId: `${r.month}|${r.metric}`, date: r.month,
+        ref: `${new Date(`${r.month}T12:00:00-03:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "America/Sao_Paulo" })} · ${r.qty} serviços (faixa de ${r.from_qty}+)`,
+        base: Number(r.qty), mode: "fixed", ruleValue: Number(r.bonus), commission: Number(r.bonus),
+      }));
+      const all = [...lines, ...accLines, ...techLines];
       setEapLines(all);
       setSelectedEapKeys(new Set(all.map((l) => l.key)));
     })();
@@ -783,8 +791,9 @@ export const CommissionPayoutModal: React.FC<CommissionPayoutModalProps> = ({
           const { sale_ids: _s, service_order_ids: _o, ...base } = payload;
           const eapRes = await settleEapCommissionsRPC({
             ...base,
-            items: eapSelected.filter((l) => l.event !== "accessory_month").map((l) => ({ event: l.event, source_id: l.sourceId })),
+            items: eapSelected.filter((l) => l.event !== "accessory_month" && !l.event.startsWith("tech_tier_")).map((l) => ({ event: l.event, source_id: l.sourceId })),
             accessory_months: eapSelected.filter((l) => l.event === "accessory_month").map((l) => l.sourceId),
+            tech_tier_months: eapSelected.filter((l) => l.event.startsWith("tech_tier_")).map((l) => l.sourceId),
             advance_discount: eapDiscount > 0 ? eapDiscount : undefined,
           });
           toast.success(`Ganhos de negociação pagos: ${formatCurrency(eapRes.total_amount)} para ${eapRes.user_name}.`);
@@ -1076,7 +1085,7 @@ export const CommissionPayoutModal: React.FC<CommissionPayoutModalProps> = ({
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium">{lineLabel(l.event)}{l.ref ? ` · ${l.ref}` : ""}</span>
                         <span className="block text-[10px] text-muted-foreground">
-                          {formatBrasiliaDate(`${l.date}T12:00:00-03:00`)} · base {formatCurrency(l.base)} · {l.mode === "percent" ? `${l.ruleValue}%` : "valor fixo"}
+                          {formatBrasiliaDate(`${l.date}T12:00:00-03:00`)} · {l.event.startsWith("tech_tier_") ? `${l.base} serviços · bônus fixo da faixa` : `base ${formatCurrency(l.base)} · ${l.mode === "percent" ? `${l.ruleValue}%` : "valor fixo"}`}
                         </span>
                       </span>
                       <span className="font-mono font-semibold text-emerald-500">{formatCurrency(l.commission)}</span>
