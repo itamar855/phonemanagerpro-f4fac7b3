@@ -118,6 +118,8 @@ export interface SettleEapPayload extends Omit<SettleCommissionsPayload, "sale_i
   items: { event: string; source_id: string }[];
   /** Meses fechados (primeiro dia, AAAA-MM-DD) da faixa de acessórios a pagar. */
   accessory_months?: string[];
+  /** Bônus das faixas dos técnicos: "AAAA-MM-01|os_done" ou "AAAA-MM-01|os_opened" (mês fechado). */
+  tech_tier_months?: string[];
 }
 
 /** Liquida ganhos de negociação/metas (EAP). O valor é recalculado no banco; a tela só diz quais itens. */
@@ -272,6 +274,25 @@ async function fetchEapItems(settlementId: string): Promise<CommissionSettlement
     .select("id, settlement_id, month, base, percent, amount, created_at")
     .eq("settlement_id", settlementId)
     .order("month", { ascending: true }) as any);
+  const { data: techData } = await (supabase
+    .from("tech_tier_payments" as any)
+    .select("id, settlement_id, month, metric, qty, from_qty, amount, created_at")
+    .eq("settlement_id", settlementId)
+    .order("month", { ascending: true }) as any);
+  const techItems: CommissionSettlementItem[] = (Array.isArray(techData) ? techData : []).map((r: any) => ({
+    id: r.id,
+    settlement_id: r.settlement_id,
+    item_type: "eap" as const,
+    gross_amount: Number(r.amount),
+    cost_amount: null,
+    profit_amount: null,
+    commission_percent: 0,
+    commission_amount: Number(r.amount),
+    created_at: r.created_at,
+    device_name: `Bonus de faixa (${r.metric === "os_done" ? "servicos concluidos" : "servicos fechados"}): ${String(r.month).slice(5, 7)}/${String(r.month).slice(0, 4)}`,
+    customer_name: `${r.qty} servicos no mes (faixa de ${r.from_qty}+)`,
+    operation_date: `${r.month}T12:00:00-03:00`,
+  }));
   const accItems: CommissionSettlementItem[] = (Array.isArray(accData) ? accData : []).map((r: any) => ({
     id: r.id,
     settlement_id: r.settlement_id,
@@ -286,7 +307,7 @@ async function fetchEapItems(settlementId: string): Promise<CommissionSettlement
     customer_name: "Faixa mensal sobre o valor vendido",
     operation_date: `${r.month}T12:00:00-03:00`,
   }));
-  if (error || !Array.isArray(data)) return accItems;
+  if (error || !Array.isArray(data)) return [...accItems, ...techItems];
   const eapRows: CommissionSettlementItem[] = data.map((r: any) => ({
     id: r.id,
     settlement_id: r.settlement_id,
@@ -301,7 +322,7 @@ async function fetchEapItems(settlementId: string): Promise<CommissionSettlement
     customer_name: r.mode === "percent" ? null : "Valor fixo por ocorrencia",
     operation_date: r.event_date ? `${r.event_date}T12:00:00-03:00` : r.created_at,
   }));
-  return [...eapRows, ...accItems];
+  return [...eapRows, ...accItems, ...techItems];
 }
 
 export async function fetchSettlementItems(
