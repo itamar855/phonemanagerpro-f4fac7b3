@@ -19,7 +19,6 @@ import Equipe from "./pages/Equipe";
 import Adiantamentos from "./pages/Adiantamentos";
 import Clientes from "./pages/Clientes";
 import Relatorios from "./pages/Relatorios";
-import Ranking from "./pages/Ranking";
 import Instalar from "./pages/Instalar";
 import ResetPassword from "./pages/ResetPassword";
 import Auditoria from "./pages/Auditoria";
@@ -104,7 +103,7 @@ const App = () => (
                 <Route path="/clientes" element={<ProtectedRoute><Clientes /></ProtectedRoute>} />
                 <Route path="/relatorios" element={<ProtectedRoute><Relatorios /></ProtectedRoute>} />
                 <Route path="/minha-comissao" element={<ProtectedRoute><Suspense fallback={<ModuleFallback />}><MinhaComissao /></Suspense></ProtectedRoute>} />
-                <Route path="/ranking" element={<ProtectedRoute><Ranking /></ProtectedRoute>} />
+                <Route path="/ranking" element={<Navigate to="/metas/ranking" replace />} />
                 <Route path="/caixa" element={<ProtectedRoute><Caixa /></ProtectedRoute>} />
                 <Route path="/configuracoes" element={<ProtectedRoute><Configuracoes /></ProtectedRoute>} />
                 <Route path="/configuracoes-fiscais" element={<ProtectedRoute><ConfiguracoesFiscais /></ProtectedRoute>} />
