@@ -6,13 +6,12 @@ export interface BoardEntry { user_id: string; name: string; qty: number; rank: 
 
 export interface BoardDef { key: string; source: string; title: string; unit: string; hint: string; who: "todos" | "tecnico" }
 
-/** "Serviço fechado" = OS aberta pelo login de quem fechou; "concluído" = OS entregue por quem executou. */
+/** Serviço conta para quem CONCLUIU (completed_by, ou o técnico da OS); quem só abriu/lançou a OS não pontua. */
 export const BOARDS: BoardDef[] = [
   { key: "phones", source: "phones", title: "Celulares vendidos", unit: "celular", hint: "Vendas de aparelho no mês", who: "todos" },
   { key: "acc_premium", source: "acc_premium", title: "Acessórios premium", unit: "item", hint: "Itens premium vendidos no mês", who: "todos" },
   { key: "acc_normal", source: "acc_normal", title: "Acessórios normais", unit: "item", hint: "Itens normais vendidos no mês", who: "todos" },
-  { key: "os_opened", source: "os_opened", title: "Serviços fechados", unit: "serviço", hint: "Quem mais fechou serviço (OS aberta) no mês", who: "todos" },
-  { key: "os_done", source: "os_done", title: "Serviços concluídos", unit: "serviço", hint: "Quem mais concluiu serviço (OS entregue) no mês", who: "tecnico" },
+  { key: "os_done", source: "os_done", title: "Serviços concluídos", unit: "serviço", hint: "Quem concluiu o serviço no mês (não importa quem abriu a OS)", who: "tecnico" },
 ];
 
 /** Ordena do maior para o menor; empate divide o lugar (1º, 1º, 3º). Só entra quem tem pelo menos 1. */

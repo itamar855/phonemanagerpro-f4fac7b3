@@ -13,7 +13,7 @@ import { BOARDS, buildBoard } from "../lib/boards";
 import { addMonths, monthEnd, monthStart, ymd } from "../lib/period";
 import { buildRankGroups } from "../lib/ranking";
 
-// Ranking por categoria: sua faixa de celular, quem mais vende (celulares e acessórios) e quem mais fecha/conclui serviço.
+// Ranking por categoria: sua faixa de celular, quem mais vende (celulares e acessórios) e quem mais conclui serviço.
 export default function RankingPage() {
   const { storeId, userId, isManager } = useMetas();
   const { userRole } = useAuth();
@@ -40,7 +40,7 @@ export default function RankingPage() {
         <button type="button" aria-label="Mês anterior" onClick={() => setMonth(addMonths(month, -1))} className="flex h-11 w-11 items-center justify-center rounded-lg border"><ChevronLeft className="h-5 w-5" /></button>
         <div className="text-center">
           <p className="font-display text-sm font-bold first-letter:uppercase">{monthLabel(month)}</p>
-          <p className="text-xs text-muted-foreground">Quem mais vende e quem mais fecha serviço no mês</p>
+          <p className="text-xs text-muted-foreground">Quem mais vende e quem mais conclui serviço no mês</p>
         </div>
         <button type="button" aria-label="Próximo mês" disabled={month >= monthStart(today)} onClick={() => setMonth(addMonths(month, 1))} className="flex h-11 w-11 items-center justify-center rounded-lg border disabled:opacity-40"><ChevronRight className="h-5 w-5" /></button>
       </div>

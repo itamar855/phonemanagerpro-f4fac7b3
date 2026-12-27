@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildBoard, myPlace, tierProgress, type CountRow } from "./boards";
+import { BOARDS, buildBoard, myPlace, tierProgress, type CountRow } from "./boards";
 
 const row = (user_id: string, person_name: string, source: string, qty: number): CountRow => ({ user_id, person_name, user_role: "vendedor", source, qty });
 
@@ -18,6 +18,15 @@ describe("rankings por categoria", () => {
     expect(myPlace(b, "b")).toMatchObject({ behind: 6, entry: { rank: 2 } });
     expect(myPlace(b, "a")?.behind).toBeNull();
     expect(myPlace(b, "zz")).toBeNull();
+  });
+});
+
+describe("serviços", () => {
+  it("só existe o ranking de quem concluiu o serviço; OS aberta (lançada) não pontua", () => {
+    expect(BOARDS.map((b) => b.source)).toEqual(["phones", "acc_premium", "acc_normal", "os_done"]);
+    // quem abriu a OS e não concluiu nem aparece: a contagem vem só de os_done (completed_by)
+    const rows = [row("t", "Tião", "os_done", 7), row("v", "Vera", "os_opened", 20)];
+    expect(buildBoard(rows, "os_done").map((e) => e.name)).toEqual(["Tião"]);
   });
 });
 
