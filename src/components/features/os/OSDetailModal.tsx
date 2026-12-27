@@ -1,3 +1,4 @@
+import { OSLossSection } from "./OSLossSection";
 import React from "react";
 import {
   Dialog,
@@ -315,6 +316,9 @@ export const OSDetailModal: React.FC<OSDetailModalProps> = ({
                     </>
                   )}
                 </p>
+                {(isAdmin || userRole === "gerente") && (
+                  <OSLossSection orderId={detailOrder.id} orderNumber={(detailOrder as any).order_number} technicianId={detailOrder.technician_id} completedBy={(detailOrder as any).completed_by} profileMap={profileMap} />
+                )}
                 <p>
                   <span className="text-muted-foreground">Estimado:</span>{" "}
                   {formatCurrency(Number(detailOrder.estimated_price || 0))}
