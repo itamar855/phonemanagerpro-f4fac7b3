@@ -1,7 +1,7 @@
 // Módulo Metas e Performance. Carregado sob demanda a partir de App.tsx (rota /metas).
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Navigate, NavLink, Route, Routes } from "react-router-dom";
-import { ClipboardCheck, LayoutDashboard, ListChecks, Lock, Settings, Target, Trophy, Wrench, CalendarCheck, type LucideIcon } from "lucide-react";
+import { ClipboardCheck, LayoutDashboard, Lock, Settings, Target, Trophy, Wrench, type LucideIcon } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
@@ -10,8 +10,6 @@ import { MetasContext } from "./hooks";
 
 const PainelPage = lazy(() => import("./pages/PainelPage"));
 const FechamentoPage = lazy(() => import("./pages/FechamentoPage"));
-const RotinaPage = lazy(() => import("./pages/RotinaPage"));
-const MeuEapPage = lazy(() => import("./pages/MeuEapPage"));
 const PecasPage = lazy(() => import("./pages/PecasPage"));
 const RankingPage = lazy(() => import("./pages/RankingPage"));
 const ConfigPage = lazy(() => import("./pages/ConfigPage"));
@@ -56,8 +54,6 @@ export default function MetasModule() {
   const tabs: { to: string; label: string; icon: LucideIcon; manager: boolean; teamOnly?: boolean }[] = [
     { to: "/metas/painel", label: "Painel", icon: LayoutDashboard, manager: false },
     { to: "/metas/ranking", label: "Ranking", icon: Trophy, manager: false },
-    { to: "/metas/meu-eap", label: "Meu EAP", icon: ListChecks, manager: false, teamOnly: true },
-    { to: "/metas/rotina", label: "EAP do dia", icon: CalendarCheck, manager: true },
     { to: "/metas/fechamento", label: "Fechamento das metas", icon: ClipboardCheck, manager: true },
     { to: "/metas/pecas", label: "Peças", icon: Wrench, manager: true },
     { to: "/metas/config", label: "Configurar", icon: Settings, manager: true },
@@ -87,12 +83,12 @@ export default function MetasModule() {
             <Route path="ranking" element={<RankingPage />} />
             {isManager && <Route path="fechamento" element={<FechamentoPage />} />}
             {isManager && <Route path="cadastro" element={<Navigate to="/metas/config/metas" replace />} />}
-            {isManager && <Route path="rotina" element={<RotinaPage />} />}
+            <Route path="rotina" element={<Navigate to="/tarefas/equipe" replace />} />
             {isManager && <Route path="tarefas" element={<Navigate to="/metas/config/planejamento" replace />} />}
             {isManager && <Route path="pecas" element={<PecasPage />} />}
             {isManager && <Route path="comissoes" element={<Navigate to="/metas/config/comissoes" replace />} />}
             {isManager && <Route path="config/*" element={<ConfigPage />} />}
-            {!isManager && <Route path="meu-eap" element={<MeuEapPage />} />}
+            <Route path="meu-eap" element={<Navigate to="/tarefas/hoje" replace />} />
             <Route path="*" element={<Navigate to="painel" replace />} />
           </Routes>
         </Suspense>

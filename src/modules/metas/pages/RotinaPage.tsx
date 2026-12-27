@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { fetchAuto, listMembers } from "../api/metas";
 import { listChecks, listRoutineAssign, listTasks, saveChecks } from "../api/routine";
 import { PersonHeader } from "../components/PersonHeader";
+import { listSelfMarksSoft } from "../../tarefas/api";
 import { useMetas } from "../hooks";
 import { addDays, ymd } from "../lib/period";
 import { defaultRoutineRole, fmtSlot, scheduleFor, type RoutineRole } from "../lib/routine";
@@ -27,11 +28,11 @@ export default function RotinaPage() {
   const q = useQuery({
     queryKey: ["metas", "rotina-dia", storeId, date],
     queryFn: async () => {
-      const [members, assign, tasks, checks, auto] = await Promise.all([
+      const [members, assign, tasks, checks, auto, selfMarks] = await Promise.all([
         listMembers(storeId), listRoutineAssign(storeId), listTasks(storeId), listChecks(storeId, date, date),
-        fetchAuto(storeId, date, date).catch(() => []),
+        fetchAuto(storeId, date, date).catch(() => []), listSelfMarksSoft(storeId, date, date),
       ]);
-      return { members, assign, tasks, checks, auto };
+      return { members, assign, tasks, checks, auto, selfMarks };
     },
   });
 
@@ -55,7 +56,7 @@ export default function RotinaPage() {
 
   if (q.isLoading) return <div className="space-y-3 p-1" aria-busy="true">{[0, 1].map((i) => <div key={i} className="h-40 animate-pulse rounded-xl bg-muted motion-reduce:animate-none" />)}</div>;
   if (q.error) return <div role="alert" className="space-y-2 p-4 text-sm"><p className="text-destructive">Erro: {(q.error as Error).message}</p><button type="button" onClick={() => q.refetch()} className="min-h-[44px] rounded-md border px-4">Tentar de novo</button></div>;
-  const { tasks, checks, auto } = q.data!;
+  const { tasks, checks, auto, selfMarks } = q.data!;
   const autoCount = (uid: string, src: string) => auto.filter((a) => a.user_id === uid && a.source === src).reduce((s, a) => s + a.qty, 0);
 
   const save = async () => {
@@ -118,6 +119,7 @@ export default function RotinaPage() {
                       <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
                         {t.start_time && <span className="tabular-nums">{fmtSlot(t)}</span>}
                         {hint !== null && <span>sistema: {hint} registro(s) neste dia</span>}
+                        {(() => { const sm = selfMarks.find((x) => x.user_id === p.user_id && x.task_id === t.id); return sm ? <span className={sm.done ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}>{p.name.split(" ")[0]} marcou: {sm.done ? "fez" : "não fez"}{sm.note ? ` · ${sm.note}` : ""}</span> : null; })()}
                       </p>
                     </div>
                     <div className="grid w-full grid-cols-2 gap-1.5 sm:w-auto" role="group" aria-label={`${t.title}: fez ou não fez`}>

@@ -43,6 +43,7 @@ const CrmModule = lazy(() => import("./modules/crm"));
 // Simulador de troca (trade-in): módulo separado, só baixa quem abre /troca
 const TrocaModule = lazy(() => import("./modules/troca"));
 const MetasModule = lazy(() => import("./modules/metas"));
+const TarefasModule = lazy(() => import("./modules/tarefas"));
 const BalcaoModule = lazy(() => import("./modules/balcao"));
 const PedidosModule = lazy(() => import("./modules/pedidos"));
 // link público da avaliação de troca (cliente sem login)
@@ -114,6 +115,7 @@ const App = () => (
                 <Route path="/troca/*" element={<ProtectedRoute><Suspense fallback={<ModuleFallback />}><TrocaModule /></Suspense></ProtectedRoute>} />
                 <Route path="/balcao/*" element={<ProtectedRoute><Suspense fallback={<ModuleFallback />}><BalcaoModule /></Suspense></ProtectedRoute>} />
                 <Route path="/pedidos" element={<ProtectedRoute><Suspense fallback={<ModuleFallback />}><PedidosModule /></Suspense></ProtectedRoute>} />
+                <Route path="/tarefas/*" element={<ProtectedRoute><Suspense fallback={<ModuleFallback />}><TarefasModule /></Suspense></ProtectedRoute>} />
                 <Route path="/metas/*" element={<ProtectedRoute><Suspense fallback={<ModuleFallback />}><MetasModule /></Suspense></ProtectedRoute>} />
                 <Route path="/assistente-ia" element={<ProtectedRoute><AIAssistant /></ProtectedRoute>} />
                 <Route path="/teste-meta" element={<ProtectedRoute><TesteMeta /></ProtectedRoute>} />

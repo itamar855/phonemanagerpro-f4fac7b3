@@ -8,7 +8,7 @@ import {
   LogOut, Smartphone, Wrench, Users, Sun, Moon, UserCircle, FileText, Download, Brain, Settings, Activity, ChevronDown, Wallet, MessageSquare, ShieldCheck,
   MoreHorizontal, X, KeyRound, ReceiptText, Trophy,
   Target, Zap,
-  Eye, ClipboardList, Coins, HandCoins,
+  Eye, ClipboardList, Coins, HandCoins, ClipboardCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ const navItems = [
   { label: "Dashboard", icon: LayoutDashboard, path: "/", permission: "dashboard" },
   { label: "Ranking & Metas", icon: Trophy, path: "/ranking" },
   { label: "Performance (EAP)", icon: Target, path: "/metas" },
+  { label: "Tarefas", icon: ClipboardCheck, path: "/tarefas" },
   { label: "Minha comissão", icon: Coins, path: "/minha-comissao" },
   { label: "Balcão", icon: Store, path: "/balcao", permission: "vendas", balcao: true },
   { label: "PDV (Vendas rápidas)", icon: Zap, path: PDV_PATH, permission: "vendas", balcao: true, highlight: true },
