@@ -29,7 +29,7 @@ export function AdvanceBalanceNotice({ userId, storeId, name }: { userId: string
     <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/50 bg-amber-500/10 p-3 text-xs">
       <HandCoins className="h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
       <span className="min-w-0 flex-1">{text} Nada é descontado sozinho: se quiser, informe abaixo quanto descontar neste pagamento.</span>
-      <a href="/adiantamentos" target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] items-center font-semibold underline">Ver adiantamentos</a>
+      <a href="/adiantamentos" target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] items-center font-semibold underline">Ver adiantamentos e prejuízos</a>
     </div>
   );
 }

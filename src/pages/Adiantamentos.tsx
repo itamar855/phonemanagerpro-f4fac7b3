@@ -156,7 +156,7 @@ export default function Adiantamentos() {
                   <li key={a.id} className={cn("space-y-1.5 py-3", a.status === "cancelled" && "opacity-60")}>
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold tabular-nums">{money(Number(a.amount))} <span className="text-xs font-normal text-muted-foreground">· {dayBr(a.advance_date)} · {METHOD_LABEL[a.method]}{a.from_cash && " · saiu do Caixa"}</span></p>
+                        <p className="text-sm font-semibold tabular-nums">{(a as any).kind === "prejuizo" && <span className="mr-1.5 rounded-full border border-red-500/40 bg-red-500/10 px-1.5 py-0.5 text-[10px] font-bold text-red-600">Prejuízo</span>}{money(Number(a.amount))} <span className="text-xs font-normal text-muted-foreground">· {dayBr(a.advance_date)} · {METHOD_LABEL[a.method]}{a.from_cash && " · saiu do Caixa"}</span></p>
                         {a.note && <p className="text-xs text-muted-foreground">{a.note}</p>}
                         {data.data!.stores.length > 1 && <p className="text-xs text-muted-foreground">{storeName(a.store_id)}</p>}
                       </div>
