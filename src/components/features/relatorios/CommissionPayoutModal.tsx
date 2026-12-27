@@ -55,6 +55,8 @@ interface EapLine {
   mode: string;
   ruleValue: number;
   commission: number;
+  /** texto livre da linha (bônus de faixa dos técnicos) */
+  detail?: string;
 }
 
 interface PendingCommissionItem {
@@ -648,7 +650,8 @@ export const CommissionPayoutModal: React.FC<CommissionPayoutModalProps> = ({
       const techLines: EapLine[] = ((tech ?? []) as any[]).map((r) => ({
         key: `tech_tier|${r.month}|${r.metric}`, event: `tech_tier_${r.metric}`, sourceId: `${r.month}|${r.metric}`, date: r.month,
         ref: `${new Date(`${r.month}T12:00:00-03:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "America/Sao_Paulo" })} · ${r.qty} serviços (faixa de ${r.from_qty}+)`,
-        base: Number(r.qty), mode: "fixed", ruleValue: Number(r.bonus), commission: Number(r.bonus),
+        base: Number(r.qty), mode: "fixed", ruleValue: Number(r.bonus), commission: Number(r.total ?? r.bonus),
+        detail: `${r.qty} serviços · bônus ${formatCurrency(Number(r.bonus))}${Number(r.percent) > 0 ? ` + ${Number(r.percent)}% de ${formatCurrency(Number(r.base))} de lucro = ${formatCurrency(Number(r.extra))}` : ""}`,
       }));
       const all = [...lines, ...accLines, ...techLines];
       setEapLines(all);
@@ -1085,7 +1088,7 @@ export const CommissionPayoutModal: React.FC<CommissionPayoutModalProps> = ({
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium">{lineLabel(l.event)}{l.ref ? ` · ${l.ref}` : ""}</span>
                         <span className="block text-[10px] text-muted-foreground">
-                          {formatBrasiliaDate(`${l.date}T12:00:00-03:00`)} · {l.event.startsWith("tech_tier_") ? `${l.base} serviços · bônus fixo da faixa` : `base ${formatCurrency(l.base)} · ${l.mode === "percent" ? `${l.ruleValue}%` : "valor fixo"}`}
+                          {formatBrasiliaDate(`${l.date}T12:00:00-03:00`)} · {l.event.startsWith("tech_tier_") ? (l.detail ?? `${l.base} serviços`) : `base ${formatCurrency(l.base)} · ${l.mode === "percent" ? `${l.ruleValue}%` : "valor fixo"}`}
                         </span>
                       </span>
                       <span className="font-mono font-semibold text-emerald-500">{formatCurrency(l.commission)}</span>

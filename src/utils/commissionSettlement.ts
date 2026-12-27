@@ -276,21 +276,21 @@ async function fetchEapItems(settlementId: string): Promise<CommissionSettlement
     .order("month", { ascending: true }) as any);
   const { data: techData } = await (supabase
     .from("tech_tier_payments" as any)
-    .select("id, settlement_id, month, metric, qty, from_qty, amount, created_at")
+    .select("id, settlement_id, month, metric, qty, from_qty, amount, bonus, base, percent, created_at")
     .eq("settlement_id", settlementId)
     .order("month", { ascending: true }) as any);
   const techItems: CommissionSettlementItem[] = (Array.isArray(techData) ? techData : []).map((r: any) => ({
     id: r.id,
     settlement_id: r.settlement_id,
     item_type: "eap" as const,
-    gross_amount: Number(r.amount),
+    gross_amount: Number(r.base ?? 0) > 0 ? Number(r.base) : Number(r.amount),
     cost_amount: null,
-    profit_amount: null,
-    commission_percent: 0,
+    profit_amount: Number(r.base ?? 0) > 0 ? Number(r.base) : null,
+    commission_percent: Number(r.percent ?? 0),
     commission_amount: Number(r.amount),
     created_at: r.created_at,
-    device_name: `Bonus de faixa (${r.metric === "os_done" ? "servicos concluidos" : "servicos fechados"}): ${String(r.month).slice(5, 7)}/${String(r.month).slice(0, 4)}`,
-    customer_name: `${r.qty} servicos no mes (faixa de ${r.from_qty}+)`,
+    device_name: `Premio de faixa (${r.metric === "os_done" ? "servicos concluidos" : "servicos fechados"}): ${String(r.month).slice(5, 7)}/${String(r.month).slice(0, 4)}`,
+    customer_name: `${r.qty} servicos no mes (faixa de ${r.from_qty}+): bonus R$ ${Number(r.bonus ?? r.amount).toFixed(2)}${Number(r.percent ?? 0) > 0 ? ` + ${Number(r.percent)}% do lucro` : ""}`,
     operation_date: `${r.month}T12:00:00-03:00`,
   }));
   const accItems: CommissionSettlementItem[] = (Array.isArray(accData) ? accData : []).map((r: any) => ({
