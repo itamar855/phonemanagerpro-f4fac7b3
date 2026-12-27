@@ -329,12 +329,19 @@ describe("edição de venda e troca avaliada", () => {
     expect(editBlocksPriceDrop("admin", 8000, 7900)).toBe(false);
     expect(editBlocksPriceDrop("gerente", 8000, 7900)).toBe(false);
   });
-  it("vendedor só fecha troca com avaliação do simulador; gerência fica livre", () => {
+  it("troca só fecha avaliada, para qualquer perfil; sem troca não há o que avaliar", () => {
     const manual = baseForm({ has_trade_in: true, trade_in_devices: [{ name: "X", value: "5200" }] });
-    const avaliada = baseForm({ has_trade_in: true, trade_in_devices: [{ name: "X", value: "5200", evaluation_id: "ev1" }] });
+    const avaliada = baseForm({ has_trade_in: true, trade_in_devices: [{ name: "X", value: "5000", evaluation_id: "ev1", offer_max: 5200 }] });
     expect(tradeInEvaluationProblem(manual, "vendedor")).toMatch(/Avalie/);
+    expect(tradeInEvaluationProblem(manual, "admin")).toMatch(/Avalie/);
     expect(tradeInEvaluationProblem(avaliada, "vendedor")).toBeNull();
-    expect(tradeInEvaluationProblem(manual, "admin")).toBeNull();
     expect(tradeInEvaluationProblem(baseForm(), "vendedor")).toBeNull();
+  });
+  it("pagar menos que o simulador é livre; acima do teto só gerência", () => {
+    const acima = baseForm({ has_trade_in: true, trade_in_devices: [{ name: "X", value: "5300", evaluation_id: "ev1", offer_max: 5200 }] });
+    expect(tradeInEvaluationProblem(acima, "vendedor")).toMatch(/teto da avaliação/);
+    expect(tradeInEvaluationProblem(acima, "admin")).toBeNull();
+    const igual = baseForm({ has_trade_in: true, trade_in_devices: [{ name: "X", value: "5200", evaluation_id: "ev1", offer_max: 5200 }] });
+    expect(tradeInEvaluationProblem(igual, "vendedor")).toBeNull();
   });
 });

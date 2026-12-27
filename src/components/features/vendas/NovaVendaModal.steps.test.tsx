@@ -75,14 +75,32 @@ describe("venda em passos", () => {
     expect(screen.getByText("+R$ 70,00")).toBeTruthy();
   });
 
-  it("gerência pode digitar a troca à mão (campo de valor liberado)", () => {
+  it("gerência também precisa avaliar; depois pode pagar menos que o teto", () => {
     render(<Harness role="admin" />);
     fireEvent.click(screen.getByRole("button", { name: /Continuar/ }));
     fireEvent.click(screen.getByText("escolher-aparelho"));
     fireEvent.click(screen.getByRole("button", { name: /Continuar/ }));
     fireEvent.click(screen.getByRole("switch"));
-    expect(screen.queryByText("simular-avaliacao")).toBeNull();
-    expect((screen.getByText(/Valor da troca/).parentElement!.querySelector("input") as HTMLInputElement).disabled).toBe(false);
+    expect(screen.queryByText(/Valor da troca/)).toBeNull(); // sem avaliação não há campo de valor
+    expect((screen.getByRole("button", { name: /Continuar/ }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByText("simular-avaliacao"));
+    const input = screen.getByText(/Valor da troca/).parentElement!.querySelector("input") as HTMLInputElement;
+    expect(input.disabled).toBe(false);
+  });
+
+  it("vendedor paga menos que o simulador sem problema, mas não passa do teto", () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole("button", { name: /Continuar/ }));
+    fireEvent.click(screen.getByText("escolher-aparelho"));
+    fireEvent.click(screen.getByRole("button", { name: /Continuar/ }));
+    fireEvent.click(screen.getByRole("switch"));
+    fireEvent.click(screen.getByText("simular-avaliacao")); // teto 500, combinado 300
+    const input = () => screen.getByText(/Valor da troca/).parentElement!.querySelector("input") as HTMLInputElement;
+    fireEvent.change(input(), { target: { value: "250" } });
+    expect((screen.getByRole("button", { name: /Continuar/ }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.change(input(), { target: { value: "600" } });
+    expect((screen.getByRole("button", { name: /Continuar/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/não pode passar do teto da avaliação/)).toBeTruthy();
   });
 
   it("Enter num campo não grava a venda antes do último passo", () => {

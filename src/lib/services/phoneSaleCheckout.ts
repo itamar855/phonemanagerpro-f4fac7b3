@@ -118,7 +118,7 @@ export function validateSale(t: Pick<SaleTotals, "salePriceAfterDiscount" | "rem
 }
 
 const MANAGER_ROLES = ["admin", "dono", "gerente"];
-const isManagerRole = (role: string | null | undefined) => !!role && MANAGER_ROLES.includes(role);
+export const isManagerRole = (role: string | null | undefined) => !!role && MANAGER_ROLES.includes(role);
 
 /** Preço "antes do desconto" que o formulário de edição mostra: sales.sale_price já é o valor final (depois do desconto). */
 export function editSalePriceBeforeDiscount(sale: { sale_price: number | string; discount?: number | string | null }): number {
@@ -130,17 +130,23 @@ export function editBlocksPriceDrop(role: string | null | undefined, currentFina
   return !isManagerRole(role) && newFinal < currentFinal - 0.005;
 }
 
-/** Quem não é dono/admin/gerente só dá entrada em aparelho de troca avaliado no simulador (evita preço sem nexo). */
-export function tradeInNeedsEvaluation(role: string | null | undefined): boolean {
-  return !isManagerRole(role);
+/** Todo aparelho de troca entra avaliado no simulador (vendedor, gerente, admin e dono): o valor parte da avaliação. */
+export function tradeInNeedsEvaluation(_role?: string | null): boolean {
+  return true;
 }
 
-/** Mensagem de erro se algum aparelho da troca ficou sem avaliação do simulador (quando ela é obrigatória). */
+/**
+ * Valida a troca: sem avaliação não fecha; pagar MENOS que o simulador é livre;
+ * pagar MAIS que o teto da avaliação só dono/admin/gerente podem (vendedor precisa de quem decide).
+ */
 export function tradeInEvaluationProblem(form: PhoneSaleForm, role: string | null | undefined): string | null {
-  if (!tradeInNeedsEvaluation(role)) return null;
   const devices = tradeInDevicesOf(form);
   if (devices.some((d) => !d.evaluation_id)) {
-    return "Avalie o aparelho da troca no simulador antes de fechar. O valor da troca sai da avaliação.";
+    return "Avalie o aparelho da troca no simulador antes de fechar. O valor da troca parte da avaliação.";
+  }
+  if (!isManagerRole(role)) {
+    const above = devices.find((d) => Number(d.offer_max) > 0 && (parseFloat(String(d.value)) || 0) > Number(d.offer_max) + 0.005);
+    if (above) return `O valor da troca não pode passar do teto da avaliação (${Number(above.offer_max).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}). Pague menos ou peça a um gerente.`;
   }
   return null;
 }

@@ -32,7 +32,7 @@ import { SaleStepper, LAST_SALE_STEP } from "./SaleStepper";
 import { TradeInEvaluationDialog } from "./TradeInEvaluationDialog";
 import { floorDecision } from "@/lib/savingCommission";
 import { tradeInGain } from "@/lib/negotiationFigures";
-import { tradeInNeedsEvaluation } from "@/lib/services/phoneSaleCheckout";
+import { isManagerRole, tradeInNeedsEvaluation } from "@/lib/services/phoneSaleCheckout";
 import { saleTradeBrand, type TradeInHandoff } from "@/lib/tradeinHandoff";
 
 interface NovaVendaModalProps {
@@ -159,6 +159,8 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
     if (step === 2 && form.has_trade_in) {
       if (devices.length === 0 || devices.some((d) => !String(d.name ?? "").trim() || !(parseFloat(String(d.value)) > 0))) return [false, requireEval ? "Avalie o aparelho da troca no simulador para continuar." : "Informe o nome e o valor do aparelho da troca."];
       if (requireEval && devices.some((d) => !d.evaluation_id)) return [false, "Avalie o aparelho da troca no simulador para continuar."];
+      const above = isManagerRole(userRole) ? undefined : devices.find((d) => Number(d.offer_max) > 0 && (parseFloat(String(d.value)) || 0) > Number(d.offer_max) + 0.005);
+      if (above) return [false, `O valor da troca não pode passar do teto da avaliação (${formatCurrency(Number(above.offer_max))}). Pague menos ou peça a um gerente.`];
     }
     if (step === 3 && !(salePriceAfterDiscount > 0)) return [false, "O valor final da venda precisa ser maior que zero."];
     if (step === 4 && Math.abs(remaining) > 0.01) return [false, `Falta ${formatCurrency(Math.abs(remaining))} ${remaining > 0 ? "para fechar o pagamento" : "a mais nos pagamentos"}.`];
@@ -457,10 +459,30 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
                     </div>
                   ) : (
                     <Button type="button" className="h-12 w-full" variant={requireEval ? "default" : "outline"} onClick={() => setEvalIndex(index)}>
-                      Avaliar aparelho no simulador{requireEval ? " (obrigatório)" : ""}
+                      Avaliar aparelho no simulador (obrigatório)
                     </Button>
                   )}
 
+                  {device.evaluation_id ? (
+                    <>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Valor da troca (R$) *</Label>
+                    <p className="text-[11px] text-muted-foreground">{device.offer_max ? `Teto da avaliação: ${formatCurrency(Number(device.offer_max))}. Pode pagar menos; quanto menos pagar, maior o seu ganho.` : "Pode pagar menos que a avaliação."}</p>
+                    <CurrencyInput
+                      value={device.value}
+                      onChange={(e) => {
+                        const devices = [...(form.trade_in_devices || [])];
+                        devices[index].value = e.target.value;
+                        setForm({ ...form, trade_in_devices: devices });
+                      }}
+                      placeholder="0.00"
+                      className="h-10 bg-background"
+                      disabled={!device.evaluation_id}
+                      required
+                    />
+                  </div>
+                    <div className="space-y-3 border-t border-border/50 pt-3">
+                      <p className="text-[10px] font-bold uppercase text-muted-foreground">Dados do aparelho</p>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">
                       <Label className="text-xs">Nome *</Label>
@@ -596,21 +618,11 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
                     />
                   </div>
 
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">Valor da troca (R$) *</Label>
-                    <CurrencyInput
-                      value={device.value}
-                      onChange={(e) => {
-                        const devices = [...(form.trade_in_devices || [])];
-                        devices[index].value = e.target.value;
-                        setForm({ ...form, trade_in_devices: devices });
-                      }}
-                      placeholder={requireEval ? "Vem da avaliação" : "0.00"}
-                      className="h-10 bg-background"
-                      disabled={requireEval}
-                      required
-                    />
-                  </div>
+                    </div>
+                    </>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">O valor da troca parte da avaliação do simulador. Avalie o aparelho para continuar.</p>
+                  )}
                 </div>
               ))}
             </div>
