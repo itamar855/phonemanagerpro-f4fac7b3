@@ -37,7 +37,7 @@ export async function listTeamCounts(storeId: string, from: string, to: string, 
   const sum = new Map<string, CountRow>();
   for (const a of auto) {
     const m = who.get(a.user_id);
-    if (!m || !["phones", "acc_premium", "acc_normal", "os_done"].includes(a.source)) continue;
+    if (!m || !["phones", "acc_premium", "acc_normal", "os_opened", "os_done"].includes(a.source)) continue;
     const k = `${a.user_id}|${a.source}`;
     const cur = sum.get(k) ?? { user_id: a.user_id, person_name: m.name, user_role: m.role, source: a.source, qty: 0 };
     cur.qty += a.qty;

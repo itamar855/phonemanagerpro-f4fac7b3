@@ -22,11 +22,11 @@ describe("rankings por categoria", () => {
 });
 
 describe("serviços", () => {
-  it("só existe o ranking de quem concluiu o serviço; OS aberta (lançada) não pontua", () => {
-    expect(BOARDS.map((b) => b.source)).toEqual(["phones", "acc_premium", "acc_normal", "os_done"]);
-    // quem abriu a OS e não concluiu nem aparece: a contagem vem só de os_done (completed_by)
+  it("aba Serviços: fechados (quem abriu a OS, para comissionar) e concluídos (quem executou) separados", () => {
+    expect(BOARDS.filter((b) => b.tab === "servicos").map((b) => b.source)).toEqual(["os_opened", "os_done"]);
     const rows = [row("t", "Tião", "os_done", 7), row("v", "Vera", "os_opened", 20)];
     expect(buildBoard(rows, "os_done").map((e) => e.name)).toEqual(["Tião"]);
+    expect(buildBoard(rows, "os_opened").map((e) => e.name)).toEqual(["Vera"]);
   });
 });
 

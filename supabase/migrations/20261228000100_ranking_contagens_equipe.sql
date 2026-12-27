@@ -1,9 +1,9 @@
 -- ==============================================================================
--- Ranking por categoria (celulares, acessórios premium/normais e serviços concluídos por quem executou).
+-- Ranking por categoria (celulares, acessórios premium/normais e serviços fechados e concluídos).
 --
 -- goal_auto_values só abre para gestor. Esta função devolve APENAS QUANTIDADES por pessoa (sem valores em R$),
 -- com a mesma regra de acesso do goal_ranking: gestor, ou membro da loja quando "Liberar para a equipe" está ligado.
--- Mesmas fontes de goal_auto_values (celulares, acessórios e OS entregues, por quem concluiu; quem só abriu a OS não conta). Não altera nada existente.
+-- Mesmas fontes de goal_auto_values (celulares, acessórios e OS abertas e OS entregues). Não altera nada existente.
 -- ==============================================================================
 
 BEGIN;
@@ -71,6 +71,14 @@ AS $function$
       AND (os.delivered_at AT TIME ZONE 'America/Sao_Paulo')::date BETWEEN p_from AND p_to
     GROUP BY 1
 
+    UNION ALL
+
+    -- serviço fechado: OS aberta pelo login de quem fechou (base para comissionar)
+    SELECT os.created_by, 'os_opened'::text, COUNT(*)::numeric
+    FROM public.service_orders os
+    WHERE os.store_id = p_store
+      AND (os.created_at AT TIME ZONE 'America/Sao_Paulo')::date BETWEEN p_from AND p_to
+    GROUP BY 1
   )
   SELECT pe.user_id, pe.name, COALESCE(pe.role, 'vendedor'), r.src, SUM(r.q)::numeric
   FROM raw r

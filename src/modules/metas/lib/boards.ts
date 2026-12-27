@@ -4,14 +4,15 @@ import { COMMISSION_TIERS, commissionPercentForCount, nextTier } from "@/lib/com
 export interface CountRow { user_id: string; person_name: string; user_role: string; source: string; qty: number }
 export interface BoardEntry { user_id: string; name: string; qty: number; rank: number }
 
-export interface BoardDef { key: string; source: string; title: string; unit: string; hint: string; who: "todos" | "tecnico" }
+export interface BoardDef { key: string; source: string; title: string; unit: string; hint: string; who: "todos" | "tecnico"; tab: "vendas" | "servicos" }
 
-/** Serviço conta para quem CONCLUIU (completed_by, ou o técnico da OS); quem só abriu/lançou a OS não pontua. */
+/** Fechado = quem abriu a OS (comissão de quem vendeu o serviço). Concluído = quem executou (completed_by, ou o técnico da OS). */
 export const BOARDS: BoardDef[] = [
-  { key: "phones", source: "phones", title: "Celulares vendidos", unit: "celular", hint: "Vendas de aparelho no mês", who: "todos" },
-  { key: "acc_premium", source: "acc_premium", title: "Acessórios premium", unit: "item", hint: "Itens premium vendidos no mês", who: "todos" },
-  { key: "acc_normal", source: "acc_normal", title: "Acessórios normais", unit: "item", hint: "Itens normais vendidos no mês", who: "todos" },
-  { key: "os_done", source: "os_done", title: "Serviços concluídos", unit: "serviço", hint: "Quem concluiu o serviço no mês (não importa quem abriu a OS)", who: "tecnico" },
+  { key: "phones", source: "phones", title: "Celulares vendidos", unit: "celular", hint: "Vendas de aparelho no mês", who: "todos", tab: "vendas" },
+  { key: "acc_premium", source: "acc_premium", title: "Acessórios premium", unit: "item", hint: "Itens premium vendidos no mês", who: "todos", tab: "vendas" },
+  { key: "acc_normal", source: "acc_normal", title: "Acessórios normais", unit: "item", hint: "Itens normais vendidos no mês", who: "todos", tab: "vendas" },
+  { key: "os_opened", source: "os_opened", title: "Serviços fechados", unit: "serviço", hint: "Quem fechou o serviço (abriu a OS) no mês: base para comissionar quem vendeu o serviço", who: "todos", tab: "servicos" },
+  { key: "os_done", source: "os_done", title: "Serviços concluídos", unit: "serviço", hint: "Quem concluiu o serviço no mês (não importa quem abriu a OS)", who: "tecnico", tab: "servicos" },
 ];
 
 /** Ordena do maior para o menor; empate divide o lugar (1º, 1º, 3º). Só entra quem tem pelo menos 1. */

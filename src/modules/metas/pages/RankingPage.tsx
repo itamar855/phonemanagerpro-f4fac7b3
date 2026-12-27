@@ -13,12 +13,13 @@ import { BOARDS, buildBoard } from "../lib/boards";
 import { addMonths, monthEnd, monthStart, ymd } from "../lib/period";
 import { buildRankGroups } from "../lib/ranking";
 
-// Ranking por categoria: sua faixa de celular, quem mais vende (celulares e acessórios) e quem mais conclui serviço.
+// Abas: Vendas (sua faixa, celulares e acessórios) e Serviços (quem fechou, para comissionar; quem concluiu).
 export default function RankingPage() {
   const { storeId, userId, isManager } = useMetas();
   const { userRole } = useAuth();
   const today = ymd(new Date());
   const [month, setMonth] = useState(monthStart(today));
+  const [tab, setTab] = useState<"vendas" | "servicos">("vendas");
   const to = month === monthStart(today) ? today : monthEnd(month);
   const isTech = userRole === "tecnico";
 
@@ -30,7 +31,8 @@ export default function RankingPage() {
   const myPhones = rows.filter((r) => r.user_id === userId && r.source === "phones").reduce((s, r) => s + r.qty, 0);
   const sells = !isTech && (userRole !== "admin" && userRole !== "dono" ? true : myPhones > 0);
   // técnico vê primeiro os serviços; vendedor, celulares e acessórios
-  const boards = isTech ? [...BOARDS].sort((a, b) => Number(b.who === "tecnico") - Number(a.who === "tecnico") || Number(b.source.startsWith("os")) - Number(a.source.startsWith("os"))) : BOARDS;
+  const allBoards = isTech ? [...BOARDS].sort((a, b) => Number(b.who === "tecnico") - Number(a.who === "tecnico") || Number(b.source.startsWith("os")) - Number(a.source.startsWith("os"))) : BOARDS;
+  const boards = allBoards.filter((b) => b.tab === tab);
   // as faixas de celular agora aparecem na "Sua faixa" e no ranking de celulares: não repete um card por faixa
   const otherGroups = goals.data ? buildRankGroups(goals.data).filter((g) => !/faixa/i.test(g.title)) : [];
 
@@ -40,9 +42,16 @@ export default function RankingPage() {
         <button type="button" aria-label="Mês anterior" onClick={() => setMonth(addMonths(month, -1))} className="flex h-11 w-11 items-center justify-center rounded-lg border"><ChevronLeft className="h-5 w-5" /></button>
         <div className="text-center">
           <p className="font-display text-sm font-bold first-letter:uppercase">{monthLabel(month)}</p>
-          <p className="text-xs text-muted-foreground">Quem mais vende e quem mais conclui serviço no mês</p>
+          <p className="text-xs text-muted-foreground">Quem mais vende, fecha e conclui serviço no mês</p>
         </div>
         <button type="button" aria-label="Próximo mês" disabled={month >= monthStart(today)} onClick={() => setMonth(addMonths(month, 1))} className="flex h-11 w-11 items-center justify-center rounded-lg border disabled:opacity-40"><ChevronRight className="h-5 w-5" /></button>
+      </div>
+
+      <div role="tablist" aria-label="Tipo de ranking" className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+        {([["vendas", "Vendas"], ["servicos", "Serviços"]] as const).map(([k, label]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+            className={`min-h-[44px] rounded-lg text-sm font-semibold ${tab === k ? "bg-background shadow" : "text-muted-foreground"}`}>{label}</button>
+        ))}
       </div>
 
       {counts.isLoading && <div className="space-y-3" aria-busy="true">{[0, 1, 2].map((i) => <div key={i} className="h-40 animate-pulse rounded-xl bg-muted motion-reduce:animate-none" />)}</div>}
@@ -51,7 +60,7 @@ export default function RankingPage() {
 
       {counts.data && (
         <>
-          {sells && <TierHero count={myPhones} />}
+          {tab === "vendas" && sells && <TierHero count={myPhones} />}
           <div className="grid gap-3 lg:grid-cols-2">
             {boards.map((def) => (
               <RankBoard key={def.key} def={def} entries={buildBoard(rows, def.source)} meId={userId} showTier={def.key === "phones"} />
