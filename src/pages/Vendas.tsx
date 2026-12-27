@@ -486,7 +486,8 @@ const Vendas = () => {
     setEditSaleCustomerId(sale.customer_id || "manual");
     const product = products.find(p => p.id === sale.product_id);
     const cost = product ? Number(product.cost_price) : 0;
-    const salePriceAfterDiscount = Number(sale.sale_price) - (Number(sale.discount) || 0);
+    // sales.sale_price já é o valor FINAL (depois do desconto); o formulário trabalha com o preço antes do desconto
+    const salePriceAfterDiscount = Number(sale.sale_price);
     const profit = salePriceAfterDiscount - cost;
     
     let commPercent = "0";
@@ -495,7 +496,7 @@ const Vendas = () => {
     }
 
     setEditForm({
-      sale_price: sale.sale_price.toString(),
+      sale_price: editSalePriceBeforeDiscount(sale).toString(),
       discount: (sale.discount || 0).toString(),
       payment_cash: (sale.payment_cash || 0).toString(),
       payment_card: (sale.payment_card || 0).toString(),
@@ -541,6 +542,12 @@ const Vendas = () => {
         setLoading(false);
         return;
       }
+      // vendedor não rebaixa o valor de uma venda já fechada (inclusive a aprovada): isso volta para dono/admin/gerente
+      if (editBlocksPriceDrop(userRole, Number(editSale.sale_price), salePriceAfterDiscount)) {
+        toast.error("Só dono, admin ou gerente podem reduzir o valor de uma venda já registrada. Peça a eles para ajustar.");
+        setLoading(false);
+        return;
+      }
 
       const product = products.find(p => p.id === editSale.product_id);
       const cost = product ? Number(product.cost_price) : 0;
@@ -558,7 +565,7 @@ const Vendas = () => {
       const { error: saleError } = await supabase
         .from("sales")
         .update({
-          sale_price: salePrice,
+          sale_price: salePriceAfterDiscount, // igual ao registro da venda: valor final, já sem o desconto
           discount: discount,
           payment_cash: cashVal,
           payment_card: cardVal,

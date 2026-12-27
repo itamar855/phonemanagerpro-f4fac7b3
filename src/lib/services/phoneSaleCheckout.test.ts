@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, expect, it, vi } from "vitest";
 import {
-  buildFinalNotes, computeSaleTotals, computeSettlement, registerPhoneSale, tradeInCapacity, tradeInDetailLine, tradeInDevicesOf, tradeInExtraColumns, validateSale,
+  buildFinalNotes, computeSaleTotals, editBlocksPriceDrop, editSalePriceBeforeDiscount, tradeInEvaluationProblem, computeSettlement, registerPhoneSale, tradeInCapacity, tradeInDetailLine, tradeInDevicesOf, tradeInExtraColumns, validateSale,
   type CheckoutDeps, type PhoneSaleForm, type SaleProduct,
 } from "./phoneSaleCheckout";
 
@@ -315,5 +315,26 @@ describe("economia gravada na venda", () => {
     const p = await sold(baseForm({ payment_cash: "3000" }), false);
     expect("cash_saving" in p).toBe(false);
     expect("ref_fee_percent" in p).toBe(false);
+  });
+});
+
+describe("edição de venda e troca avaliada", () => {
+  it("o formulário de edição mostra o preço ANTES do desconto (sale_price já é o final)", () => {
+    expect(editSalePriceBeforeDiscount({ sale_price: 7900, discount: 400 })).toBe(8300);
+    expect(editSalePriceBeforeDiscount({ sale_price: "750", discount: null })).toBe(750);
+  });
+  it("vendedor não rebaixa o valor de venda fechada; dono/admin/gerente podem", () => {
+    expect(editBlocksPriceDrop("vendedor", 8000, 7900)).toBe(true);
+    expect(editBlocksPriceDrop("vendedor", 8000, 8000)).toBe(false);
+    expect(editBlocksPriceDrop("admin", 8000, 7900)).toBe(false);
+    expect(editBlocksPriceDrop("gerente", 8000, 7900)).toBe(false);
+  });
+  it("vendedor só fecha troca com avaliação do simulador; gerência fica livre", () => {
+    const manual = baseForm({ has_trade_in: true, trade_in_devices: [{ name: "X", value: "5200" }] });
+    const avaliada = baseForm({ has_trade_in: true, trade_in_devices: [{ name: "X", value: "5200", evaluation_id: "ev1" }] });
+    expect(tradeInEvaluationProblem(manual, "vendedor")).toMatch(/Avalie/);
+    expect(tradeInEvaluationProblem(avaliada, "vendedor")).toBeNull();
+    expect(tradeInEvaluationProblem(manual, "admin")).toBeNull();
+    expect(tradeInEvaluationProblem(baseForm(), "vendedor")).toBeNull();
   });
 });

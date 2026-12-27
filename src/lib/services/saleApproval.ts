@@ -67,9 +67,12 @@ export async function approveSaleRequest(
     pricing: { refFeePercent: number; cardRates: Record<number, number> } | null;
     db: any;
     deps: Omit<CheckoutDeps, "db">;
+    /** formulário revisado por quem aprova (preço, desconto, troca, pagamentos); sem ele vale o que a vendedora mandou */
+    form?: PhoneSaleForm;
   },
 ): Promise<{ ok: true; sale: any; message?: undefined } | { ok: false; message: string; sale?: undefined }> {
-  const { form, customer, customerSearch } = req.payload;
+  const { customer, customerSearch } = req.payload;
+  const form = ctx.form ?? req.payload.form;
   // comissão sai da faixa do mês da vendedora (o banco recalcula ao gravar)
   const result = await registerPhoneSale(
     { userId: ctx.approverId, product: ctx.product, form: { ...form, commission_percent: "0" }, selectedCustomer: customer, customerSearch, bankAccounts: ctx.bankAccounts, pricing: ctx.pricing, approval: { sellerId: req.requested_by } },

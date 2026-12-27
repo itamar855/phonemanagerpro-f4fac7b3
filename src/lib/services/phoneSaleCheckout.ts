@@ -115,6 +115,34 @@ export function validateSale(t: Pick<SaleTotals, "salePriceAfterDiscount" | "rem
   return null;
 }
 
+const MANAGER_ROLES = ["admin", "dono", "gerente"];
+const isManagerRole = (role: string | null | undefined) => !!role && MANAGER_ROLES.includes(role);
+
+/** Preço "antes do desconto" que o formulário de edição mostra: sales.sale_price já é o valor final (depois do desconto). */
+export function editSalePriceBeforeDiscount(sale: { sale_price: number | string; discount?: number | string | null }): number {
+  return Math.round(((Number(sale.sale_price) || 0) + (Number(sale.discount) || 0)) * 100) / 100;
+}
+
+/** Vendedor não pode rebaixar o valor final de uma venda já registrada (nem a aprovada); dono/admin/gerente podem. */
+export function editBlocksPriceDrop(role: string | null | undefined, currentFinal: number, newFinal: number): boolean {
+  return !isManagerRole(role) && newFinal < currentFinal - 0.005;
+}
+
+/** Quem não é dono/admin/gerente só dá entrada em aparelho de troca avaliado no simulador (evita preço sem nexo). */
+export function tradeInNeedsEvaluation(role: string | null | undefined): boolean {
+  return !isManagerRole(role);
+}
+
+/** Mensagem de erro se algum aparelho da troca ficou sem avaliação do simulador (quando ela é obrigatória). */
+export function tradeInEvaluationProblem(form: PhoneSaleForm, role: string | null | undefined): string | null {
+  if (!tradeInNeedsEvaluation(role)) return null;
+  const devices = tradeInDevicesOf(form);
+  if (devices.some((d) => !d.evaluation_id)) {
+    return "Avalie o aparelho da troca no simulador antes de fechar. O valor da troca sai da avaliação.";
+  }
+  return null;
+}
+
 /** Aparelhos da troca: a lista nova, ou o campo único antigo quando a lista está vazia. */
 export function tradeInDevicesOf(form: PhoneSaleForm): TradeInDeviceInput[] {
   if (!form.has_trade_in) return [];
