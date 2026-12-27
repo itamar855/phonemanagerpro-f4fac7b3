@@ -12,6 +12,8 @@ import { CommissionDetail } from "../components/CommissionDetail";
 import { TierGroupCard } from "../components/TierGroupCard";
 import { splitTierRows, tierCard } from "../lib/comissaoDetalhe";
 import { RotinaResumo } from "../components/RotinaResumo";
+import { PersonIndicators } from "../components/PersonIndicators";
+import { TeamOverview } from "../components/TeamOverview";
 import { listChecks, listRoutineAssign, listTasks } from "../api/routine";
 import { defaultRoutineRole, routineStats, type RoutineRole } from "../lib/routine";
 import { listEntries, listMembers, listTargets, listTypes } from "../api/metas";
@@ -94,6 +96,9 @@ export default function PainelPage() {
           </ul>
         </div>
       )}
+      {isManager && routine && (
+        <TeamOverview today={today} tasks={routine[1]} checks={routine[2]} people={people.map((m) => ({ user_id: m.user_id, name: m.name, role: routineRoleOf(m) }))} />
+      )}
       {people.map((p) => {
         const myTypes = types.filter((t) => t.active && t.profile === p.profile);
         const rows = myTypes.map((t) => {
@@ -148,6 +153,16 @@ export default function PainelPage() {
             })()}
             {p.profile === "vendedor" && <CommissionDetail userId={p.user_id} storeId={storeId} showCost={isManager} sellerName={p.name} />}
             {stRot && <RotinaResumo role={stRot.role} month={stRot.month} week={stRot.week} showUnchecked={isManager} />}
+            {(routine || rows.some((r) => r.monthly > 0)) && (
+              <PersonIndicators
+                name={p.name} userId={p.user_id} role={routineRoleOf(p)} today={today}
+                tasks={routine?.[1] ?? []} checks={routine?.[2] ?? []}
+                goals={rows.filter((r) => r.monthly > 0).map((r) => ({
+                  id: r.t.id, name: r.t.name, unit: r.t.unit, monthly: r.monthly, weekly: r.d.weekly, daily: r.d.daily,
+                  entries: entries.filter((e) => e.user_id === p.user_id && e.goal_type_id === r.t.id).map((e) => ({ entry_date: e.entry_date, value: Number(e.value) })),
+                }))}
+              />
+            )}
           </Card>
         );
       })}
