@@ -32,8 +32,8 @@ describe("faixas dos técnicos", () => {
   });
   it("texto da recompensa", () => {
     expect(rewardText({ bonus_amount: 100, extra_percent: 0 })).toMatch(/^R\$\s100,00$/);
-    expect(rewardText({ bonus_amount: 250, extra_percent: 2 })).toMatch(/\+ 2% extra$/);
-    expect(rewardText({ bonus_amount: 0, extra_percent: 3 })).toBe("3% extra");
+    expect(rewardText({ bonus_amount: 250, extra_percent: 2 })).toMatch(/\+ 2% do lucro$/);
+    expect(rewardText({ bonus_amount: 0, extra_percent: 3 })).toBe("3% do lucro");
   });
   it("validação", () => {
     expect(tiersError([{ from_qty: 10, bonus_amount: 50, extra_percent: 0 }])).toBeNull();

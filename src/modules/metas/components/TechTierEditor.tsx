@@ -53,7 +53,7 @@ export function TechTierEditor({ storeId, userId, tiers, onSaved }: { storeId: s
     <details className="rounded-xl border border-border/60 p-3">
       <summary className="min-h-[44px] cursor-pointer py-2 font-display text-sm font-bold">Configurar faixas dos técnicos</summary>
       <div className="space-y-3 pt-2">
-        <p className="text-xs text-muted-foreground">Defina a partir de quantos serviços no mês o técnico ganha cada recompensa: um bônus fixo em R$, um % extra sobre o lucro dos serviços dele, ou os dois. Só acompanhamento: nada é pago automaticamente.</p>
+        <p className="text-xs text-muted-foreground">Defina a partir de quantos serviços no mês o técnico ganha cada recompensa: um bônus fixo em R$, um % extra sobre o lucro dos serviços dele no mês (valor das OS menos o custo das peças), ou os dois. O pagamento é feito no Liquidar, só com o mês fechado.</p>
         {TECH_METRICS.map((m) => <MetricEditor key={`${m.key}-${tiers.length}`} storeId={storeId} userId={userId} metric={m.key} tiers={tiers} onSaved={onSaved} />)}
       </div>
     </details>

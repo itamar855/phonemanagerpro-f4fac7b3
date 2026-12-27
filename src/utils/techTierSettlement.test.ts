@@ -26,3 +26,19 @@ describe("migration do bônus das faixas dos técnicos", () => {
     expect(sql).not.toMatch(/p_payload->>'bonus'/);
   });
 });
+
+describe("migration do % extra dos técnicos", () => {
+  const x = readFileSync("supabase/migrations/20261228000600_percentual_extra_tecnicos.sql", "utf8");
+  it("base é o lucro (valor menos peças), nunca negativo, sem OS com comissão anulada", () => {
+    expect(x).toContain("service_order_items i WHERE i.service_order_id = os.id");
+    expect(x).toMatch(/GREATEST\(\s*COALESCE\(os\.final_price, os\.estimated_price, 0\)/);
+    expect(x).toContain("[COMISSAO_ANULADA");
+  });
+  it("prêmio = bônus + lucro × % e o pagamento grava o detalhe", () => {
+    expect(x).toContain("t.bonus_amount + c.prof * t.extra_percent / 100");
+    expect(x).toContain("v_tech.total, v_tech.bonus, v_tech.base, v_tech.percent");
+  });
+  it("não permite pagar duas vezes e mantém as regras do pagamento", () => {
+    for (const k of ["TECH_TIER_ALREADY_SETTLED", "TECH_TIER_MONTH_OPEN", "ACCESSORY_MONTH_OPEN", "apply_advance_discount", "gerenciar_financeiro"]) expect(x).toContain(k);
+  });
+});

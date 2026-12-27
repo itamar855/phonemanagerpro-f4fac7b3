@@ -35,7 +35,7 @@ export function techProgress(tiers: TechTier[], metric: TechMetric, count: numbe
 export function rewardText(t: Pick<TechTier, "bonus_amount" | "extra_percent">): string {
   const parts: string[] = [];
   if (t.bonus_amount > 0) parts.push(t.bonus_amount.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }));
-  if (t.extra_percent > 0) parts.push(`${t.extra_percent.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}% extra`);
+  if (t.extra_percent > 0) parts.push(`${t.extra_percent.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}% do lucro`);
   return parts.join(" + ") || "sem recompensa";
 }
 
