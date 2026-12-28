@@ -32,7 +32,7 @@ import { SaleStepper, LAST_SALE_STEP } from "./SaleStepper";
 import { TradeInEvaluationDialog } from "./TradeInEvaluationDialog";
 import { floorDecision } from "@/lib/savingCommission";
 import { tradeInGain } from "@/lib/negotiationFigures";
-import { isManagerRole, tradeInNeedsEvaluation } from "@/lib/services/phoneSaleCheckout";
+import { tradeInNeedsApproval, tradeInNeedsEvaluation } from "@/lib/services/phoneSaleCheckout";
 import { saleTradeBrand, type TradeInHandoff } from "@/lib/tradeinHandoff";
 
 interface NovaVendaModalProps {
@@ -153,14 +153,14 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
   const requireEval = tradeInNeedsEvaluation(userRole);
   const devices: any[] = form.has_trade_in ? (form.trade_in_devices || []) : [];
   const tradeGain = tradeInGain(devices);
-  const needsApproval = floorDecision(userRole ?? null, Number(selectedProduct?.sale_price) || 0, salePriceAfterDiscount, !!refFee) === "analise";
+  const belowFloorApproval = floorDecision(userRole ?? null, Number(selectedProduct?.sale_price) || 0, salePriceAfterDiscount, !!refFee) === "analise";
+  const aboveCeilingApproval = tradeInNeedsApproval(devices, userRole);
+  const needsApproval = belowFloorApproval || aboveCeilingApproval;
   const [stepOk, stepHint] = ((): [boolean, string] => {
     if (step === 1) return [!!form.product_id, "Escolha o aparelho para continuar."];
     if (step === 2 && form.has_trade_in) {
       if (devices.length === 0 || devices.some((d) => !String(d.name ?? "").trim() || !(parseFloat(String(d.value)) > 0))) return [false, requireEval ? "Avalie o aparelho da troca no simulador para continuar." : "Informe o nome e o valor do aparelho da troca."];
       if (requireEval && devices.some((d) => !d.evaluation_id)) return [false, "Avalie o aparelho da troca no simulador para continuar."];
-      const above = isManagerRole(userRole) ? undefined : devices.find((d) => Number(d.offer_max) > 0 && (parseFloat(String(d.value)) || 0) > Number(d.offer_max) + 0.005);
-      if (above) return [false, `O valor da troca não pode passar do teto da avaliação (${formatCurrency(Number(above.offer_max))}). Pague menos ou peça a um gerente.`];
     }
     if (step === 3 && !(salePriceAfterDiscount > 0)) return [false, "O valor final da venda precisa ser maior que zero."];
     if (step === 4 && Math.abs(remaining) > 0.01) return [false, `Falta ${formatCurrency(Math.abs(remaining))} ${remaining > 0 ? "para fechar o pagamento" : "a mais nos pagamentos"}.`];
@@ -467,7 +467,7 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
                     <>
                   <div className="space-y-1.5">
                     <Label className="text-xs">Valor da troca (R$) *</Label>
-                    <p className="text-[11px] text-muted-foreground">{device.offer_max ? `Teto da avaliação: ${formatCurrency(Number(device.offer_max))}. Pode pagar menos; quanto menos pagar, maior o seu ganho.` : "Pode pagar menos que a avaliação."}</p>
+                    <p className="text-[11px] text-muted-foreground">{device.offer_max ? `Teto da avaliação: ${formatCurrency(Number(device.offer_max))}. Pode pagar menos; quanto menos pagar, maior o seu ganho. Acima do teto, a venda vai para a aprovação do dono ou admin.` : "Pode pagar menos que a avaliação."}</p>
                     <CurrencyInput
                       value={device.value}
                       onChange={(e) => {
@@ -850,7 +850,9 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
               </section>
               {needsApproval && (
                 <p role="alert" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300">
-                  Esta venda está abaixo do valor sem juros do aparelho. Ao confirmar, ela vai para a aprovação do dono ou admin e o aparelho fica reservado até lá.
+                  {belowFloorApproval && aboveCeilingApproval ? "Esta venda está abaixo do valor sem juros do aparelho e a troca passa do teto da avaliação."
+                    : aboveCeilingApproval ? "O valor da troca passa do teto da avaliação."
+                    : "Esta venda está abaixo do valor sem juros do aparelho."}{" "}Ao confirmar, ela vai para a aprovação do dono ou admin e o aparelho fica reservado até lá.
                 </p>
               )}
             </div>

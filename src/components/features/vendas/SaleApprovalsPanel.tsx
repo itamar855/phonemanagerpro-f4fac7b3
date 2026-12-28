@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { fetchCardRates, fetchCashFee } from "@/hooks/features/commission/useCommission";
 import { approveSaleRequest, closeSaleApproval, type ApprovalRequest } from "@/lib/services/saleApproval";
-import { computeSaleTotals, type PhoneSaleForm } from "@/lib/services/phoneSaleCheckout";
+import { computeSaleTotals, tradeInAboveCeiling, type PhoneSaleForm } from "@/lib/services/phoneSaleCheckout";
 import { ReviewApprovalDialog } from "./ReviewApprovalDialog";
 import { createPendingCashEntry } from "@/lib/services/salesService";
 import { triggerWebhook } from "@/utils/webhookSender";
@@ -119,6 +119,7 @@ export function SaleApprovalsPanel({ onChanged }: { onChanged: () => void }) {
     const p = products.get(r.product_id);
     const name = p?.name ?? "Aparelho";
     const below = Math.max(0, r.floor_price - r.offered_price);
+    const above = tradeInAboveCeiling(((r.payload?.form as any)?.trade_in_devices ?? []) as any[]) as { value?: string | number; offer_max?: number | string } | undefined;
     const profit = p?.cost != null ? r.offered_price - p.cost : null;
     const mine = r.requested_by === user?.id;
     const st = STATUS[r.status];
@@ -132,9 +133,10 @@ export function SaleApprovalsPanel({ onChanged }: { onChanged: () => void }) {
           <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-medium", st.cls)}>{st.label}</span>
         </div>
         <p className="text-sm tabular-nums">
-          Vendido por <b>{money(r.offered_price)}</b> · limite {money(r.floor_price)} · <span className="font-semibold text-red-600 dark:text-red-400">{money(below)} abaixo</span>
+          Vendido por <b>{money(r.offered_price)}</b> · limite {money(r.floor_price)} {below > 0 && <span className="font-semibold text-red-600 dark:text-red-400">· {money(below)} abaixo</span>}
           {isManager && profit != null && <> · lucro {money(profit)}</>}
         </p>
+        {above && <p className="text-xs font-semibold text-red-600 dark:text-red-400">Troca acima do teto: combinado {money(parseFloat(String(above.value)) || 0)} · teto da avaliação {money(Number(above.offer_max))}</p>}
         {r.status !== "pending" && r.reason && <p className="text-xs text-muted-foreground">Motivo: {r.reason}</p>}
         {r.status === "pending" && (
           <div className="flex flex-wrap gap-2">
