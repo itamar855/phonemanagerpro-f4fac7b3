@@ -13,6 +13,7 @@ import { ymd } from "../../metas/lib/period";
 import { defaultRoutineRole, fmtSlot, ROUTINE_LABEL, scheduleFor, WEEKDAYS, weekdayOf } from "../../metas/lib/routine";
 import { clearSelfMark, FeatureNotReady, listAgenda, listSelfMarks, saveSelfMark, setAgendaDone } from "../api";
 import { confirmation, daySummary, type SelfState } from "../lib";
+import { MetasEPendencias } from "../components/MetasEPendencias";
 
 // "Hoje": o que eu tenho para fazer, o que já marquei e o que o adm já confirmou.
 export default function HojePage() {
@@ -74,6 +75,8 @@ export default function HojePage() {
         </div>
         {!ready && <p role="status" className="rounded-lg bg-amber-500/10 p-2 text-xs text-amber-800 dark:text-amber-300">Marcar as próprias tarefas ainda não foi liberado. Por enquanto o administrador faz a conferência.</p>}
       </Card>
+
+      <MetasEPendencias tasks={tasks} role={role} pendingToday={sum.pending} />
 
       <Card className="space-y-2 p-4">
         <h2 className="font-display text-base font-bold">Minhas tarefas de hoje</h2>
