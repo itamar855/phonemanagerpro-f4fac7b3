@@ -5,7 +5,7 @@ import { useTheme } from "@/contexts/ThemeContext";
 import { supabase } from "@/integrations/supabase/client";
 import {
   LayoutDashboard, Package, ArrowUpDown, ShoppingBag, Store, Landmark, PiggyBank,
-  LogOut, Smartphone, Wrench, Users, Sun, Moon, UserCircle, FileText, Download, Brain, Settings, Activity, ChevronDown, Wallet, MessageSquare, ShieldCheck,
+  LogOut, Smartphone, Wrench, Users, Sun, Moon, UserCircle, FileText, Download, Brain, Settings, Activity, ChevronDown, Wallet, Banknote, MessageSquare, ShieldCheck,
   MoreHorizontal, X, KeyRound, ReceiptText,
   Target, Zap,
   Eye, ClipboardList, Coins, HandCoins, ClipboardCheck,
@@ -17,13 +17,14 @@ import {
 } from "@/components/ui/dropdown-menu";
 import ChangePasswordModal from "./ChangePasswordModal";
 
+import { GROUP_LABEL, groupNav } from "@/lib/navGroups";
 import { balcaoIsMain, isNavActive as navActive, PDV_PATH } from "@/lib/navBalcao";
 
 const navItems = [
   { label: "Dashboard", icon: LayoutDashboard, path: "/", permission: "dashboard" },
   { label: "Performance (EAP)", icon: Target, path: "/metas" },
   { label: "Tarefas", icon: ClipboardCheck, path: "/tarefas" },
-  { label: "Minha comissão", icon: Coins, path: "/minha-comissao" },
+  { group: "financeiro", label: "Minha comissão", icon: Coins, path: "/minha-comissao" },
   { label: "Balcão", icon: Store, path: "/balcao", permission: "vendas", balcao: true },
   { label: "PDV (Vendas rápidas)", icon: Zap, path: PDV_PATH, permission: "vendas", balcao: true, highlight: true },
   { label: "Vendas", icon: ShoppingBag, path: "/vendas", permission: "vendas" },
@@ -32,19 +33,19 @@ const navItems = [
   { label: "OS", icon: Wrench, path: "/ordens-servico", permission: "os" },
   { label: "Clientes", icon: UserCircle, path: "/clientes", permission: "clientes" },
   { label: "CRM", icon: MessageSquare, path: "/crm", permission: "leads" },
-  { label: "Transações", icon: ArrowUpDown, path: "/transacoes", permission: "transacoes" },
-  { label: "Relatórios", icon: FileText, path: "/relatorios", permission: "relatorios" },
+  { group: "financeiro", label: "Transações", icon: ArrowUpDown, path: "/transacoes", permission: "transacoes" },
+  { group: "financeiro", label: "Relatórios", icon: FileText, path: "/relatorios", permission: "relatorios" },
   { label: "Notas Fiscais", icon: ReceiptText, path: "/notas-fiscais", permission: "fiscal" },
   { label: "Lojas", icon: Store, path: "/lojas", permission: "lojas" },
-  { label: "Equipe", icon: Users, path: "/equipe", permission: "equipe" },
   { label: "Adiantamentos", icon: HandCoins, path: "/adiantamentos", permission: "equipe" },
-  { label: "Contas", icon: Landmark, path: "/contas", permission: "contas" },
-  { label: "Caixa", icon: PiggyBank, path: "/caixa", permission: "caixa" },
-  { label: "Meu PF", icon: Wallet, path: "/financas-pf", permission: "financas_pf" },
+  { group: "financeiro", label: "Contas", icon: Landmark, path: "/contas", permission: "contas" },
+  { group: "financeiro", label: "Caixa", icon: PiggyBank, path: "/caixa", permission: "caixa" },
+  { group: "financeiro", label: "Meu PF", icon: Wallet, path: "/financas-pf", permission: "financas_pf" },
   { label: "Auditoria", icon: Activity, path: "/auditoria", permission: "auditoria" },
-  { label: "Config.", icon: Settings, path: "/configuracoes", permission: "configuracoes" },
-  { label: "IA", icon: Brain, path: "/assistente-ia", permission: "ia" },
-  { label: "Teste Meta", icon: ShieldCheck, path: "/teste-meta", permission: "configuracoes" },
+  { group: "config", label: "Configurações", icon: Settings, path: "/configuracoes", permission: "configuracoes" },
+  { group: "config", label: "Equipe", icon: Users, path: "/equipe", permission: "equipe" },
+  { group: "config", label: "IA", icon: Brain, path: "/assistente-ia", permission: "ia" },
+  { group: "config", label: "Teste Meta", icon: ShieldCheck, path: "/teste-meta", permission: "configuracoes" },
 ];
 
 const AppLayout = ({ children }: { children: ReactNode }) => {
@@ -125,6 +126,69 @@ const AppLayout = ({ children }: { children: ReactNode }) => {
     return (item.anyOf ?? [item.permission]).some((key) => userPermissions?.[key] === true);
   });
 
+  // pastas do menu (Financeiro, Config.): lembram se estavam abertas e abrem sozinhas quando a página atual é de dentro
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => { try { return JSON.parse(localStorage.getItem("sidebar_groups_open") || "{}"); } catch { return {}; } });
+  const toggleGroup = (id: string) => setOpenGroups((g) => { const n = { ...g, [id]: !g[id] }; try { localStorage.setItem("sidebar_groups_open", JSON.stringify(n)); } catch { /* sem storage */ } return n; });
+  const GROUP_ICON: Record<string, typeof Wallet> = { financeiro: Banknote, config: Settings };
+
+  const navLink = (item: (typeof navItems)[number], variant: "desktop" | "drawer", nested = false) => {
+    const Icon = item.icon || Smartphone;
+    const active = isNavActive(location.pathname, item.path);
+    const highlight = (item as { highlight?: boolean }).highlight;
+    if (variant === "desktop") {
+      return (
+        <Link key={item.path} to={item.path}
+          className={cn(
+            "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all duration-150 active:scale-[0.98]",
+            nested && "ml-4 py-2",
+            active ? "bg-primary/10 text-primary shadow-sm font-semibold"
+              : highlight ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 ring-1 ring-amber-500/30 hover:bg-amber-500/25"
+              : "text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
+          )}>
+          <Icon className="h-4.5 w-4.5" />
+          {item.label}
+        </Link>
+      );
+    }
+    return (
+      <Link key={item.path} to={item.path} onClick={() => setMenuOpen(false)}
+        className={cn(
+          "flex items-center gap-3 px-3 py-3 h-11 rounded-lg text-sm font-medium transition-all",
+          nested && "ml-4",
+          active ? "bg-primary/10 text-primary font-semibold"
+            : highlight ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 ring-1 ring-amber-500/30"
+            : "text-muted-foreground hover:text-foreground hover:bg-muted/50 active:bg-muted"
+        )}>
+        <Icon className="h-4.5 w-4.5 shrink-0" />
+        <span className="flex-1 text-left">{item.label}</span>
+        {variant === "drawer" && <span className="text-xs text-muted-foreground/30">→</span>}
+      </Link>
+    );
+  };
+
+  const renderNav = (items: typeof filteredNavItems, variant: "desktop" | "drawer") =>
+    groupNav(items).map((node) => {
+      if (node.kind === "item") return navLink(node.item, variant);
+      const hasActive = node.children.some((c) => isNavActive(location.pathname, c.path));
+      const open = !!openGroups[node.id] || hasActive;
+      const GIcon = GROUP_ICON[node.id] ?? Wallet;
+      return (
+        <div key={`g-${node.id}`} className="space-y-1">
+          <button type="button" onClick={() => toggleGroup(node.id)} aria-expanded={open} aria-controls={`nav-group-${variant}-${node.id}`}
+            className={cn(
+              "flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 text-left text-sm font-medium transition-all duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary",
+              variant === "desktop" ? "py-2.5 hover:bg-sidebar-accent/50" : "px-3 hover:bg-muted/50",
+              hasActive ? (variant === "desktop" ? "text-sidebar-foreground" : "text-foreground") : variant === "desktop" ? "text-sidebar-foreground/60 hover:text-sidebar-foreground" : "text-muted-foreground"
+            )}>
+            <GIcon className="h-4.5 w-4.5 shrink-0" aria-hidden="true" />
+            <span className="flex-1">{GROUP_LABEL[node.id] ?? node.id}</span>
+            <ChevronDown className={cn("h-4 w-4 shrink-0 opacity-60 transition-transform motion-reduce:transition-none", open && "rotate-180")} aria-hidden="true" />
+          </button>
+          {open && <div id={`nav-group-${variant}-${node.id}`} className="space-y-1">{node.children.map((c) => navLink(c, variant, true))}</div>}
+        </div>
+      );
+    });
+
   return (
     <div className="relative flex h-[100dvh] overflow-hidden text-foreground bg-background">
       {previewingSeller && (
@@ -187,26 +251,7 @@ const AppLayout = ({ children }: { children: ReactNode }) => {
         </div>
 
         <nav className="flex-1 px-3 space-y-1 overflow-y-auto pt-2">
-          {filteredNavItems.map((item) => {
-            const Icon = item.icon || Smartphone;
-            return (
-              <Link
-                key={item.path}
-                to={item.path}
-                className={cn(
-                  "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all duration-150 active:scale-[0.98]",
-                  isNavActive(location.pathname, item.path)
-                    ? "bg-primary/10 text-primary shadow-sm font-semibold"
-                    : (item as { highlight?: boolean }).highlight
-                      ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 ring-1 ring-amber-500/30 hover:bg-amber-500/25"
-                      : "text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
-                )}
-              >
-                <Icon className="h-4.5 w-4.5" />
-                {item.label}
-              </Link>
-            );
-          })}
+          {renderNav(filteredNavItems, "desktop")}
         </nav>
 
         <div className="p-4 border-t border-sidebar-border">
@@ -400,29 +445,7 @@ const AppLayout = ({ children }: { children: ReactNode }) => {
                 </div>
                 
                 <div className="grid grid-cols-1 gap-1">
-                  {secondaryNavItems.map((item) => {
-                    const Icon = item.icon || Smartphone;
-                    const isActive = isNavActive(location.pathname, item.path);
-                    return (
-                      <Link
-                        key={item.path}
-                        to={item.path}
-                        onClick={() => setMenuOpen(false)}
-                        className={cn(
-                          "flex items-center gap-3 px-3 py-3 h-11 rounded-lg text-sm font-medium transition-all",
-                          isActive
-                            ? "bg-primary/10 text-primary font-semibold"
-                            : (item as { highlight?: boolean }).highlight
-                              ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 ring-1 ring-amber-500/30"
-                              : "text-muted-foreground hover:text-foreground hover:bg-muted/50 active:bg-muted"
-                        )}
-                      >
-                        <Icon className="h-4.5 w-4.5 shrink-0" />
-                        <span className="flex-1 text-left">{item.label}</span>
-                        <span className="text-xs text-muted-foreground/30">→</span>
-                      </Link>
-                    );
-                  })}
+                  {renderNav(secondaryNavItems, "drawer")}
                 </div>
                 
                 <div className="mt-4 pt-4 border-t border-border/50 flex flex-col gap-2">
