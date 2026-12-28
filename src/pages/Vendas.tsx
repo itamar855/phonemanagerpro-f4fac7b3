@@ -868,10 +868,10 @@ const Vendas = () => {
           variant="outline"
           size="sm"
           className="h-9 gap-1.5 text-xs border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20 shadow-sm"
-          onClick={() => navigate("/ranking")}
+          onClick={() => navigate("/metas/ranking")}
         >
           <Trophy className="h-3.5 w-3.5 text-yellow-500" />
-          Ranking & Metas
+          Ranking
         </Button>
       </div>
       <SaleApprovalsPanel onChanged={fetchData} />

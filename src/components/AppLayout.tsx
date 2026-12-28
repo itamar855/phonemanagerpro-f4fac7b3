@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   LayoutDashboard, Package, ArrowUpDown, ShoppingBag, Store, Landmark, PiggyBank,
   LogOut, Smartphone, Wrench, Users, Sun, Moon, UserCircle, FileText, Download, Brain, Settings, Activity, ChevronDown, Wallet, MessageSquare, ShieldCheck,
-  MoreHorizontal, X, KeyRound, ReceiptText, Trophy,
+  MoreHorizontal, X, KeyRound, ReceiptText,
   Target, Zap,
   Eye, ClipboardList, Coins, HandCoins, ClipboardCheck,
 } from "lucide-react";
@@ -21,7 +21,6 @@ import { balcaoIsMain, isNavActive as navActive, PDV_PATH } from "@/lib/navBalca
 
 const navItems = [
   { label: "Dashboard", icon: LayoutDashboard, path: "/", permission: "dashboard" },
-  { label: "Ranking & Metas", icon: Trophy, path: "/ranking" },
   { label: "Performance (EAP)", icon: Target, path: "/metas" },
   { label: "Tarefas", icon: ClipboardCheck, path: "/tarefas" },
   { label: "Minha comissão", icon: Coins, path: "/minha-comissao" },
