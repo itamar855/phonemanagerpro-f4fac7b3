@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, expect, it, vi } from "vitest";
 import {
-  buildFinalNotes, computeSaleTotals, editBlocksPriceDrop, editSalePriceBeforeDiscount, tradeInEvaluationProblem, computeSettlement, registerPhoneSale, tradeInCapacity, tradeInDetailLine, tradeInDevicesOf, tradeInExtraColumns, validateSale,
+  buildFinalNotes, computeSaleTotals, editBlocksPriceDrop, editSalePriceBeforeDiscount, tradeInEvaluationProblem, tradeInNeedsApproval, computeSettlement, registerPhoneSale, tradeInCapacity, tradeInDetailLine, tradeInDevicesOf, tradeInExtraColumns, validateSale,
   type CheckoutDeps, type PhoneSaleForm, type SaleProduct,
 } from "./phoneSaleCheckout";
 
@@ -337,11 +337,15 @@ describe("edição de venda e troca avaliada", () => {
     expect(tradeInEvaluationProblem(avaliada, "vendedor")).toBeNull();
     expect(tradeInEvaluationProblem(baseForm(), "vendedor")).toBeNull();
   });
-  it("pagar menos que o simulador é livre; acima do teto só gerência", () => {
+  it("pagar menos que o simulador é livre; acima do teto o vendedor não é barrado, a venda vai para aprovação", () => {
     const acima = baseForm({ has_trade_in: true, trade_in_devices: [{ name: "X", value: "5300", evaluation_id: "ev1", offer_max: 5200 }] });
-    expect(tradeInEvaluationProblem(acima, "vendedor")).toMatch(/teto da avaliação/);
+    expect(tradeInEvaluationProblem(acima, "vendedor")).toBeNull();
     expect(tradeInEvaluationProblem(acima, "admin")).toBeNull();
+    expect(tradeInNeedsApproval(tradeInDevicesOf(acima), "vendedor")).toBe(true);
+    expect(tradeInNeedsApproval(tradeInDevicesOf(acima), "admin")).toBe(false);
+    expect(tradeInNeedsApproval(tradeInDevicesOf(acima), "gerente")).toBe(false);
     const igual = baseForm({ has_trade_in: true, trade_in_devices: [{ name: "X", value: "5200", evaluation_id: "ev1", offer_max: 5200 }] });
     expect(tradeInEvaluationProblem(igual, "vendedor")).toBeNull();
+    expect(tradeInNeedsApproval(tradeInDevicesOf(igual), "vendedor")).toBe(false);
   });
 });

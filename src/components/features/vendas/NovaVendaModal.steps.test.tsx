@@ -88,7 +88,7 @@ describe("venda em passos", () => {
     expect(input.disabled).toBe(false);
   });
 
-  it("vendedor paga menos que o simulador sem problema, mas não passa do teto", () => {
+  it("vendedor paga menos que o simulador sem problema, e acima do teto não trava: vai para aprovação", () => {
     render(<Harness />);
     fireEvent.click(screen.getByRole("button", { name: /Continuar/ }));
     fireEvent.click(screen.getByText("escolher-aparelho"));
@@ -99,8 +99,10 @@ describe("venda em passos", () => {
     fireEvent.change(input(), { target: { value: "250" } });
     expect((screen.getByRole("button", { name: /Continuar/ }) as HTMLButtonElement).disabled).toBe(false);
     fireEvent.change(input(), { target: { value: "600" } });
-    expect((screen.getByRole("button", { name: /Continuar/ }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText(/não pode passar do teto da avaliação/)).toBeTruthy();
+    // acima do teto não trava: a venda segue e vai para a aprovação do dono ou admin
+    expect((screen.getByRole("button", { name: /Continuar/ }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.queryByText(/não pode passar do teto da avaliação/)).toBeNull();
+    expect(screen.getByText(/vai para a aprovação do dono ou admin/)).toBeTruthy();
   });
 
   it("Enter num campo não grava a venda antes do último passo", () => {

@@ -15,7 +15,7 @@ import { COST_REQUIRED_MESSAGE, isCostMissing } from "@/lib/saleCost";
 import { useCardRates, useCashFee } from "@/hooks/features/commission/useCommission";
 import { newSaleTierText } from "@/lib/commissionTiers";
 import { createPendingCashEntry } from "@/lib/services/salesService";
-import { computeSaleTotals, registerPhoneSale, tradeInEvaluationProblem, validateSale, type PhoneSaleForm } from "@/lib/services/phoneSaleCheckout";
+import { computeSaleTotals, registerPhoneSale, tradeInDevicesOf, tradeInEvaluationProblem, tradeInNeedsApproval, validateSale, type PhoneSaleForm } from "@/lib/services/phoneSaleCheckout";
 import { saleTradeBrand, type TradeInHandoff } from "@/lib/tradeinHandoff";
 import { triggerWebhook } from "@/utils/webhookSender";
 import { logAction } from "@/utils/auditLogger";
@@ -82,7 +82,7 @@ export function SaleStep({ vendas, customerId, tradeIn, onDone }: Props) {
     if (problem) { toast.error(problem); return; }
     const evalProblem = tradeInEvaluationProblem(form, userRole);
     if (evalProblem) { toast.error(evalProblem); return; }
-    const floor = floorDecision(userRole, Number(selectedProduct.sale_price) || 0, t.salePriceAfterDiscount, !!cashFee);
+    const floor = floorDecision(userRole, Number(selectedProduct.sale_price) || 0, t.salePriceAfterDiscount, !!cashFee) || (tradeInNeedsApproval(tradeInDevicesOf(form), userRole) ? "analise" as const : null);
     if (floor === "analise") {
       if (isCostMissing(selectedProduct as any)) { toast.error(COST_REQUIRED_MESSAGE); return; }
       isSubmitting.current = true; setLoading(true);

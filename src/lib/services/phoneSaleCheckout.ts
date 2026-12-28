@@ -135,18 +135,24 @@ export function tradeInNeedsEvaluation(_role?: string | null): boolean {
   return true;
 }
 
+/** Aparelho da troca em que o valor combinado passa do teto da avaliação do simulador (ou undefined). */
+export function tradeInAboveCeiling(devices: Pick<TradeInDeviceInput, "value" | "offer_max">[]): Pick<TradeInDeviceInput, "value" | "offer_max"> | undefined {
+  return devices.find((d) => Number(d.offer_max) > 0 && (parseFloat(String(d.value)) || 0) > Number(d.offer_max) + 0.005);
+}
+
+/** Vendedor que paga na troca MAIS que o teto da avaliação não é barrado: a venda vai para a aprovação de quem decide. */
+export function tradeInNeedsApproval(devices: Pick<TradeInDeviceInput, "value" | "offer_max">[], role: string | null | undefined): boolean {
+  return !isManagerRole(role) && !!tradeInAboveCeiling(devices);
+}
+
 /**
- * Valida a troca: sem avaliação não fecha; pagar MENOS que o simulador é livre;
- * pagar MAIS que o teto da avaliação só dono/admin/gerente podem (vendedor precisa de quem decide).
+ * Valida a troca: sem avaliação não fecha. Pagar menos que o simulador é livre; pagar MAIS que o teto
+ * só dono/admin/gerente fecham direto, e a venda do vendedor segue como pedido de aprovação (ver tradeInNeedsApproval).
  */
-export function tradeInEvaluationProblem(form: PhoneSaleForm, role: string | null | undefined): string | null {
+export function tradeInEvaluationProblem(form: PhoneSaleForm, _role?: string | null): string | null {
   const devices = tradeInDevicesOf(form);
   if (devices.some((d) => !d.evaluation_id)) {
     return "Avalie o aparelho da troca no simulador antes de fechar. O valor da troca parte da avaliação.";
-  }
-  if (!isManagerRole(role)) {
-    const above = devices.find((d) => Number(d.offer_max) > 0 && (parseFloat(String(d.value)) || 0) > Number(d.offer_max) + 0.005);
-    if (above) return `O valor da troca não pode passar do teto da avaliação (${Number(above.offer_max).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}). Pague menos ou peça a um gerente.`;
   }
   return null;
 }
