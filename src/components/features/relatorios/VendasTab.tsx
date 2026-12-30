@@ -128,7 +128,7 @@ export const VendasTab: React.FC<VendasTabProps> = ({
                 <thead>
                   <tr className="border-b border-border text-muted-foreground">
                     {["Data", "Produto", "Marca", "Cliente", "Valor", "Lucro", "Margem", "Nota"].map((h) => (
-                      <th key={h} className={`text-left py-2 px-2 font-medium whitespace-nowrap${MOBILE_HIDDEN_COLS.has(h) ? " hidden sm:table-cell" : ""}`}>
+                      <th key={h} className={`text-left py-2 px-1 sm:px-2 font-medium whitespace-nowrap${MOBILE_HIDDEN_COLS.has(h) ? " hidden sm:table-cell" : ""}`}>
                         {h}
                       </th>
                     ))}
@@ -137,16 +137,16 @@ export const VendasTab: React.FC<VendasTabProps> = ({
                 <tbody>
                   {salesDetail.map((r, i) => (
                     <tr key={i} className="border-b border-border/30 hover:bg-muted/30">
-                      <td className="py-2 px-2 whitespace-nowrap">{r.data}</td>
-                      <td className="py-2 px-1.5 sm:px-2 font-medium">{r.produto}</td>
+                      <td className="py-2 px-1 sm:px-2 whitespace-nowrap">{r.data}</td>
+                      <td className="py-2 px-1 sm:px-2 font-medium">{r.produto}</td>
                       <td className="hidden sm:table-cell py-2 px-2">{r.marca}</td>
                       <td className="hidden sm:table-cell py-2 px-2">{r.cliente}</td>
-                      <td className="py-2 px-2 text-primary font-bold whitespace-nowrap">
+                      <td className="py-2 px-1 sm:px-2 text-primary font-bold whitespace-nowrap">
                         {formatCurrency(r.valor)}
                       </td>
                       <td
                         className={
-                          "py-2 px-2 font-bold whitespace-nowrap " +
+                          "py-2 px-1 sm:px-2 font-bold whitespace-nowrap " +
                           (r.lucro >= 0 ? "text-primary" : "text-destructive")
                         }
                       >
