@@ -75,10 +75,10 @@ export const OsTab: React.FC<OsTabProps> = ({
 
       {/* Filtros específicos de OS */}
       <div className="flex flex-wrap items-center gap-2.5 p-3 rounded-xl border border-border/60 bg-muted/20">
-        <div className="space-y-1">
+        <div className="space-y-1 w-full sm:w-auto">
           <Label className="text-[11px] text-muted-foreground uppercase font-semibold">Técnico</Label>
           <Select value={osFilterTechId} onValueChange={setOsFilterTechId}>
-            <SelectTrigger className="h-8 w-[160px] text-xs bg-card">
+            <SelectTrigger className="h-10 w-full text-xs bg-card sm:h-8 sm:w-[160px]">
               <SelectValue placeholder="Todos os técnicos" />
             </SelectTrigger>
             <SelectContent>
@@ -93,10 +93,10 @@ export const OsTab: React.FC<OsTabProps> = ({
           </Select>
         </div>
 
-        <div className="space-y-1">
+        <div className="space-y-1 w-full sm:w-auto">
           <Label className="text-[11px] text-muted-foreground uppercase font-semibold">Status</Label>
           <Select value={osFilterStatus} onValueChange={setOsFilterStatus}>
-            <SelectTrigger className="h-8 w-[150px] text-xs bg-card">
+            <SelectTrigger className="h-10 w-full text-xs bg-card sm:h-8 sm:w-[150px]">
               <SelectValue placeholder="Todos os status" />
             </SelectTrigger>
             <SelectContent>
@@ -110,10 +110,10 @@ export const OsTab: React.FC<OsTabProps> = ({
           </Select>
         </div>
 
-        <div className="space-y-1">
+        <div className="space-y-1 w-full sm:w-auto">
           <Label className="text-[11px] text-muted-foreground uppercase font-semibold">Critério da Data</Label>
           <Select value={osDateMode} onValueChange={(v: any) => setOsDateMode(v)}>
-            <SelectTrigger className="h-8 w-[180px] text-xs bg-card">
+            <SelectTrigger className="h-10 w-full text-xs bg-card sm:h-8 sm:w-[180px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -231,7 +231,7 @@ export const OsTab: React.FC<OsTabProps> = ({
                         {t.entregues} / {t.total} concluídas
                       </Badge>
                     </div>
-                    <div className="grid grid-cols-3 gap-2 text-xs pt-1 border-t border-border/30">
+                    <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-border/30 sm:grid-cols-3">
                       <div>
                         <p className="text-[10px] text-muted-foreground">Receita</p>
                         <p className="font-bold text-primary">{formatCurrency(t.receita)}</p>
