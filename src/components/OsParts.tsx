@@ -320,7 +320,7 @@ export function OsParts({ orderId, storeId, readonly = false, onChargeTotalChang
         } as any);
       }
 
-      await supabase.from("transactions").insert({
+      const { error: txInsErr } = await supabase.from("transactions").insert({
         type: "expense_pj",
         amount: costPrice,
         net_amount: costPrice,
@@ -332,8 +332,9 @@ export function OsParts({ orderId, storeId, readonly = false, onChargeTotalChang
         store_id: storeId,
         created_by: user.id,
         receipt_url: receiptUrl || null,
-        reference_id: orderId,
+        metadata: { source: "os_part_purchase", service_order_id: orderId },
       } as any);
+      if (txInsErr) throw txInsErr;
 
       toast.success("Peça cadastrada no estoque, vinculada à OS e lançada no caixa!");
       setNewPart({ name: "", brand: "", model: "", cost_price: "", sale_price: "", supplier_id: "", receipt: null, orderReceipt: null });
@@ -368,20 +369,53 @@ export function OsParts({ orderId, storeId, readonly = false, onChargeTotalChang
       if (itemToRemove && storeId) {
         const prodName = itemToRemove.products?.name || "";
         if (prodName) {
-          const descSearch = `Compra de Peça Avulsa (%): ${prodName.trim()}%`;
-          await supabase
-            .from("cash_entries" as any)
-            .delete()
-            .eq("store_id", storeId)
-            .like("description", descSearch)
-            .eq("type", "saida");
+          // Só desta OS (reference_id), com curingas do LIKE escapados, e UM lançamento (o mais recente):
+          // nunca apaga compras da mesma peça em outras OS nem caixa já fechado.
+          const escaped = prodName.trim().replace(/[\\%_]/g, (c) => `\\${c}`);
+          const descSearch = `Compra de Peça Avulsa (%): ${escaped}%`;
+          const { data: osRow } = await supabase.from("service_orders").select("order_number").eq("id", orderId).maybeSingle();
+          const txDescSearch = osRow?.order_number
+            ? `Compra de Peça Avulsa (OS #${osRow.order_number}): ${escaped}%`
+            : descSearch;
 
-          await supabase
-            .from("transactions")
-            .delete()
+          const { data: cashRows, error: cashSelErr } = await supabase
+            .from("cash_entries" as any)
+            .select("id, cash_register_id")
             .eq("store_id", storeId)
+            .eq("reference_id", orderId)
+            .eq("type", "saida")
             .like("description", descSearch)
-            .eq("type", "expense_pj");
+            .order("created_at", { ascending: false })
+            .limit(1);
+          if (cashSelErr) throw cashSelErr;
+          const cashRow = (cashRows as any[] | null)?.[0];
+          if (cashRow) {
+            const { data: reg } = await supabase
+              .from("cash_registers" as any)
+              .select("status")
+              .eq("id", cashRow.cash_register_id)
+              .maybeSingle();
+            if ((reg as any)?.status === "open") {
+              const { error: delCashErr } = await supabase.from("cash_entries" as any).delete().eq("id", cashRow.id);
+              if (delCashErr) throw delCashErr;
+            } else {
+              toast.warning("A compra da peça está em um caixa já fechado e foi mantida no caixa. Ajuste pelo Financeiro se precisar.");
+            }
+          }
+
+          const { data: txRows, error: txSelErr } = await supabase
+            .from("transactions")
+            .select("id")
+            .eq("store_id", storeId)
+            .eq("type", "expense_pj")
+            .like("description", txDescSearch)
+            .order("created_at", { ascending: false })
+            .limit(1);
+          if (txSelErr) throw txSelErr;
+          if (txRows && txRows.length > 0) {
+            const { error: delTxErr } = await supabase.from("transactions").delete().eq("id", txRows[0].id);
+            if (delTxErr) throw delTxErr;
+          }
         }
       }
 

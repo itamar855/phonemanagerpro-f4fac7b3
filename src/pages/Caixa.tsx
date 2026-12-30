@@ -417,11 +417,17 @@ const Caixa = () => {
           reference_id: o.id,
         };
 
-        // Um único insert por OS: ou entram todas as formas de pagamento, ou nenhuma (sem caixa pela metade).
+        // Uma única inserção por OS: ou entram todas as linhas do pagamento ou nenhuma.
         const rows: any[] = [];
         if (cash === 0 && card === 0 && pix === 0 && other === 0) {
           const method = o.payment_method || "dinheiro";
-          rows.push({ ...basePayload, payment_method: method, amount, description: desc, confirmed: confirmed || method === "dinheiro" });
+          rows.push({
+            ...basePayload,
+            payment_method: method,
+            amount,
+            description: desc,
+            confirmed: confirmed || method === "dinheiro",
+          });
         } else {
           if (cash > 0) rows.push({ ...basePayload, payment_method: "dinheiro", amount: cash, description: desc, confirmed: true });
           if (card > 0) rows.push({ ...basePayload, payment_method: "cartao_credito", amount: card, description: desc });
@@ -430,7 +436,7 @@ const Caixa = () => {
         }
         const { error: reconcileError } = await supabase.from("cash_entries" as any).insert(rows);
         if (reconcileError) {
-          console.error(`Falha ao lançar a OS #${o.order_number} no caixa:`, reconcileError);
+          console.error("Falha ao lançar a OS no caixa", o.order_number, reconcileError);
           toast.error(`Não foi possível lançar a OS #${o.order_number} no caixa: ${reconcileError.message}`);
           continue;
         }
@@ -693,8 +699,8 @@ const Caixa = () => {
 
   const handleEntry = async () => {
     if (!currentRegister || !user) return;
-    const entryAmount = parseFloat(entryForm.amount);
-    if (!Number.isFinite(entryAmount) || entryAmount <= 0) {
+    const entryAmount = parseFloat(entryForm.amount) || 0;
+    if (entryAmount <= 0) {
       toast.error("Informe um valor maior que zero.");
       return;
     }
@@ -706,12 +712,12 @@ const Caixa = () => {
       confirmed: false, created_by: user.id,
     });
     if (entryError) {
-      toast.error("Erro ao registrar o lançamento: " + entryError.message);
+      toast.error("Não foi possível registrar o lançamento: " + entryError.message);
       setLoading(false);
       return;
     }
 
-    const { error: entryTxError } = await supabase.from("transactions").insert({
+    const { error: txError } = await supabase.from("transactions").insert({
       type: entryForm.type === "entrada" ? "income" : "expense_pj",
       amount: entryAmount,
       net_amount: entryAmount,
@@ -723,8 +729,8 @@ const Caixa = () => {
       reconciled: false
     });
     setEntryDialog(false);
-    if (entryTxError) {
-      toast.warning("Entrou no caixa, mas não foi para o Financeiro: " + entryTxError.message);
+    if (txError) {
+      toast.warning("Lançamento no caixa registrado, mas não foi para o financeiro: " + txError.message);
     } else {
       toast.success("Lançamento registrado!");
     }
@@ -1063,7 +1069,7 @@ const Caixa = () => {
     const deletedEntry = entries.find((e) => e.id === id) || null;
     const { error: deleteError } = await supabase.from("cash_entries" as any).delete().eq("id", id);
     if (deleteError) {
-      toast.error("Erro ao apagar o lançamento: " + deleteError.message);
+      toast.error("Não foi possível apagar o lançamento: " + deleteError.message);
       setLoading(false);
       return;
     }
@@ -1092,7 +1098,7 @@ const Caixa = () => {
     setLoading(true);
     const { error: unconfirmError } = await supabase.from("cash_entries" as any).update({ confirmed: false, receipt_url: null }).eq("id", id);
     if (unconfirmError) {
-      toast.error("Erro ao desconfirmar: " + unconfirmError.message);
+      toast.error("Não foi possível desconfirmar: " + unconfirmError.message);
       setLoading(false);
       return;
     }
@@ -1125,7 +1131,7 @@ const Caixa = () => {
     setLoading(true);
     const { error: reopenError } = await supabase.from("cash_registers" as any).update({ status: "open", closed_at: null }).eq("id", id);
     if (reopenError) {
-      toast.error("Erro ao reabrir o caixa: " + reopenError.message);
+      toast.error("Não foi possível reabrir o caixa: " + reopenError.message);
       setLoading(false);
       return;
     }

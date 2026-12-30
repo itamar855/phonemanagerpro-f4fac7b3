@@ -833,15 +833,18 @@ const OrdensServico = () => {
             : { data: [] as any[] };
           const regStatusMap = new Map<string, string>(((regsData as any[]) || []).map((r) => [r.id, r.status]));
 
-          const openEntryIds = activeEntries
-            .filter((e) => regStatusMap.get(e.cash_register_id) === "open")
-            .map((e) => e.id);
+          const openEntries = activeEntries.filter((e) => regStatusMap.get(e.cash_register_id) === "open");
+          const openEntryIds = openEntries.map((e) => e.id);
+          const openTotal = openEntries.reduce((sum, e) => sum + Number(e.amount || 0), 0);
           const closedEntries = activeEntries.filter((e) => regStatusMap.get(e.cash_register_id) !== "open");
 
           // 1. Entradas em caixa AINDA ABERTO: remove na origem (mesmo turno)
           if (openEntryIds.length > 0) {
             const { error: openDelError } = await supabase.from("cash_entries" as any).delete().in("id", openEntryIds);
-            if (openDelError) toast.error("Não foi possível estornar o caixa aberto: " + openDelError.message);
+            if (openDelError) {
+              toast.error("Não foi possível estornar o lançamento do caixa aberto: " + openDelError.message);
+              return;
+            }
             if (activeTxs && activeTxs.length > 0 && closedEntries.length === 0) {
               const { error: txDelError } = await supabase.from("transactions").delete().in("id", activeTxs.map((t: any) => t.id));
               if (txDelError) toast.error("Não foi possível estornar o Financeiro: " + txDelError.message);
@@ -852,24 +855,26 @@ const OrdensServico = () => {
           // 2. Entradas em caixa JÁ FECHADO: preserva o caixa fechado intacto e estorna contabilmente
           if (closedEntries.length > 0) {
             const closedTotal = closedEntries.reduce((sum, e) => sum + Number(e.amount || 0), 0);
-            // Receitas da OS continuam no Financeiro (parte do pagamento está em caixa fechado): o estorno contábil
-            // precisa cobrir TODAS elas, inclusive a parte que já saiu do caixa aberto; senão sobra receita.
-            const incomeTotal = (activeTxs || []).reduce((sum: number, t: any) => sum + Number(t.amount || 0), 0);
-            const estornoTotal = incomeTotal > 0 ? incomeTotal : closedTotal;
+            // Pagamento dividido entre caixa aberto (já removido) e caixa fechado: a receita no Financeiro
+            // continua inteira, então o estorno contábil cobre as duas partes.
+            const accountingTotal = closedTotal + openTotal;
             const estornoDesc = `Estorno OS #${targetOs.order_number} (${newStatus === "cancelled" ? "Cancelada" : "Reaberta"}): ${reason || "Ajuste"}`;
 
             const { error: estornoError } = await supabase.from("transactions").insert({
               type: "expense_pj",
               category: "Estorno OS",
-              amount: estornoTotal,
-              net_amount: estornoTotal,
+              amount: accountingTotal,
+              net_amount: accountingTotal,
               description: estornoDesc,
               store_id: targetOs.store_id,
               created_by: user.id,
               expected_settlement_date: new Date().toISOString(),
               reconciled: true,
             });
-            if (estornoError) toast.error("Não foi possível registrar o estorno no Financeiro: " + estornoError.message);
+            if (estornoError) {
+              toast.error("Não foi possível registrar o estorno no Financeiro: " + estornoError.message);
+              return;
+            }
 
             const refundPhysical = window.confirm(
               `O pagamento original da OS #${targetOs.order_number} (${formatCurrency(closedTotal)}) pertence a um caixa JÁ FECHADO (preservado para auditoria).\n\nHouve devolução física desse valor saindo do caixa ABERTO de hoje?`
@@ -894,8 +899,11 @@ const OrdensServico = () => {
                   confirmed: true,
                   created_by: user.id,
                 } as any);
-                if (refundError) toast.error("Não foi possível lançar a saída de estorno no caixa: " + refundError.message);
-                toast.info(`Saída de estorno (${formatCurrency(closedTotal)}) registrada no caixa aberto atual.`);
+                if (refundError) {
+                  toast.error("Estorno contábil feito, mas a saída no caixa falhou: " + refundError.message);
+                } else {
+                  toast.info(`Saída de estorno (${formatCurrency(closedTotal)}) registrada no caixa aberto atual.`);
+                }
               } else {
                 toast.warning("Estorno contábil registrado no DRE, mas não há caixa aberto agora para lançar saída física da gaveta.");
               }

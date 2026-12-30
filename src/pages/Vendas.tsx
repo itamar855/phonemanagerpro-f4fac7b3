@@ -600,7 +600,8 @@ const Vendas = () => {
       if (editForm.has_trade_in && editForm.trade_in_device_name && tradeInVal > 0) {
         // Check if there's already a trade-in product linked to this sale
         if (editSale.trade_in_product_id) {
-          // Update existing trade-in product (só se ainda está em estoque: aparelho de troca já vendido não volta)
+          // Update existing trade-in product
+          // Não muda o status: se o aparelho de troca já foi revendido, ele continua vendido.
           const { error: tipUpdError } = await supabase.from("products").update({
             name: editForm.trade_in_device_name,
             brand: editForm.trade_in_device_brand || null,
@@ -608,7 +609,7 @@ const Vendas = () => {
             imei: editForm.trade_in_device_imei || null,
             cost_price: tradeInVal,
             original_cost_price: tradeInVal,
-          } as any).eq("id", editSale.trade_in_product_id).eq("status", "in_stock");
+          } as any).eq("id", editSale.trade_in_product_id);
           if (tipUpdError) throw tipUpdError;
         } else {
           // Create new trade-in product in stock
@@ -647,19 +648,30 @@ const Vendas = () => {
 
       // 3. Update associated transactions
       const desc = `Venda: ${(editForm.product_name || product?.name) ?? "Aparelho"}${editForm.customer_name ? ` → ${editForm.customer_name}` : ""}`;
-      // Só as transações DESTA venda (o aparelho pode ter outra venda antiga); vendas legadas sem sale_id também entram.
-      const { error: txUpdError } = await supabase
+      // Atualiza só a transação desta venda (sale_id). Vendas antigas sem sale_id caem no filtro por
+      // aparelho, mas apenas nas transações que ainda não pertencem a nenhuma venda.
+      const txPatch = {
+        amount: salePriceAfterDiscount,
+        net_amount: salePriceAfterDiscount,
+        description: desc,
+        ...(retroIso ? { created_at: retroIso } : {}),
+      };
+      const { data: updatedTx, error: txUpdError } = await supabase
         .from("transactions")
-        .update({
-          amount: salePriceAfterDiscount,
-          net_amount: salePriceAfterDiscount,
-          description: desc,
-          ...(retroIso ? { created_at: retroIso } : {}),
-        })
-        .eq("product_id", editSale.product_id)
+        .update(txPatch)
+        .eq("sale_id", editSale.id)
         .eq("type", "sale")
-        .or(`sale_id.eq.${editSale.id},sale_id.is.null`);
+        .select("id");
       if (txUpdError) throw txUpdError;
+      if (!updatedTx || updatedTx.length === 0) {
+        const { error: legacyTxError } = await supabase
+          .from("transactions")
+          .update(txPatch)
+          .eq("product_id", editSale.product_id)
+          .eq("type", "sale")
+          .is("sale_id", null);
+        if (legacyTxError) throw legacyTxError;
+      }
 
       // Log action with changes details for the Audit Trail
       const oldVal = {
