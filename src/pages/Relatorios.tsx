@@ -67,7 +67,9 @@ import {
 const Relatorios = () => {
   const { user, userRole, userPermissions, activeStoreId } = useAuth();
   const isAdmin = userRole === "admin";
-  const canSettleCommissions = isAdmin || userPermissions?.gerenciar_financeiro === true;
+  // Mesma regra do banco (settle_commissions): admin, dono, ou gerente com a permissão financeira.
+  const canSettleCommissions =
+    isAdmin || userRole === "dono" || (userRole === "gerente" && userPermissions?.gerenciar_financeiro === true);
   const [tab, setTab] = useState("dre");
   const [stores, setStores] = useState<any[]>([]);
   const [profiles, setProfiles] = useState<any[]>([]);
