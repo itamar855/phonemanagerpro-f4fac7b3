@@ -474,11 +474,11 @@ export const ComissoesTab: React.FC<ComissoesTabProps> = ({
                           )}
                         </td>
                         <td className="py-2 px-1 sm:px-2">
-                          <div className="grid w-fit grid-cols-2 gap-1 sm:flex sm:flex-wrap sm:items-center">
+                          <div className="grid w-fit grid-cols-2 gap-0.5 sm:gap-1 sm:flex sm:flex-wrap sm:items-center">
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="h-9 w-9 p-0 sm:h-7 sm:w-auto sm:px-2 text-[11px] gap-1 text-muted-foreground hover:text-foreground"
+                              className="h-8 w-8 p-0 sm:h-7 sm:w-auto sm:px-2 text-[11px] gap-1 text-muted-foreground hover:text-foreground"
                               onClick={async () => {
                                 setViewingSettlement(s);
                                 setLoadingItems(true);
@@ -499,7 +499,7 @@ export const ComissoesTab: React.FC<ComissoesTabProps> = ({
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                className="h-9 w-9 p-0 sm:h-7 sm:w-auto sm:px-2 text-[11px] gap-1 text-emerald-500 hover:text-emerald-600 hover:bg-emerald-500/10 cursor-pointer"
+                                className="h-8 w-8 p-0 sm:h-7 sm:w-auto sm:px-2 text-[11px] gap-1 text-emerald-500 hover:text-emerald-600 hover:bg-emerald-500/10 cursor-pointer"
                                 onClick={(e) => openComprovante(s.receipt_url, e)}
                                 title="Ver comprovante anexado"
                               >
@@ -510,7 +510,7 @@ export const ComissoesTab: React.FC<ComissoesTabProps> = ({
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                className="h-9 w-9 p-0 sm:h-7 sm:w-auto sm:px-2 text-[11px] gap-1 text-primary hover:text-primary hover:bg-primary/10"
+                                className="h-8 w-8 p-0 sm:h-7 sm:w-auto sm:px-2 text-[11px] gap-1 text-primary hover:text-primary hover:bg-primary/10"
                                 onClick={async () => {
                                   try {
                                     const items = await fetchSettlementItems(s.id);
@@ -537,7 +537,7 @@ export const ComissoesTab: React.FC<ComissoesTabProps> = ({
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                className="h-9 w-9 p-0 sm:h-7 sm:w-auto sm:px-2 text-[11px] gap-1 text-destructive hover:text-destructive hover:bg-destructive/10 cursor-pointer"
+                                className="h-8 w-8 p-0 sm:h-7 sm:w-auto sm:px-2 text-[11px] gap-1 text-destructive hover:text-destructive hover:bg-destructive/10 cursor-pointer"
                                 onClick={() => handleOpenCancelModal(s)}
                                 title="Anular esta liquidação e estornar o lançamento financeiro"
                               >
