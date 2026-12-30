@@ -31,7 +31,7 @@ export interface OsTabProps {
 }
 
 // Colunas escondidas no celular (a tabela inteira aparece de sm para cima).
-const MOBILE_HIDDEN_COLS = new Set(["Serviço", "Técnico", "Entrada", "Entrega"]);
+const MOBILE_HIDDEN_COLS = new Set(["Aparelho", "Serviço", "Técnico", "Entrada", "Entrega"]);
 
 export const OsTab: React.FC<OsTabProps> = ({
   filterProps,
@@ -318,8 +318,13 @@ export const OsTab: React.FC<OsTabProps> = ({
                       <td className="py-2 px-1 sm:px-2 whitespace-nowrap font-mono font-bold text-foreground">
                         #{o.order_number ?? "-"}
                       </td>
-                      <td className="py-2 px-1 sm:px-2">{o.customer_name}</td>
-                      <td className="py-2 px-1 sm:px-2 sm:whitespace-nowrap">
+                      <td className="py-2 px-1 sm:px-2">
+                        {o.customer_name}
+                        <div className="sm:hidden text-[10px] text-muted-foreground">
+                          {o.device_brand} {o.device_model}
+                        </div>
+                      </td>
+                      <td className="hidden sm:table-cell py-2 px-1 sm:px-2 sm:whitespace-nowrap">
                         {o.device_brand} {o.device_model}
                       </td>
                       <td className="hidden sm:table-cell py-2 px-1 sm:px-2">{o.requested_service}</td>

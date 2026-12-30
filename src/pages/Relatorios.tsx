@@ -2,6 +2,7 @@ import { osExecutorId } from "@/lib/osExecutor";
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { sameRows } from "@/lib/sameRows";
 import { commissionOwner } from "@/lib/commissionTiers";
+import { prettyDescription } from "@/lib/prettyDescription";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/contexts/AuthContext";
@@ -642,7 +643,7 @@ const Relatorios = () => {
       return {
         _raw: t,
         data: new Date(t.created_at).toLocaleDateString("pt-BR"),
-        descricao: t.description || t.category || "Sem descrição",
+        descricao: prettyDescription(t.description || t.category || "Sem descrição"),
         categoria: t.category || "Outros",
         tipo: tipoLabel,
         isEntrada,
