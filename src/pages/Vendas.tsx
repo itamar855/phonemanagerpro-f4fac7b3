@@ -600,19 +600,19 @@ const Vendas = () => {
       if (editForm.has_trade_in && editForm.trade_in_device_name && tradeInVal > 0) {
         // Check if there's already a trade-in product linked to this sale
         if (editSale.trade_in_product_id) {
-          // Update existing trade-in product
-          await supabase.from("products").update({
+          // Update existing trade-in product (só se ainda está em estoque: aparelho de troca já vendido não volta)
+          const { error: tipUpdError } = await supabase.from("products").update({
             name: editForm.trade_in_device_name,
             brand: editForm.trade_in_device_brand || null,
             model: editForm.trade_in_device_model || "N/A",
             imei: editForm.trade_in_device_imei || null,
             cost_price: tradeInVal,
             original_cost_price: tradeInVal,
-            status: "in_stock",
-          } as any).eq("id", editSale.trade_in_product_id);
+          } as any).eq("id", editSale.trade_in_product_id).eq("status", "in_stock");
+          if (tipUpdError) throw tipUpdError;
         } else {
           // Create new trade-in product in stock
-          const { data: tipData } = await supabase.from("products").insert({
+          const { data: tipData, error: tipInsError } = await supabase.from("products").insert({
             name: editForm.trade_in_device_name,
             brand: editForm.trade_in_device_brand || null,
             model: editForm.trade_in_device_model || "N/A",
@@ -623,16 +623,18 @@ const Vendas = () => {
             created_by: user!.id,
             status: "in_stock",
           } as any).select("id").single();
+          if (tipInsError) throw tipInsError;
           // Link the new trade-in product to the sale
           if (tipData) {
-            await supabase.from("sales").update({ trade_in_product_id: tipData.id }).eq("id", editSale.id);
+            const { error: tipLinkError } = await supabase.from("sales").update({ trade_in_product_id: tipData.id }).eq("id", editSale.id);
+            if (tipLinkError) throw tipLinkError;
           }
         }
       }
 
       // 2. Update product details (sale_price, name, cost_price, imei) in database
       const productCostVal = parseFloat(editForm.product_cost) || 0;
-      await supabase
+      const { error: prodUpdError } = await supabase
          .from("products")
          .update({ 
            sale_price: salePriceAfterDiscount,
@@ -641,10 +643,12 @@ const Vendas = () => {
            imei: editForm.product_imei || product?.imei
          })
          .eq("id", editSale.product_id);
+      if (prodUpdError) throw prodUpdError;
 
       // 3. Update associated transactions
       const desc = `Venda: ${(editForm.product_name || product?.name) ?? "Aparelho"}${editForm.customer_name ? ` → ${editForm.customer_name}` : ""}`;
-      await supabase
+      // Só as transações DESTA venda (o aparelho pode ter outra venda antiga); vendas legadas sem sale_id também entram.
+      const { error: txUpdError } = await supabase
         .from("transactions")
         .update({
           amount: salePriceAfterDiscount,
@@ -653,7 +657,9 @@ const Vendas = () => {
           ...(retroIso ? { created_at: retroIso } : {}),
         })
         .eq("product_id", editSale.product_id)
-        .eq("type", "sale");
+        .eq("type", "sale")
+        .or(`sale_id.eq.${editSale.id},sale_id.is.null`);
+      if (txUpdError) throw txUpdError;
 
       // Log action with changes details for the Audit Trail
       const oldVal = {

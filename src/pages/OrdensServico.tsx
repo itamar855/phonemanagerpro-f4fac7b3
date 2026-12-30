@@ -840,9 +840,11 @@ const OrdensServico = () => {
 
           // 1. Entradas em caixa AINDA ABERTO: remove na origem (mesmo turno)
           if (openEntryIds.length > 0) {
-            await supabase.from("cash_entries" as any).delete().in("id", openEntryIds);
+            const { error: openDelError } = await supabase.from("cash_entries" as any).delete().in("id", openEntryIds);
+            if (openDelError) toast.error("Não foi possível estornar o caixa aberto: " + openDelError.message);
             if (activeTxs && activeTxs.length > 0 && closedEntries.length === 0) {
-              await supabase.from("transactions").delete().in("id", activeTxs.map((t: any) => t.id));
+              const { error: txDelError } = await supabase.from("transactions").delete().in("id", activeTxs.map((t: any) => t.id));
+              if (txDelError) toast.error("Não foi possível estornar o Financeiro: " + txDelError.message);
             }
             toast.info(`Lançamento da OS #${targetOs.order_number} estornado do caixa aberto.`);
           }
@@ -850,19 +852,24 @@ const OrdensServico = () => {
           // 2. Entradas em caixa JÁ FECHADO: preserva o caixa fechado intacto e estorna contabilmente
           if (closedEntries.length > 0) {
             const closedTotal = closedEntries.reduce((sum, e) => sum + Number(e.amount || 0), 0);
+            // Receitas da OS continuam no Financeiro (parte do pagamento está em caixa fechado): o estorno contábil
+            // precisa cobrir TODAS elas, inclusive a parte que já saiu do caixa aberto; senão sobra receita.
+            const incomeTotal = (activeTxs || []).reduce((sum: number, t: any) => sum + Number(t.amount || 0), 0);
+            const estornoTotal = incomeTotal > 0 ? incomeTotal : closedTotal;
             const estornoDesc = `Estorno OS #${targetOs.order_number} (${newStatus === "cancelled" ? "Cancelada" : "Reaberta"}): ${reason || "Ajuste"}`;
 
-            await supabase.from("transactions").insert({
+            const { error: estornoError } = await supabase.from("transactions").insert({
               type: "expense_pj",
               category: "Estorno OS",
-              amount: closedTotal,
-              net_amount: closedTotal,
+              amount: estornoTotal,
+              net_amount: estornoTotal,
               description: estornoDesc,
               store_id: targetOs.store_id,
               created_by: user.id,
               expected_settlement_date: new Date().toISOString(),
               reconciled: true,
             });
+            if (estornoError) toast.error("Não foi possível registrar o estorno no Financeiro: " + estornoError.message);
 
             const refundPhysical = window.confirm(
               `O pagamento original da OS #${targetOs.order_number} (${formatCurrency(closedTotal)}) pertence a um caixa JÁ FECHADO (preservado para auditoria).\n\nHouve devolução física desse valor saindo do caixa ABERTO de hoje?`
@@ -877,7 +884,7 @@ const OrdensServico = () => {
                 .limit(1);
 
               if (currentOpenRegs && currentOpenRegs.length > 0) {
-                await supabase.from("cash_entries" as any).insert({
+                const { error: refundError } = await supabase.from("cash_entries" as any).insert({
                   cash_register_id: (currentOpenRegs[0] as any).id,
                   store_id: targetOs.store_id,
                   type: "saida",
@@ -887,6 +894,7 @@ const OrdensServico = () => {
                   confirmed: true,
                   created_by: user.id,
                 } as any);
+                if (refundError) toast.error("Não foi possível lançar a saída de estorno no caixa: " + refundError.message);
                 toast.info(`Saída de estorno (${formatCurrency(closedTotal)}) registrada no caixa aberto atual.`);
               } else {
                 toast.warning("Estorno contábil registrado no DRE, mas não há caixa aberto agora para lançar saída física da gaveta.");
@@ -896,7 +904,8 @@ const OrdensServico = () => {
             }
           }
         } else if (activeTxs && activeTxs.length > 0) {
-          await supabase.from("transactions").delete().in("id", activeTxs.map((t: any) => t.id));
+          const { error: txOnlyDelError } = await supabase.from("transactions").delete().in("id", activeTxs.map((t: any) => t.id));
+          if (txOnlyDelError) toast.error("Não foi possível estornar o Financeiro: " + txOnlyDelError.message);
         }
       }
     }
