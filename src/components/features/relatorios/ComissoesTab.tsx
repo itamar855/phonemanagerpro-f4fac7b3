@@ -346,7 +346,7 @@ export const ComissoesTab: React.FC<ComissoesTabProps> = ({
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-3 text-xs">
+                    <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-3 sm:gap-3">
                       <div className="rounded bg-muted/50 p-2 text-center">
                         <p className="text-muted-foreground">Volume</p>
                         <p className="font-bold">

@@ -1172,7 +1172,7 @@ const Caixa = () => {
       </div>
 
       <Tabs value={activeTab} onValueChange={(v: any) => setActiveTab(v)}>
-        <TabsList className="w-full sm:w-auto">
+        <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:inline-flex sm:w-auto">
           <TabsTrigger value="current" className="flex-1 sm:flex-none">Caixa Atual</TabsTrigger>
           {userRole === "admin" && (
             <TabsTrigger value="all-open" className="flex-1 sm:flex-none">Caixas Abertos</TabsTrigger>

@@ -1697,14 +1697,14 @@ const OrdensServico = () => {
           <p className="text-muted-foreground text-sm mt-0.5">{orders.length} ordens registradas</p>
         </div>
         {isAdmin && (
-          <div className="flex items-center gap-2">
-            <Store className="h-4 w-4 text-muted-foreground" />
+          <div className="flex w-full items-center gap-2 sm:w-auto">
+            <Store className="h-4 w-4 shrink-0 text-muted-foreground" />
             <Select value={activeStoreId} onValueChange={(v) => {
               setActiveStoreId(v);
               const s = stores.find(s => s.id === v);
               window.dispatchEvent(new CustomEvent("store-changed", { detail: { id: v, name: s?.name || "Todas as lojas" } }));
             }}>
-              <SelectTrigger className="w-[180px] h-9">
+              <SelectTrigger className="w-full sm:w-[180px] h-10 sm:h-9">
                 <SelectValue placeholder="Selecionar Loja" />
               </SelectTrigger>
               <SelectContent>
@@ -1767,7 +1767,7 @@ const OrdensServico = () => {
         </div>
 
         {(isAdmin || userRole === "gerente" || !onlyMyOrders) && (
-          <div className="w-[180px]">
+          <div className="w-full sm:w-[180px]">
             <Select 
               value={filterTechnicianId} 
               onValueChange={(v) => {
@@ -1819,12 +1819,12 @@ const OrdensServico = () => {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por nome, IMEI, modelo ou nº da OS..." className="pl-9 h-10" />
         </div>
-        <div className="flex items-center gap-1.5 flex-wrap">
+        <div className="flex w-full items-center gap-1.5 sm:w-auto sm:flex-wrap">
           <Input
             type="date"
             value={filterStartDate}
             onChange={e => setFilterStartDate(e.target.value)}
-            className="h-10 w-[135px] text-xs"
+            className="h-10 min-w-0 flex-1 text-xs sm:w-[135px] sm:flex-none"
             title="Data inicial"
           />
           <span className="text-xs text-muted-foreground">até</span>
@@ -1832,7 +1832,7 @@ const OrdensServico = () => {
             type="date"
             value={filterEndDate}
             onChange={e => setFilterEndDate(e.target.value)}
-            className="h-10 w-[135px] text-xs"
+            className="h-10 min-w-0 flex-1 text-xs sm:w-[135px] sm:flex-none"
             title="Data final"
           />
           {(filterStartDate || filterEndDate) && (
