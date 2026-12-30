@@ -16,7 +16,7 @@ export interface VendasTabProps {
 }
 
 // Colunas escondidas no celular (a tabela inteira aparece de sm para cima).
-const MOBILE_HIDDEN_COLS = new Set(["Marca", "Margem", "Nota"]);
+const MOBILE_HIDDEN_COLS = new Set(["Marca", "Cliente", "Margem", "Nota"]);
 
 export const VendasTab: React.FC<VendasTabProps> = ({
   filterProps,
@@ -138,9 +138,9 @@ export const VendasTab: React.FC<VendasTabProps> = ({
                   {salesDetail.map((r, i) => (
                     <tr key={i} className="border-b border-border/30 hover:bg-muted/30">
                       <td className="py-2 px-2 whitespace-nowrap">{r.data}</td>
-                      <td className="py-2 px-2 font-medium">{r.produto}</td>
+                      <td className="py-2 px-1.5 sm:px-2 font-medium">{r.produto}</td>
                       <td className="hidden sm:table-cell py-2 px-2">{r.marca}</td>
-                      <td className="py-2 px-2">{r.cliente}</td>
+                      <td className="hidden sm:table-cell py-2 px-2">{r.cliente}</td>
                       <td className="py-2 px-2 text-primary font-bold whitespace-nowrap">
                         {formatCurrency(r.valor)}
                       </td>
