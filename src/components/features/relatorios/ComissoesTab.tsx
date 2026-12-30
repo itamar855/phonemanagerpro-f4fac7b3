@@ -474,7 +474,7 @@ export const ComissoesTab: React.FC<ComissoesTabProps> = ({
                           )}
                         </td>
                         <td className="py-2 px-1 sm:px-2">
-                          <div className="flex flex-wrap items-center gap-1">
+                          <div className="grid w-fit grid-cols-2 gap-1 sm:flex sm:flex-wrap sm:items-center">
                             <Button
                               variant="ghost"
                               size="sm"
