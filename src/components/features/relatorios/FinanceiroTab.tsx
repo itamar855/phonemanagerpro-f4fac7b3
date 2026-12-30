@@ -79,7 +79,7 @@ export const FinanceiroTab: React.FC<FinanceiroTabProps> = ({
               <thead>
                 <tr className="border-b border-border text-muted-foreground">
                   {["Data", "Descricao", "Categoria", "Conta", "Tipo", "Valor"].map((h) => (
-                    <th key={h} className={`text-left py-2 px-2 font-medium${MOBILE_HIDDEN_COLS.has(h) ? " hidden sm:table-cell" : ""}`}>
+                    <th key={h} className={`text-left py-2 px-1 sm:px-2 font-medium${MOBILE_HIDDEN_COLS.has(h) ? " hidden sm:table-cell" : ""}`}>
                       {h}
                     </th>
                   ))}
@@ -88,17 +88,17 @@ export const FinanceiroTab: React.FC<FinanceiroTabProps> = ({
               <tbody>
                 {financeiroData.map((t: any, i: number) => (
                   <tr key={i} className="border-b border-border/30 hover:bg-muted/30">
-                    <td className="py-2 px-2">{t.data}</td>
-                    <td className="py-2 px-2 font-medium">{t.descricao}</td>
-                    <td className="hidden sm:table-cell py-2 px-2">{t.categoria}</td>
-                    <td className="hidden sm:table-cell py-2 px-2">{t.conta}</td>
-                    <td className="py-2 px-2">
+                    <td className="py-2 px-1 sm:px-2 whitespace-nowrap">{t.data}</td>
+                    <td className="py-2 px-1 sm:px-2 font-medium break-words min-w-0">{t.descricao}</td>
+                    <td className="hidden sm:table-cell py-2 px-1 sm:px-2">{t.categoria}</td>
+                    <td className="hidden sm:table-cell py-2 px-1 sm:px-2">{t.conta}</td>
+                    <td className="py-2 px-1 sm:px-2">
                       <Badge
                         variant="outline"
                         className={
-                          t.isEntrada
+                          "text-[10px] px-1.5 sm:text-xs sm:px-2.5 " + (t.isEntrada
                             ? "text-primary border-primary/30"
-                            : "text-destructive border-destructive/30"
+                            : "text-destructive border-destructive/30")
                         }
                       >
                         {t.tipo}
@@ -106,7 +106,7 @@ export const FinanceiroTab: React.FC<FinanceiroTabProps> = ({
                     </td>
                     <td
                       className={
-                        "py-2 px-2 font-bold " + (t.isEntrada ? "text-primary" : "text-destructive")
+                        "py-2 px-1 sm:px-2 font-bold whitespace-nowrap " + (t.isEntrada ? "text-primary" : "text-destructive")
                       }
                     >
                       {formatCurrency(t.valor)}
