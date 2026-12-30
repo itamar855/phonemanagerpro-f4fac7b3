@@ -601,15 +601,16 @@ const Vendas = () => {
         // Check if there's already a trade-in product linked to this sale
         if (editSale.trade_in_product_id) {
           // Update existing trade-in product
-          await supabase.from("products").update({
+          // Não muda o status: se o aparelho de troca já foi revendido, ele continua vendido.
+          const { error: tipUpdError } = await supabase.from("products").update({
             name: editForm.trade_in_device_name,
             brand: editForm.trade_in_device_brand || null,
             model: editForm.trade_in_device_model || "N/A",
             imei: editForm.trade_in_device_imei || null,
             cost_price: tradeInVal,
             original_cost_price: tradeInVal,
-            status: "in_stock",
           } as any).eq("id", editSale.trade_in_product_id);
+          if (tipUpdError) throw tipUpdError;
         } else {
           // Create new trade-in product in stock
           const { data: tipData } = await supabase.from("products").insert({
@@ -632,7 +633,7 @@ const Vendas = () => {
 
       // 2. Update product details (sale_price, name, cost_price, imei) in database
       const productCostVal = parseFloat(editForm.product_cost) || 0;
-      await supabase
+      const { error: prodUpdError } = await supabase
          .from("products")
          .update({ 
            sale_price: salePriceAfterDiscount,
@@ -641,19 +642,34 @@ const Vendas = () => {
            imei: editForm.product_imei || product?.imei
          })
          .eq("id", editSale.product_id);
+      if (prodUpdError) throw prodUpdError;
 
       // 3. Update associated transactions
       const desc = `Venda: ${(editForm.product_name || product?.name) ?? "Aparelho"}${editForm.customer_name ? ` → ${editForm.customer_name}` : ""}`;
-      await supabase
+      // Atualiza só a transação desta venda (sale_id). Vendas antigas sem sale_id caem no filtro por
+      // aparelho, mas apenas nas transações que ainda não pertencem a nenhuma venda.
+      const txPatch = {
+        amount: salePriceAfterDiscount,
+        net_amount: salePriceAfterDiscount,
+        description: desc,
+        ...(retroIso ? { created_at: retroIso } : {}),
+      };
+      const { data: updatedTx, error: txUpdError } = await supabase
         .from("transactions")
-        .update({
-          amount: salePriceAfterDiscount,
-          net_amount: salePriceAfterDiscount,
-          description: desc,
-          ...(retroIso ? { created_at: retroIso } : {}),
-        })
-        .eq("product_id", editSale.product_id)
-        .eq("type", "sale");
+        .update(txPatch)
+        .eq("sale_id", editSale.id)
+        .eq("type", "sale")
+        .select("id");
+      if (txUpdError) throw txUpdError;
+      if (!updatedTx || updatedTx.length === 0) {
+        const { error: legacyTxError } = await supabase
+          .from("transactions")
+          .update(txPatch)
+          .eq("product_id", editSale.product_id)
+          .eq("type", "sale")
+          .is("sale_id", null);
+        if (legacyTxError) throw legacyTxError;
+      }
 
       // Log action with changes details for the Audit Trail
       const oldVal = {

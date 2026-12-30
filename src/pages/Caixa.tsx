@@ -417,9 +417,11 @@ const Caixa = () => {
           reference_id: o.id,
         };
 
+        // Uma única inserção por OS: ou entram todas as linhas do pagamento ou nenhuma.
+        const rows: any[] = [];
         if (cash === 0 && card === 0 && pix === 0 && other === 0) {
           const method = o.payment_method || "dinheiro";
-          await supabase.from("cash_entries" as any).insert({
+          rows.push({
             ...basePayload,
             payment_method: method,
             amount,
@@ -427,39 +429,16 @@ const Caixa = () => {
             confirmed: confirmed || method === "dinheiro",
           });
         } else {
-          if (cash > 0) {
-            await supabase.from("cash_entries" as any).insert({
-              ...basePayload,
-              payment_method: "dinheiro",
-              amount: cash,
-              description: desc,
-              confirmed: true,
-            });
-          }
-          if (card > 0) {
-            await supabase.from("cash_entries" as any).insert({
-              ...basePayload,
-              payment_method: "cartao_credito",
-              amount: card,
-              description: desc,
-            });
-          }
-          if (pix > 0) {
-            await supabase.from("cash_entries" as any).insert({
-              ...basePayload,
-              payment_method: "pix",
-              amount: pix,
-              description: desc,
-            });
-          }
-          if (other > 0) {
-            await supabase.from("cash_entries" as any).insert({
-              ...basePayload,
-              payment_method: "outro",
-              amount: other,
-              description: desc,
-            });
-          }
+          if (cash > 0) rows.push({ ...basePayload, payment_method: "dinheiro", amount: cash, description: desc, confirmed: true });
+          if (card > 0) rows.push({ ...basePayload, payment_method: "cartao_credito", amount: card, description: desc });
+          if (pix > 0) rows.push({ ...basePayload, payment_method: "pix", amount: pix, description: desc });
+          if (other > 0) rows.push({ ...basePayload, payment_method: "outro", amount: other, description: desc });
+        }
+        const { error: reconcileError } = await supabase.from("cash_entries" as any).insert(rows);
+        if (reconcileError) {
+          console.error("Falha ao lançar a OS no caixa", o.order_number, reconcileError);
+          toast.error(`Não foi possível lançar a OS #${o.order_number} no caixa: ${reconcileError.message}`);
+          continue;
         }
         reconciledAny = true;
       }
@@ -720,15 +699,25 @@ const Caixa = () => {
 
   const handleEntry = async () => {
     if (!currentRegister || !user) return;
+    const entryAmount = parseFloat(entryForm.amount) || 0;
+    if (entryAmount <= 0) {
+      toast.error("Informe um valor maior que zero.");
+      return;
+    }
     setLoading(true);
-    await supabase.from("cash_entries" as any).insert({
+    const { error: entryError } = await supabase.from("cash_entries" as any).insert({
       cash_register_id: currentRegister.id, store_id: currentRegister.store_id,
-      type: entryForm.type, amount: parseFloat(entryForm.amount) || 0,
+      type: entryForm.type, amount: entryAmount,
       description: entryForm.description, payment_method: entryForm.payment_method,
       confirmed: false, created_by: user.id,
     });
-    
-    await supabase.from("transactions").insert({
+    if (entryError) {
+      toast.error("Não foi possível registrar o lançamento: " + entryError.message);
+      setLoading(false);
+      return;
+    }
+
+    const { error: txError } = await supabase.from("transactions").insert({
       type: entryForm.type === "entrada" ? "income" : "expense_pj",
       amount: parseFloat(entryForm.amount) || 0,
       net_amount: parseFloat(entryForm.amount) || 0,
@@ -740,7 +729,11 @@ const Caixa = () => {
       reconciled: false
     });
     setEntryDialog(false);
-    toast.success("Lançamento registrado!");
+    if (txError) {
+      toast.warning("Lançamento no caixa registrado, mas não foi para o financeiro: " + txError.message);
+    } else {
+      toast.success("Lançamento registrado!");
+    }
     fetchRegister(activeStoreId);
   };
 
@@ -1074,7 +1067,12 @@ const Caixa = () => {
   const handleDeleteEntry = async (id: string, reason: string) => {
     setLoading(true);
     const deletedEntry = entries.find((e) => e.id === id) || null;
-    await supabase.from("cash_entries" as any).delete().eq("id", id);
+    const { error: deleteError } = await supabase.from("cash_entries" as any).delete().eq("id", id);
+    if (deleteError) {
+      toast.error("Não foi possível apagar o lançamento: " + deleteError.message);
+      setLoading(false);
+      return;
+    }
     await logAction(
       "DELETE_RECORD" as any,
       "cash_entries",
@@ -1098,7 +1096,12 @@ const Caixa = () => {
 
   const handleUnconfirmEntry = async (id: string, reason: string) => {
     setLoading(true);
-    await supabase.from("cash_entries" as any).update({ confirmed: false, receipt_url: null }).eq("id", id);
+    const { error: unconfirmError } = await supabase.from("cash_entries" as any).update({ confirmed: false, receipt_url: null }).eq("id", id);
+    if (unconfirmError) {
+      toast.error("Não foi possível desconfirmar: " + unconfirmError.message);
+      setLoading(false);
+      return;
+    }
     logAction("UPDATE_RECORD" as any, "cash_entries", id, { status: "confirmed" }, { status: "unconfirmed", reason });
     toast.success("Lançamento desconfirmado!");
     fetchRegister(activeStoreId);
@@ -1126,7 +1129,12 @@ const Caixa = () => {
 
   const handleReopenRegister = async (id: string, reason: string) => {
     setLoading(true);
-    await supabase.from("cash_registers" as any).update({ status: "open", closed_at: null }).eq("id", id);
+    const { error: reopenError } = await supabase.from("cash_registers" as any).update({ status: "open", closed_at: null }).eq("id", id);
+    if (reopenError) {
+      toast.error("Não foi possível reabrir o caixa: " + reopenError.message);
+      setLoading(false);
+      return;
+    }
     logAction("UPDATE_RECORD" as any, "cash_registers", id, { status: "closed" }, { status: "open", reason });
     toast.success("Caixa reaberto!");
     setActiveTab("current");
