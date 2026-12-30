@@ -305,7 +305,7 @@ export const OsTab: React.FC<OsTabProps> = ({
                   <tr className="border-b border-border text-muted-foreground">
                     {["Nr OS", "Cliente", "Aparelho", "Serviço", "Técnico", "Status", "Entrada", "Entrega", "Valor Final"].map(
                       (h) => (
-                        <th key={h} className={`text-left py-2 px-2 font-medium whitespace-nowrap${MOBILE_HIDDEN_COLS.has(h) ? " hidden sm:table-cell" : ""}`}>
+                        <th key={h} className={`text-left py-2 px-1 sm:px-2 font-medium whitespace-nowrap${MOBILE_HIDDEN_COLS.has(h) ? " hidden sm:table-cell" : ""}`}>
                           {h}
                         </th>
                       )
@@ -315,27 +315,27 @@ export const OsTab: React.FC<OsTabProps> = ({
                 <tbody>
                   {filteredOSData.map((o: any, i: number) => (
                     <tr key={i} className="border-b border-border/30 hover:bg-muted/30">
-                      <td className="py-2 px-2 whitespace-nowrap font-mono font-bold text-foreground">
+                      <td className="py-2 px-1 sm:px-2 whitespace-nowrap font-mono font-bold text-foreground">
                         #{o.order_number ?? "-"}
                       </td>
-                      <td className="py-2 px-2">{o.customer_name}</td>
-                      <td className="py-2 px-2 whitespace-nowrap">
+                      <td className="py-2 px-1 sm:px-2">{o.customer_name}</td>
+                      <td className="py-2 px-1 sm:px-2 sm:whitespace-nowrap">
                         {o.device_brand} {o.device_model}
                       </td>
-                      <td className="hidden sm:table-cell py-2 px-2">{o.requested_service}</td>
-                      <td className="hidden sm:table-cell py-2 px-2">{profileMap.get(osExecutorId(o as any) ?? "") ?? "—"}</td>
-                      <td className="py-2 px-2">
+                      <td className="hidden sm:table-cell py-2 px-1 sm:px-2">{o.requested_service}</td>
+                      <td className="hidden sm:table-cell py-2 px-1 sm:px-2">{profileMap.get(osExecutorId(o as any) ?? "") ?? "—"}</td>
+                      <td className="py-2 px-1 sm:px-2">
                         <Badge variant="outline" className={`text-[10px] ${getStatusColor(o.status)}`}>
                           {getStatusLabel(o.status)}
                         </Badge>
                       </td>
-                      <td className="hidden sm:table-cell py-2 px-2 whitespace-nowrap text-muted-foreground">
+                      <td className="hidden sm:table-cell py-2 px-1 sm:px-2 whitespace-nowrap text-muted-foreground">
                         {new Date(o.created_at).toLocaleDateString("pt-BR")}
                       </td>
-                      <td className="hidden sm:table-cell py-2 px-2 whitespace-nowrap font-medium">
+                      <td className="hidden sm:table-cell py-2 px-1 sm:px-2 whitespace-nowrap font-medium">
                         {o.delivered_at ? new Date(o.delivered_at).toLocaleDateString("pt-BR") : "—"}
                       </td>
-                      <td className="py-2 px-2 whitespace-nowrap font-bold text-primary">
+                      <td className="py-2 px-1 sm:px-2 whitespace-nowrap font-bold text-primary">
                         {formatCurrency(Number(o.final_price || o.estimated_price || 0))}
                       </td>
                     </tr>

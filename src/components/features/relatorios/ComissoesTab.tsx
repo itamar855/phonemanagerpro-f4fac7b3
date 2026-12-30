@@ -418,7 +418,7 @@ export const ComissoesTab: React.FC<ComissoesTabProps> = ({
                 <thead>
                   <tr className="border-b border-border text-muted-foreground">
                     {["Data da Baixa", "Colaborador", "Loja", "Método", "Valor Total", "Ações"].map((h) => (
-                      <th key={h} className={`text-left py-2 px-2 font-medium whitespace-nowrap${MOBILE_HIDDEN_COLS.has(h) ? " hidden sm:table-cell" : ""}`}>
+                      <th key={h} className={`text-left py-2 px-1 sm:px-2 font-medium whitespace-nowrap${MOBILE_HIDDEN_COLS.has(h) ? " hidden sm:table-cell" : ""}`}>
                         {h}
                       </th>
                     ))}
@@ -434,29 +434,29 @@ export const ComissoesTab: React.FC<ComissoesTabProps> = ({
                           isCancelled ? "bg-destructive/5 opacity-80" : ""
                         }`}
                       >
-                        <td className="py-2 px-2 whitespace-nowrap font-mono">
+                        <td className="py-2 px-1 sm:px-2 sm:whitespace-nowrap font-mono">
                           {new Date(s.paid_at || s.created_at).toLocaleDateString("pt-BR")}{" "}
-                          <span className="text-[10px] text-muted-foreground">
+                          <span className="block sm:inline text-[10px] text-muted-foreground">
                             {new Date(s.paid_at || s.created_at).toLocaleTimeString("pt-BR", {
                               hour: "2-digit",
                               minute: "2-digit",
                             })}
                           </span>
                         </td>
-                        <td className="py-2 px-2 font-semibold text-foreground">
+                        <td className="py-2 px-1 sm:px-2 font-semibold text-foreground">
                           {profileMap.get(s.user_id) || "Colaborador"}
                         </td>
-                        <td className="hidden sm:table-cell py-2 px-2 text-muted-foreground">
+                        <td className="hidden sm:table-cell py-2 px-1 sm:px-2 text-muted-foreground">
                           {storeMap.get(s.store_id)?.name || "Loja"}
                         </td>
-                        <td className="hidden sm:table-cell py-2 px-2">
+                        <td className="hidden sm:table-cell py-2 px-1 sm:px-2">
                           <Badge variant="outline" className="text-[10px] capitalize">
                             {s.payment_method === "dinheiro" ? "💵 Dinheiro" : s.payment_method.toUpperCase()}
                           </Badge>
                         </td>
-                        <td className="py-2 px-2 font-mono whitespace-nowrap">
+                        <td className="py-2 px-1 sm:px-2 font-mono">
                           {isCancelled ? (
-                            <span className="inline-flex items-center gap-1.5">
+                            <span className="inline-flex flex-wrap items-center gap-1.5">
                               <span className="line-through text-muted-foreground">
                                 {formatCurrency(Number(s.total_amount))}
                               </span>
@@ -473,8 +473,8 @@ export const ComissoesTab: React.FC<ComissoesTabProps> = ({
                             </span>
                           )}
                         </td>
-                        <td className="py-2 px-2 whitespace-nowrap">
-                          <div className="flex items-center gap-1">
+                        <td className="py-2 px-1 sm:px-2">
+                          <div className="flex flex-wrap items-center gap-1">
                             <Button
                               variant="ghost"
                               size="sm"
