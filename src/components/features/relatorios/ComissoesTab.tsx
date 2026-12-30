@@ -726,7 +726,93 @@ export const ComissoesTab: React.FC<ComissoesTabProps> = ({
                   </span>
                   {loadingItems && <span className="text-[10px] animate-pulse">Carregando detalhes...</span>}
                 </p>
-                <div className="rounded-lg border border-border/50 overflow-x-auto">
+                <div className="space-y-2 sm:hidden">
+                  {viewingItems.length === 0 ? (
+                    <p className="rounded-lg border border-border/50 py-6 text-center text-xs text-muted-foreground">
+                      {loadingItems ? "Carregando demonstrativo..." : "Nenhum item encontrado."}
+                    </p>
+                  ) : (
+                    <>
+                      {viewingItems.map((it) => {
+                        const isEap = it.item_type === "eap";
+                        const isSale = it.item_type === "sale" || isEap;
+                        const primaryRef = isEap
+                          ? "Negociação"
+                          : isSale
+                          ? "Venda PDV"
+                          : it.order_number != null
+                          ? `OS #${it.order_number}`
+                          : `OS #${(it.service_order_id || "").slice(0, 8)}`;
+                        const opDate =
+                          it.operation_date || it.created_at ? formatBrasiliaDate(it.operation_date || it.created_at) : "";
+                        const mainTitle = isSale
+                          ? it.device_name || `Venda #${(it.sale_id || "").slice(0, 8)}`
+                          : [it.device_name, it.service_name].filter(Boolean).join(" — ") || "Ordem de Serviço";
+                        return (
+                          <div key={it.id} className="rounded-lg border border-border/50 bg-muted/20 p-3">
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                  <Badge
+                                    variant="outline"
+                                    className={`text-[10px] font-mono ${
+                                      isSale
+                                        ? "bg-blue-500/10 text-blue-500 border-blue-500/20"
+                                        : "bg-purple-500/10 text-purple-400 border-purple-500/25"
+                                    }`}
+                                  >
+                                    {primaryRef}
+                                  </Badge>
+                                  {opDate && <span className="font-mono text-[10px] text-muted-foreground">{opDate}</span>}
+                                </div>
+                                <p className="mt-1 text-sm font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">
+                                  {mainTitle}
+                                </p>
+                                <p className="mt-0.5 text-[11px] text-muted-foreground [overflow-wrap:anywhere]">
+                                  {it.customer_name || (isEap ? "Ganho de negociação" : "Cliente não informado")}
+                                </p>
+                                {it.parts_summary && (
+                                  <p className="mt-0.5 text-[10px] text-muted-foreground [overflow-wrap:anywhere]">
+                                    Peças: {it.parts_summary}
+                                  </p>
+                                )}
+                              </div>
+                              <div className="shrink-0 text-right">
+                                <p className="font-mono text-sm font-bold text-foreground">
+                                  {formatCurrency(Number(it.commission_amount))}
+                                </p>
+                                <p className="text-[10px] text-muted-foreground">comissão ({it.commission_percent}%)</p>
+                              </div>
+                            </div>
+                            <dl className="mt-2 grid grid-cols-3 gap-2 border-t border-border/40 pt-2 text-[11px]">
+                              <div>
+                                <dt className="text-muted-foreground">Faturado</dt>
+                                <dd className="font-mono">{formatCurrency(Number(it.gross_amount))}</dd>
+                              </div>
+                              <div>
+                                <dt className="text-muted-foreground">Custo</dt>
+                                <dd className="font-mono">{it.cost_amount !== null ? formatCurrency(Number(it.cost_amount)) : "—"}</dd>
+                              </div>
+                              <div>
+                                <dt className="text-muted-foreground">Lucro</dt>
+                                <dd className="font-mono text-emerald-500">
+                                  {it.profit_amount !== null ? formatCurrency(Number(it.profit_amount)) : "—"}
+                                </dd>
+                              </div>
+                            </dl>
+                          </div>
+                        );
+                      })}
+                      <div className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2 text-xs font-semibold">
+                        <span className="uppercase text-[10px] text-muted-foreground">Total da Liquidação</span>
+                        <span className="font-mono font-bold text-emerald-500">
+                          {formatCurrency(Number(viewingSettlement.total_amount))}
+                        </span>
+                      </div>
+                    </>
+                  )}
+                </div>
+                <div className="hidden rounded-lg border border-border/50 overflow-x-auto sm:block">
                   <table className="w-full text-xs">
                     <thead className="bg-muted/50 text-muted-foreground border-b border-border/50">
                       <tr>

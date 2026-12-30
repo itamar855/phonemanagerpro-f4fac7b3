@@ -56,7 +56,52 @@ export const CaixaTab: React.FC<CaixaTabProps> = ({
         </CardHeader>
         <CardContent>
           {caixaData.length > 0 ? (
-            <div className="overflow-x-auto">
+            <>
+            <ul className="space-y-2 sm:hidden">
+              {caixaData.map((r: any, i: number) => (
+                <li key={i} className="rounded-lg border border-border/50 bg-muted/20 p-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-foreground [overflow-wrap:anywhere]">{r.loja}</p>
+                      <p className="text-xs text-muted-foreground">{r.data}</p>
+                    </div>
+                    <Badge
+                      variant="outline"
+                      className={
+                        "shrink-0 text-[10px] " +
+                        (r.status === "Aberto"
+                          ? "border-yellow-500/30 text-yellow-500"
+                          : "border-primary/30 text-primary")
+                      }
+                    >
+                      {r.status}
+                    </Badge>
+                  </div>
+                  <dl className="mt-2 grid grid-cols-3 gap-2 border-t border-border/40 pt-2 text-[11px]">
+                    <div>
+                      <dt className="text-muted-foreground">Abertura</dt>
+                      <dd className="font-mono">{formatCurrency(r.abertura)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">Fechamento</dt>
+                      <dd className="font-mono">{r.status === "Fechado" ? formatCurrency(r.fechamento) : "—"}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">Diferença</dt>
+                      <dd
+                        className={
+                          "font-mono font-bold " + (Math.abs(r.diferenca) > 5 ? "text-destructive" : "text-primary")
+                        }
+                      >
+                        {r.status === "Fechado" ? formatCurrency(r.diferenca) : "—"}
+                      </dd>
+                    </div>
+                  </dl>
+                  {r.motivo && <p className="mt-2 text-[11px] text-muted-foreground [overflow-wrap:anywhere]">Motivo: {r.motivo}</p>}
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto sm:block">
               <table className="w-full text-xs">
                 <thead>
                   <tr className="border-b border-border text-muted-foreground">
@@ -108,6 +153,7 @@ export const CaixaTab: React.FC<CaixaTabProps> = ({
                 </tbody>
               </table>
             </div>
+            </>
           ) : (
             <p className="text-xs text-muted-foreground text-center py-8">Nenhum caixa no periodo</p>
           )}

@@ -1415,7 +1415,45 @@ const Caixa = () => {
             <CardHeader><CardTitle className="text-sm">Histórico de Fechamentos (Admin)</CardTitle></CardHeader>
             <CardContent>
               {historyLoading ? <p className="text-center py-4">Carregando...</p> : (
-                <div className="overflow-x-auto">
+                <>
+                <ul className="space-y-2 sm:hidden">
+                  {registersHistory.map(reg => (
+                    <li key={reg.id} className="rounded-lg border border-border/50 bg-muted/20 p-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-foreground">{new Date(reg.opened_at).toLocaleDateString("pt-BR")}</p>
+                          <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                            {reg.stores?.name || "—"} · {reg.profiles?.display_name || "—"}
+                          </p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <p className="font-mono text-sm font-bold">{formatCurrency(Number(reg.closing_amount))}</p>
+                          <p className={`text-xs ${Math.abs(reg.difference || 0) < 0.1 ? "text-primary" : "text-destructive"}`}>
+                            Diferença {formatCurrency(reg.difference || 0)}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <Button variant="outline" className="h-11 gap-1.5 px-3 text-xs" onClick={() => openViewDialog(reg)}>
+                          <Eye className="h-3.5 w-3.5" /> Visualizar
+                        </Button>
+                        {userRole === "admin" && (
+                          <Button
+                            className="h-11 px-3 text-xs"
+                            onClick={() => {
+                              setPendingAction({ type: "reopen", id: reg.id });
+                              setJustification("");
+                              setJustDialogOpened(true);
+                            }}
+                          >
+                            Reabrir
+                          </Button>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                <div className="hidden overflow-x-auto sm:block">
                   <table className="w-full text-xs text-left">
                     <thead className="border-b">
                       <tr>
@@ -1460,6 +1498,7 @@ const Caixa = () => {
                     </tbody>
                   </table>
                 </div>
+                </>
               )}
             </CardContent>
           </Card>
