@@ -1347,7 +1347,7 @@ export const RankingTab: React.FC<RankingTabProps> = ({
 
       {/* ── MODAL DIALOG DO MINI DICIONÁRIO DE METAS ── */}
       <Dialog open={dictOpen} onOpenChange={setDictOpen}>
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-w-2xl max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-base font-display flex items-center gap-2">
               <BookOpen className="h-5 w-5 text-primary" />
@@ -1386,7 +1386,7 @@ export const RankingTab: React.FC<RankingTabProps> = ({
       {/* ── MODAL EXCLUSIVO ADMIN: AJUSTAR METAS & PATENTES ── */}
       {isAdmin && (
         <Dialog open={adminConfigOpen} onOpenChange={setAdminConfigOpen}>
-          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogContent className="max-w-2xl max-h-[90dvh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="text-base font-display flex items-center justify-between gap-2">
                 <span className="flex items-center gap-2 text-foreground font-bold">

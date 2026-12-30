@@ -12,6 +12,9 @@ export interface FinanceiroTabProps {
   currentStoreName: string;
 }
 
+// Colunas escondidas no celular (a tabela inteira aparece de sm para cima).
+const MOBILE_HIDDEN_COLS = new Set(["Categoria", "Conta"]);
+
 export const FinanceiroTab: React.FC<FinanceiroTabProps> = ({
   filterProps,
   financeiroData,
@@ -76,7 +79,7 @@ export const FinanceiroTab: React.FC<FinanceiroTabProps> = ({
               <thead>
                 <tr className="border-b border-border text-muted-foreground">
                   {["Data", "Descricao", "Categoria", "Conta", "Tipo", "Valor"].map((h) => (
-                    <th key={h} className="text-left py-2 px-2 font-medium">
+                    <th key={h} className={`text-left py-2 px-2 font-medium${MOBILE_HIDDEN_COLS.has(h) ? " hidden sm:table-cell" : ""}`}>
                       {h}
                     </th>
                   ))}
@@ -87,8 +90,8 @@ export const FinanceiroTab: React.FC<FinanceiroTabProps> = ({
                   <tr key={i} className="border-b border-border/30 hover:bg-muted/30">
                     <td className="py-2 px-2">{t.data}</td>
                     <td className="py-2 px-2 font-medium">{t.descricao}</td>
-                    <td className="py-2 px-2">{t.categoria}</td>
-                    <td className="py-2 px-2">{t.conta}</td>
+                    <td className="hidden sm:table-cell py-2 px-2">{t.categoria}</td>
+                    <td className="hidden sm:table-cell py-2 px-2">{t.conta}</td>
                     <td className="py-2 px-2">
                       <Badge
                         variant="outline"

@@ -15,6 +15,9 @@ export interface VendasTabProps {
   handleGerarNota: (r: any, sendWhatsApp: boolean) => void;
 }
 
+// Colunas escondidas no celular (a tabela inteira aparece de sm para cima).
+const MOBILE_HIDDEN_COLS = new Set(["Marca", "Margem", "Nota"]);
+
 export const VendasTab: React.FC<VendasTabProps> = ({
   filterProps,
   salesDetail,
@@ -125,7 +128,7 @@ export const VendasTab: React.FC<VendasTabProps> = ({
                 <thead>
                   <tr className="border-b border-border text-muted-foreground">
                     {["Data", "Produto", "Marca", "Cliente", "Valor", "Lucro", "Margem", "Nota"].map((h) => (
-                      <th key={h} className="text-left py-2 px-2 font-medium whitespace-nowrap">
+                      <th key={h} className={`text-left py-2 px-2 font-medium whitespace-nowrap${MOBILE_HIDDEN_COLS.has(h) ? " hidden sm:table-cell" : ""}`}>
                         {h}
                       </th>
                     ))}
@@ -136,7 +139,7 @@ export const VendasTab: React.FC<VendasTabProps> = ({
                     <tr key={i} className="border-b border-border/30 hover:bg-muted/30">
                       <td className="py-2 px-2 whitespace-nowrap">{r.data}</td>
                       <td className="py-2 px-2 font-medium">{r.produto}</td>
-                      <td className="py-2 px-2">{r.marca}</td>
+                      <td className="hidden sm:table-cell py-2 px-2">{r.marca}</td>
                       <td className="py-2 px-2">{r.cliente}</td>
                       <td className="py-2 px-2 text-primary font-bold whitespace-nowrap">
                         {formatCurrency(r.valor)}
@@ -149,8 +152,8 @@ export const VendasTab: React.FC<VendasTabProps> = ({
                       >
                         {formatCurrency(r.lucro)}
                       </td>
-                      <td className="py-2 px-2 whitespace-nowrap">{formatPct(r.margem)}</td>
-                      <td className="py-2 px-2">
+                      <td className="hidden sm:table-cell py-2 px-2 whitespace-nowrap">{formatPct(r.margem)}</td>
+                      <td className="hidden sm:table-cell py-2 px-2">
                         <div className="flex gap-1">
                           <Button
                             className="h-7 text-[9px] px-2 bg-transparent border border-border text-foreground hover:bg-muted"

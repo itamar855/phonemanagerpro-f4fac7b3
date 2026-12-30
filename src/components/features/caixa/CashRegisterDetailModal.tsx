@@ -23,7 +23,7 @@ export const CashRegisterDetailModal: React.FC<CashRegisterDetailModalProps> = (
 }) => {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-3xl max-h-[90dvh] overflow-y-auto">
         <DialogTitle>Detalhes do Caixa Fechado</DialogTitle>
         {viewRegister && (
           <div className="space-y-4 mt-2">

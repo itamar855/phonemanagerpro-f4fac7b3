@@ -1510,7 +1510,7 @@ export const CommissionPayoutModal: React.FC<CommissionPayoutModalProps> = ({
 
     {/* Popup Modal dedicado para exibição da OS com Margem Negativa e Ação Direta */}
     <Dialog open={Boolean(errorPopupData)} onOpenChange={(open) => !open && setErrorPopupData(null)}>
-      <DialogContent className="max-w-md p-6 border-destructive/40 shadow-2xl z-[100]">
+      <DialogContent className="max-w-md p-4 sm:p-6 border-destructive/40 shadow-2xl z-[100]">
         <DialogHeader className="space-y-2">
           <div className="h-12 w-12 rounded-full bg-destructive/10 border border-destructive/20 flex items-center justify-center text-destructive mx-auto">
             <AlertTriangle className="h-6 w-6" />
