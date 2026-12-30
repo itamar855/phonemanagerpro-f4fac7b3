@@ -478,7 +478,7 @@ export const ComissoesTab: React.FC<ComissoesTabProps> = ({
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="h-7 px-2 text-[11px] gap-1 text-muted-foreground hover:text-foreground"
+                              className="h-9 w-9 p-0 sm:h-7 sm:w-auto sm:px-2 text-[11px] gap-1 text-muted-foreground hover:text-foreground"
                               onClick={async () => {
                                 setViewingSettlement(s);
                                 setLoadingItems(true);
@@ -493,24 +493,24 @@ export const ComissoesTab: React.FC<ComissoesTabProps> = ({
                               }}
                               title="Ver detalhes completos das OSs e vendas desta liquidação"
                             >
-                              <Eye className="h-3 w-3" /> Detalhes
+                              <Eye className="h-3.5 w-3.5 sm:h-3 sm:w-3" /> <span className="hidden sm:inline">Detalhes</span><span className="sr-only sm:hidden">Detalhes</span>
                             </Button>
                             {s.receipt_url && (
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                className="h-7 px-2 text-[11px] gap-1 text-emerald-500 hover:text-emerald-600 hover:bg-emerald-500/10 cursor-pointer"
+                                className="h-9 w-9 p-0 sm:h-7 sm:w-auto sm:px-2 text-[11px] gap-1 text-emerald-500 hover:text-emerald-600 hover:bg-emerald-500/10 cursor-pointer"
                                 onClick={(e) => openComprovante(s.receipt_url, e)}
                                 title="Ver comprovante anexado"
                               >
-                                <Receipt className="h-3 w-3" /> Comprovante
+                                <Receipt className="h-3.5 w-3.5 sm:h-3 sm:w-3" /> <span className="hidden sm:inline">Comprovante</span><span className="sr-only sm:hidden">Comprovante</span>
                               </Button>
                             )}
                             {!isCancelled && (
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                className="h-7 px-2 text-[11px] gap-1 text-primary hover:text-primary hover:bg-primary/10"
+                                className="h-9 w-9 p-0 sm:h-7 sm:w-auto sm:px-2 text-[11px] gap-1 text-primary hover:text-primary hover:bg-primary/10"
                                 onClick={async () => {
                                   try {
                                     const items = await fetchSettlementItems(s.id);
@@ -530,18 +530,18 @@ export const ComissoesTab: React.FC<ComissoesTabProps> = ({
                                   }
                                 }}
                               >
-                                <Download className="h-3 w-3" /> 2ª Via PDF
+                                <Download className="h-3.5 w-3.5 sm:h-3 sm:w-3" /> <span className="hidden sm:inline">2ª Via PDF</span><span className="sr-only sm:hidden">2ª Via PDF</span>
                               </Button>
                             )}
                             {!isCancelled && canSettleCommissions && (
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                className="h-7 px-2 text-[11px] gap-1 text-destructive hover:text-destructive hover:bg-destructive/10 cursor-pointer"
+                                className="h-9 w-9 p-0 sm:h-7 sm:w-auto sm:px-2 text-[11px] gap-1 text-destructive hover:text-destructive hover:bg-destructive/10 cursor-pointer"
                                 onClick={() => handleOpenCancelModal(s)}
                                 title="Anular esta liquidação e estornar o lançamento financeiro"
                               >
-                                <RotateCcw className="h-3 w-3" /> Anular
+                                <RotateCcw className="h-3.5 w-3.5 sm:h-3 sm:w-3" /> <span className="hidden sm:inline">Anular</span><span className="sr-only sm:hidden">Anular</span>
                               </Button>
                             )}
                           </div>
