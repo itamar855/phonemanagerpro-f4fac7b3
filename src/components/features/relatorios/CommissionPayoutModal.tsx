@@ -142,7 +142,8 @@ export const CommissionPayoutModal: React.FC<CommissionPayoutModalProps> = ({
       const currentNotes = (os as any).internal_notes || '';
       const tag = '[COMISSAO_ANULADA: ' + reason.trim() + ']';
       const newNotes = currentNotes ? currentNotes + '\n' + tag : tag;
-      await supabase.from('service_orders').update({ internal_notes: newNotes, updated_at: new Date().toISOString() }).eq('id', osId);
+      const { error: waiveError } = await supabase.from('service_orders').update({ internal_notes: newNotes, updated_at: new Date().toISOString() }).eq('id', osId);
+      if (waiveError) throw waiveError;
       setLocalWaivedOsIds((prev) => new Set(prev).add(osId));
       setPeriodServiceOrders((prev) =>
         prev.map((o) => (o.id === osId ? { ...o, internal_notes: newNotes } : o))

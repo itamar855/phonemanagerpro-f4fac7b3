@@ -545,8 +545,9 @@ const Estoque = () => {
       } else {
         const desc = `Compra de Peça: ${partForm.name}${supplierName ? ` [Fornecedor: ${supplierName}]` : ""}${creditToUse > 0 ? ` (Abatido R$ ${creditToUse.toFixed(2)} do crédito)` : ""}`;
         
+        let partCashError: { message: string } | null = null;
         if (partForm.launch_cash_out && registerId && remainingAmount > 0) {
-          await supabase.from("cash_entries" as any).insert({
+          const { error: cashOutErr } = await supabase.from("cash_entries" as any).insert({
             cash_register_id: registerId,
             store_id: activeStoreId,
             type: "saida",
@@ -557,11 +558,12 @@ const Estoque = () => {
             receipt_url: voucherUrl || null,
             created_by: user.id,
           } as any);
+          partCashError = cashOutErr;
         }
 
         // Sempre lança a transação financeira
         const transactionAmount = remainingAmount > 0 ? remainingAmount : parseFloat(partForm.cost_price);
-        await supabase.from("transactions").insert({
+        const { error: partTxError } = await supabase.from("transactions").insert({
           type: "expense_pj",
           amount: transactionAmount,
           net_amount: transactionAmount,
@@ -574,7 +576,15 @@ const Estoque = () => {
           reconciled: true,
         });
 
-        toast.success("Peça adicionada ao estoque!");
+        if (partCashError || partTxError) {
+          toast.warning(
+            "Peça adicionada ao estoque, mas o lançamento " +
+              (partCashError ? "no caixa" : "no financeiro") +
+              " falhou: " + (partCashError || partTxError)!.message + ". Confira e lance manualmente."
+          );
+        } else {
+          toast.success("Peça adicionada ao estoque!");
+        }
         setAddPartOpen(false);
         setPartForm({ name: "", brand: "", model: "", cost_price: "", sale_price: "", supplier_id: "", launch_cash_out: false, payment_method: "dinheiro", use_credit: false });
         setPartVoucherFile(null);
@@ -835,20 +845,23 @@ const Estoque = () => {
       }
 
       // 3. Set trade_in_product_id references in sales to null
-      await supabase.from("sales").update({ trade_in_product_id: null } as any).eq("trade_in_product_id", id);
+      const { error: saleRefError } = await supabase.from("sales").update({ trade_in_product_id: null } as any).eq("trade_in_product_id", id);
+      if (saleRefError) throw saleRefError;
 
-      // 4. Delete references in product_history
-      await supabase.from("product_history" as any).delete().eq("product_id", id);
+      // 4. product_history é apagado junto com o produto (FK ON DELETE CASCADE); não se apaga histórico pelo app.
 
       // 5. Delete references in product_repair_items (where this product was used as a part)
-      await supabase.from("product_repair_items" as any).delete().eq("part_product_id", id);
+      const { error: partRefError } = await supabase.from("product_repair_items" as any).delete().eq("part_product_id", id);
+      if (partRefError) throw partRefError;
 
       // 6. For repairs of this product, delete repair items first, then the repair
       const { data: repairs } = await (supabase.from("product_repairs" as any).select("id").eq("product_id", id) as any);
       if (repairs && repairs.length > 0) {
         const repairIds = repairs.map(r => r.id);
-        await supabase.from("product_repair_items" as any).delete().in("repair_id", repairIds);
-        await supabase.from("product_repairs" as any).delete().in("id", repairIds);
+        const { error: repairItemsError } = await supabase.from("product_repair_items" as any).delete().in("repair_id", repairIds);
+        if (repairItemsError) throw repairItemsError;
+        const { error: repairsError } = await supabase.from("product_repairs" as any).delete().in("id", repairIds);
+        if (repairsError) throw repairsError;
       }
 
       // 7. Finally delete the product

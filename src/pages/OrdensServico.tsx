@@ -672,7 +672,11 @@ const OrdensServico = () => {
       if (updateForm.payment_notes) paymentUpdates.payment_notes = updateForm.payment_notes;
 
       if (Object.keys(paymentUpdates).length > 0) {
-        await supabase.from("service_orders").update(paymentUpdates).eq("id", orderId);
+        const { error: payUpdError } = await supabase.from("service_orders").update(paymentUpdates).eq("id", orderId);
+        if (payUpdError) {
+          toast.error("Não foi possível salvar o pagamento da OS: " + payUpdError.message);
+          return;
+        }
       }
     }
 

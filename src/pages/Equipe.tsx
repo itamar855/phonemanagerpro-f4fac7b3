@@ -51,7 +51,7 @@ const MODULES = [
   { key: "contas", label: "Contas" },
   { key: "caixa", label: "Caixa" },
   { key: "financas_pf", label: "Meu PF (finanças pessoais)" },
-  { key: "gerenciar_financeiro", label: "Caixa Avançado (Editar/Excluir)" },
+  { key: "gerenciar_financeiro", label: "Financeiro avançado (Caixa, comissões e estornos)" },
   { key: "auditoria", label: "Auditoria" },
   { key: "configuracoes", label: "Configurações" },
   { key: "ia", label: "IA" },

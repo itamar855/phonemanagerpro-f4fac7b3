@@ -304,8 +304,9 @@ export function OsParts({ orderId, storeId, readonly = false, onChargeTotalChang
       const desc = `Compra de Peça Avulsa (${osPrefix}): ${newPart.name.trim()}${supplierName ? ` [Fornecedor: ${supplierName}]` : ""}`;
       const hasReceipt = !!receiptUrl;
 
+      let cashOutError: { message: string } | null = null;
       if (registerId) {
-        await supabase.from("cash_entries" as any).insert({
+        const { error } = await supabase.from("cash_entries" as any).insert({
           cash_register_id: registerId,
           store_id: storeId,
           type: "saida",
@@ -318,6 +319,7 @@ export function OsParts({ orderId, storeId, readonly = false, onChargeTotalChang
           created_by: user.id,
           reference_id: orderId,
         } as any);
+        cashOutError = error;
       }
 
       const { error: txInsErr } = await supabase.from("transactions").insert({
@@ -336,7 +338,11 @@ export function OsParts({ orderId, storeId, readonly = false, onChargeTotalChang
       } as any);
       if (txInsErr) throw txInsErr;
 
-      toast.success("Peça cadastrada no estoque, vinculada à OS e lançada no caixa!");
+      if (cashOutError) {
+        toast.warning("Peça cadastrada e vinculada à OS, mas a saída NÃO foi lançada no caixa: " + cashOutError.message);
+      } else {
+        toast.success("Peça cadastrada no estoque, vinculada à OS e lançada no caixa!");
+      }
       setNewPart({ name: "", brand: "", model: "", cost_price: "", sale_price: "", supplier_id: "", receipt: null, orderReceipt: null });
       setAddMode("stock");
       fetchData();
