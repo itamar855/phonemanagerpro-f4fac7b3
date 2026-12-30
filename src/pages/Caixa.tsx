@@ -719,8 +719,8 @@ const Caixa = () => {
 
     const { error: txError } = await supabase.from("transactions").insert({
       type: entryForm.type === "entrada" ? "income" : "expense_pj",
-      amount: entryAmount,
-      net_amount: entryAmount,
+      amount: parseFloat(entryForm.amount) || 0,
+      net_amount: parseFloat(entryForm.amount) || 0,
       description: entryForm.description,
       category: entryForm.type === "entrada" ? "Suprimento" : "Despesa Caixa",
       store_id: currentRegister.store_id,

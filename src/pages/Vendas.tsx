@@ -613,7 +613,7 @@ const Vendas = () => {
           if (tipUpdError) throw tipUpdError;
         } else {
           // Create new trade-in product in stock
-          const { data: tipData, error: tipInsError } = await supabase.from("products").insert({
+          const { data: tipData } = await supabase.from("products").insert({
             name: editForm.trade_in_device_name,
             brand: editForm.trade_in_device_brand || null,
             model: editForm.trade_in_device_model || "N/A",
@@ -624,11 +624,9 @@ const Vendas = () => {
             created_by: user!.id,
             status: "in_stock",
           } as any).select("id").single();
-          if (tipInsError) throw tipInsError;
           // Link the new trade-in product to the sale
           if (tipData) {
-            const { error: tipLinkError } = await supabase.from("sales").update({ trade_in_product_id: tipData.id }).eq("id", editSale.id);
-            if (tipLinkError) throw tipLinkError;
+            await supabase.from("sales").update({ trade_in_product_id: tipData.id }).eq("id", editSale.id);
           }
         }
       }

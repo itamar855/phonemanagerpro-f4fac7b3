@@ -846,8 +846,7 @@ const OrdensServico = () => {
               return;
             }
             if (activeTxs && activeTxs.length > 0 && closedEntries.length === 0) {
-              const { error: txDelError } = await supabase.from("transactions").delete().in("id", activeTxs.map((t: any) => t.id));
-              if (txDelError) toast.error("Não foi possível estornar o Financeiro: " + txDelError.message);
+              await supabase.from("transactions").delete().in("id", activeTxs.map((t: any) => t.id));
             }
             toast.info(`Lançamento da OS #${targetOs.order_number} estornado do caixa aberto.`);
           }
@@ -912,8 +911,7 @@ const OrdensServico = () => {
             }
           }
         } else if (activeTxs && activeTxs.length > 0) {
-          const { error: txOnlyDelError } = await supabase.from("transactions").delete().in("id", activeTxs.map((t: any) => t.id));
-          if (txOnlyDelError) toast.error("Não foi possível estornar o Financeiro: " + txOnlyDelError.message);
+          await supabase.from("transactions").delete().in("id", activeTxs.map((t: any) => t.id));
         }
       }
     }
