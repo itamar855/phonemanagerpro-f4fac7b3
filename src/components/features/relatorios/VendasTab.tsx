@@ -123,7 +123,47 @@ export const VendasTab: React.FC<VendasTabProps> = ({
         </CardHeader>
         <CardContent>
           {salesDetail.length > 0 ? (
-            <div className="overflow-x-auto">
+            <>
+            <ul className="space-y-2 sm:hidden">
+              {salesDetail.map((r, i) => (
+                <li key={i} className="rounded-lg border border-border/50 bg-muted/20 p-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-foreground [overflow-wrap:anywhere]">{r.produto}</p>
+                      <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                        {r.data}
+                        {r.cliente && r.cliente !== "—" ? ` · ${r.cliente}` : ""}
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="text-sm font-bold text-primary">{formatCurrency(r.valor)}</p>
+                      <p className={"text-xs font-medium " + (r.lucro >= 0 ? "text-primary" : "text-destructive")}>
+                        Lucro {formatCurrency(r.lucro)} · {formatPct(r.margem)}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button
+                      className="h-11 gap-1.5 border border-border bg-transparent px-3 text-xs text-foreground hover:bg-muted"
+                      onClick={() => handleGerarNota(r, false)}
+                      disabled={notaLoading === r._raw?.id}
+                    >
+                      <FileText className="h-3.5 w-3.5" /> Nota PDF
+                    </Button>
+                    {r._raw?.customer_phone && (
+                      <Button
+                        className="h-11 gap-1.5 border border-green-500/30 bg-transparent px-3 text-xs text-green-500 hover:bg-green-500/10"
+                        onClick={() => handleGerarNota(r, true)}
+                        disabled={notaLoading === r._raw?.id}
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
+                      </Button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto sm:block">
               <table className="w-full text-xs">
                 <thead>
                   <tr className="border-b border-border text-muted-foreground">
@@ -178,6 +218,7 @@ export const VendasTab: React.FC<VendasTabProps> = ({
                 </tbody>
               </table>
             </div>
+            </>
           ) : (
             <p className="text-xs text-muted-foreground text-center py-8">Nenhuma venda no periodo</p>
           )}

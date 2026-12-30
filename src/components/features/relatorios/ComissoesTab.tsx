@@ -183,6 +183,80 @@ export const ComissoesTab: React.FC<ComissoesTabProps> = ({
     }
   };
 
+  const renderActions = (s: any, isCancelled: boolean, btn: string) => (
+<div className="flex flex-wrap items-center gap-1">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className={`${btn} text-[11px] gap-1 text-muted-foreground hover:text-foreground`}
+                              onClick={async () => {
+                                setViewingSettlement(s);
+                                setLoadingItems(true);
+                                try {
+                                  const items = await fetchSettlementItems(s.id);
+                                  setViewingItems(items);
+                                } catch {
+                                  toast.error("Erro ao carregar itens da liquidação");
+                                } finally {
+                                  setLoadingItems(false);
+                                }
+                              }}
+                              title="Ver detalhes completos das OSs e vendas desta liquidação"
+                            >
+                              <Eye className="h-3.5 w-3.5" /> Detalhes
+                            </Button>
+                            {s.receipt_url && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className={`${btn} text-[11px] gap-1 text-emerald-500 hover:text-emerald-600 hover:bg-emerald-500/10 cursor-pointer`}
+                                onClick={(e) => openComprovante(s.receipt_url, e)}
+                                title="Ver comprovante anexado"
+                              >
+                                <Receipt className="h-3.5 w-3.5" /> Comprovante
+                              </Button>
+                            )}
+                            {!isCancelled && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className={`${btn} text-[11px] gap-1 text-primary hover:text-primary hover:bg-primary/10`}
+                                onClick={async () => {
+                                  try {
+                                    const items = await fetchSettlementItems(s.id);
+                                    const sName = storeMap.get(s.store_id)?.name || "Cell Pro 360";
+                                    const colName = profileMap.get(s.user_id) || "Colaborador";
+                                    const manName = profileMap.get(s.created_by) || "Gestão Financeira";
+                                    generateSettlementReceiptPDF({
+                                      settlement: s,
+                                      items,
+                                      storeName: sName,
+                                      collaboratorName: colName,
+                                      managerName: manName,
+                                    });
+                                    toast.success("Segunda via do recibo detalhado baixada!");
+                                  } catch {
+                                    toast.error("Erro ao gerar 2ª via do recibo");
+                                  }
+                                }}
+                              >
+                                <Download className="h-3.5 w-3.5" /> 2ª Via PDF
+                              </Button>
+                            )}
+                            {!isCancelled && canSettleCommissions && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className={`${btn} text-[11px] gap-1 text-destructive hover:text-destructive hover:bg-destructive/10 cursor-pointer`}
+                                onClick={() => handleOpenCancelModal(s)}
+                                title="Anular esta liquidação e estornar o lançamento financeiro"
+                              >
+                                <RotateCcw className="h-3.5 w-3.5" /> Anular
+                              </Button>
+                            )}
+                          </div>
+  );
+
   return (
     <div className="space-y-4">
       {/* Top Filter and Actions */}
@@ -413,7 +487,52 @@ export const ComissoesTab: React.FC<ComissoesTabProps> = ({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="overflow-x-auto">
+            <ul className="space-y-2 sm:hidden">
+              {settlementsHistory.map((s, idx) => {
+                const isCancelled = s.status === "cancelled";
+                const when = new Date(s.paid_at || s.created_at);
+                return (
+                  <li
+                    key={s.id || idx}
+                    className={`rounded-lg border border-border/50 p-3 ${isCancelled ? "bg-destructive/5" : "bg-muted/20"}`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-foreground [overflow-wrap:anywhere]">
+                          {profileMap.get(s.user_id) || "Colaborador"}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {when.toLocaleDateString("pt-BR")} às{" "}
+                          {when.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                          {storeMap.get(s.store_id)?.name || "Loja"} ·{" "}
+                          {s.payment_method === "dinheiro" ? "Dinheiro" : String(s.payment_method).toUpperCase()}
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        {isCancelled ? (
+                          <>
+                            <p className="font-mono text-sm text-muted-foreground line-through">
+                              {formatCurrency(Number(s.total_amount))}
+                            </p>
+                            <Badge variant="destructive" className="mt-1 gap-0.5 border-red-500/30 bg-red-500/15 text-[10px] text-red-500">
+                              <Ban className="h-2.5 w-2.5" /> Anulada
+                            </Badge>
+                          </>
+                        ) : (
+                          <p className="font-mono text-sm font-bold text-emerald-500">
+                            {formatCurrency(Number(s.total_amount))}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <div className="mt-3">{renderActions(s, isCancelled, "h-11 px-3")}</div>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="hidden overflow-x-auto sm:block">
               <table className="w-full text-xs">
                 <thead>
                   <tr className="border-b border-border text-muted-foreground">
@@ -474,77 +593,7 @@ export const ComissoesTab: React.FC<ComissoesTabProps> = ({
                           )}
                         </td>
                         <td className="py-2 px-1 sm:px-2">
-                          <div className="grid w-fit grid-cols-2 gap-1 sm:flex sm:flex-wrap sm:items-center">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-9 w-9 p-0 sm:h-7 sm:w-auto sm:px-2 text-[11px] gap-1 text-muted-foreground hover:text-foreground"
-                              onClick={async () => {
-                                setViewingSettlement(s);
-                                setLoadingItems(true);
-                                try {
-                                  const items = await fetchSettlementItems(s.id);
-                                  setViewingItems(items);
-                                } catch {
-                                  toast.error("Erro ao carregar itens da liquidação");
-                                } finally {
-                                  setLoadingItems(false);
-                                }
-                              }}
-                              title="Ver detalhes completos das OSs e vendas desta liquidação"
-                            >
-                              <Eye className="h-3.5 w-3.5 sm:h-3 sm:w-3" /> <span className="hidden sm:inline">Detalhes</span><span className="sr-only sm:hidden">Detalhes</span>
-                            </Button>
-                            {s.receipt_url && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-9 w-9 p-0 sm:h-7 sm:w-auto sm:px-2 text-[11px] gap-1 text-emerald-500 hover:text-emerald-600 hover:bg-emerald-500/10 cursor-pointer"
-                                onClick={(e) => openComprovante(s.receipt_url, e)}
-                                title="Ver comprovante anexado"
-                              >
-                                <Receipt className="h-3.5 w-3.5 sm:h-3 sm:w-3" /> <span className="hidden sm:inline">Comprovante</span><span className="sr-only sm:hidden">Comprovante</span>
-                              </Button>
-                            )}
-                            {!isCancelled && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-9 w-9 p-0 sm:h-7 sm:w-auto sm:px-2 text-[11px] gap-1 text-primary hover:text-primary hover:bg-primary/10"
-                                onClick={async () => {
-                                  try {
-                                    const items = await fetchSettlementItems(s.id);
-                                    const sName = storeMap.get(s.store_id)?.name || "Cell Pro 360";
-                                    const colName = profileMap.get(s.user_id) || "Colaborador";
-                                    const manName = profileMap.get(s.created_by) || "Gestão Financeira";
-                                    generateSettlementReceiptPDF({
-                                      settlement: s,
-                                      items,
-                                      storeName: sName,
-                                      collaboratorName: colName,
-                                      managerName: manName,
-                                    });
-                                    toast.success("Segunda via do recibo detalhado baixada!");
-                                  } catch {
-                                    toast.error("Erro ao gerar 2ª via do recibo");
-                                  }
-                                }}
-                              >
-                                <Download className="h-3.5 w-3.5 sm:h-3 sm:w-3" /> <span className="hidden sm:inline">2ª Via PDF</span><span className="sr-only sm:hidden">2ª Via PDF</span>
-                              </Button>
-                            )}
-                            {!isCancelled && canSettleCommissions && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-9 w-9 p-0 sm:h-7 sm:w-auto sm:px-2 text-[11px] gap-1 text-destructive hover:text-destructive hover:bg-destructive/10 cursor-pointer"
-                                onClick={() => handleOpenCancelModal(s)}
-                                title="Anular esta liquidação e estornar o lançamento financeiro"
-                              >
-                                <RotateCcw className="h-3.5 w-3.5 sm:h-3 sm:w-3" /> <span className="hidden sm:inline">Anular</span><span className="sr-only sm:hidden">Anular</span>
-                              </Button>
-                            )}
-                          </div>
+                          {renderActions(s, isCancelled, "h-7 px-2")}
                         </td>
                       </tr>
                     );

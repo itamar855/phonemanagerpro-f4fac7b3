@@ -74,7 +74,37 @@ export const FinanceiroTab: React.FC<FinanceiroTabProps> = ({
           <CardTitle className="font-display text-sm">Transacoes ({financeiroData.length})</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="overflow-x-auto">
+          <ul className="space-y-2 sm:hidden">
+              {financeiroData.map((t: any, i: number) => (
+                <li key={i} className="flex items-start justify-between gap-3 rounded-lg border border-border/50 bg-muted/20 p-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-foreground [overflow-wrap:anywhere]">{t.descricao}</p>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                      <span>{t.data}</span>
+                      <Badge
+                        variant="outline"
+                        className={
+                          "px-1.5 text-[10px] " +
+                          (t.isEntrada
+                            ? "border-primary/30 text-primary"
+                            : "border-destructive/30 text-destructive")
+                        }
+                      >
+                        {t.tipo}
+                      </Badge>
+                    </div>
+                  </div>
+                  <p
+                    className={
+                      "shrink-0 text-sm font-bold " + (t.isEntrada ? "text-primary" : "text-destructive")
+                    }
+                  >
+                    {formatCurrency(t.valor)}
+                  </p>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto sm:block">
             <table className="w-full text-xs">
               <thead>
                 <tr className="border-b border-border text-muted-foreground">
