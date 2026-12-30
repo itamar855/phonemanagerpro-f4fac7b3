@@ -299,7 +299,39 @@ export const OsTab: React.FC<OsTabProps> = ({
         </CardHeader>
         <CardContent>
           {filteredOSData.length > 0 ? (
-            <div className="overflow-x-auto">
+            <>
+            <ul className="space-y-2 sm:hidden">
+              {filteredOSData.map((o: any, i: number) => (
+                <li key={i} className="rounded-lg border border-border/50 bg-muted/20 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-sm font-bold text-foreground">#{o.order_number ?? "-"}</span>
+                    <Badge variant="outline" className={`text-[10px] ${getStatusColor(o.status)}`}>
+                      {getStatusLabel(o.status)}
+                    </Badge>
+                  </div>
+                  <div className="mt-1.5 flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-foreground [overflow-wrap:anywhere]">{o.customer_name}</p>
+                      <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                        {o.device_brand} {o.device_model}
+                      </p>
+                      {o.requested_service && (
+                        <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{o.requested_service}</p>
+                      )}
+                    </div>
+                    <p className="shrink-0 text-sm font-bold text-primary">
+                      {formatCurrency(Number(o.final_price || o.estimated_price || 0))}
+                    </p>
+                  </div>
+                  <p className="mt-1.5 text-[11px] text-muted-foreground">
+                    Entrada {new Date(o.created_at).toLocaleDateString("pt-BR")}
+                    {o.delivered_at ? ` · Entrega ${new Date(o.delivered_at).toLocaleDateString("pt-BR")}` : ""}
+                    {profileMap.get(osExecutorId(o as any) ?? "") ? ` · ${profileMap.get(osExecutorId(o as any) ?? "")}` : ""}
+                  </p>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto sm:block">
               <table className="w-full text-xs">
                 <thead>
                   <tr className="border-b border-border text-muted-foreground">
@@ -348,6 +380,7 @@ export const OsTab: React.FC<OsTabProps> = ({
                 </tbody>
               </table>
             </div>
+            </>
           ) : (
             <p className="text-xs text-muted-foreground text-center py-8">
               Nenhuma OS encontrada com os filtros selecionados
