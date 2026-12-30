@@ -12,6 +12,9 @@ export interface CaixaTabProps {
   currentStoreName: string;
 }
 
+// Colunas escondidas no celular (a tabela inteira aparece de sm para cima).
+const MOBILE_HIDDEN_COLS = new Set(["Abertura", "Esperado", "Motivo"]);
+
 export const CaixaTab: React.FC<CaixaTabProps> = ({
   filterProps,
   caixaData,
@@ -59,7 +62,7 @@ export const CaixaTab: React.FC<CaixaTabProps> = ({
                   <tr className="border-b border-border text-muted-foreground">
                     {["Data", "Loja", "Status", "Abertura", "Fechamento", "Esperado", "Diferenca", "Motivo"].map(
                       (h) => (
-                        <th key={h} className="text-left py-2 px-2 font-medium whitespace-nowrap">
+                        <th key={h} className={`text-left py-2 px-2 font-medium whitespace-nowrap${MOBILE_HIDDEN_COLS.has(h) ? " hidden sm:table-cell" : ""}`}>
                           {h}
                         </th>
                       )
@@ -84,11 +87,11 @@ export const CaixaTab: React.FC<CaixaTabProps> = ({
                           {r.status}
                         </Badge>
                       </td>
-                      <td className="py-2 px-2 whitespace-nowrap">{formatCurrency(r.abertura)}</td>
+                      <td className="hidden sm:table-cell py-2 px-2 whitespace-nowrap">{formatCurrency(r.abertura)}</td>
                       <td className="py-2 px-2 whitespace-nowrap">
                         {r.status === "Fechado" ? formatCurrency(r.fechamento) : "—"}
                       </td>
-                      <td className="py-2 px-2 whitespace-nowrap">
+                      <td className="hidden sm:table-cell py-2 px-2 whitespace-nowrap">
                         {r.status === "Fechado" ? formatCurrency(r.esperado) : "—"}
                       </td>
                       <td
@@ -99,7 +102,7 @@ export const CaixaTab: React.FC<CaixaTabProps> = ({
                       >
                         {r.status === "Fechado" ? formatCurrency(r.diferenca) : "—"}
                       </td>
-                      <td className="py-2 px-2 text-muted-foreground">{r.motivo || "—"}</td>
+                      <td className="hidden sm:table-cell py-2 px-2 text-muted-foreground">{r.motivo || "—"}</td>
                     </tr>
                   ))}
                 </tbody>

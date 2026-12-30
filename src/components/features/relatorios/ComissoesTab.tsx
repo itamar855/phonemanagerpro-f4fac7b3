@@ -70,6 +70,9 @@ export interface ComissoesTabProps {
   fetchRanking: () => void;
 }
 
+// Colunas escondidas no celular (a tabela inteira aparece de sm para cima).
+const MOBILE_HIDDEN_COLS = new Set(["Loja", "Método"]);
+
 export const ComissoesTab: React.FC<ComissoesTabProps> = ({
   rankPeriod,
   setRankPeriod,
@@ -415,7 +418,7 @@ export const ComissoesTab: React.FC<ComissoesTabProps> = ({
                 <thead>
                   <tr className="border-b border-border text-muted-foreground">
                     {["Data da Baixa", "Colaborador", "Loja", "Método", "Valor Total", "Ações"].map((h) => (
-                      <th key={h} className="text-left py-2 px-2 font-medium whitespace-nowrap">
+                      <th key={h} className={`text-left py-2 px-2 font-medium whitespace-nowrap${MOBILE_HIDDEN_COLS.has(h) ? " hidden sm:table-cell" : ""}`}>
                         {h}
                       </th>
                     ))}
@@ -443,10 +446,10 @@ export const ComissoesTab: React.FC<ComissoesTabProps> = ({
                         <td className="py-2 px-2 font-semibold text-foreground">
                           {profileMap.get(s.user_id) || "Colaborador"}
                         </td>
-                        <td className="py-2 px-2 text-muted-foreground">
+                        <td className="hidden sm:table-cell py-2 px-2 text-muted-foreground">
                           {storeMap.get(s.store_id)?.name || "Loja"}
                         </td>
-                        <td className="py-2 px-2">
+                        <td className="hidden sm:table-cell py-2 px-2">
                           <Badge variant="outline" className="text-[10px] capitalize">
                             {s.payment_method === "dinheiro" ? "💵 Dinheiro" : s.payment_method.toUpperCase()}
                           </Badge>
@@ -582,7 +585,7 @@ export const ComissoesTab: React.FC<ComissoesTabProps> = ({
           if (!open) setViewingSettlement(null);
         }}
       >
-        <DialogContent className="max-w-4xl max-h-[85vh] flex flex-col p-6">
+        <DialogContent className="max-w-4xl max-h-[90dvh] flex flex-col p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle className="text-base flex items-center justify-between gap-2 pr-4">
               <span className="flex items-center gap-2">
@@ -793,7 +796,7 @@ export const ComissoesTab: React.FC<ComissoesTabProps> = ({
           }
         }}
       >
-        <DialogContent className="max-w-md p-6">
+        <DialogContent className="max-w-md p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle className="text-base flex items-center gap-2 text-destructive">
               <RotateCcw className="h-4 w-4" /> Anular Liquidação de Comissão

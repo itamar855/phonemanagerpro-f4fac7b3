@@ -1420,8 +1420,8 @@ const Caixa = () => {
                     <thead className="border-b">
                       <tr>
                         <th className="py-2">Data</th>
-                        <th className="py-2">Loja</th>
-                        <th className="py-2">Vendedor</th>
+                        <th className="py-2 hidden sm:table-cell">Loja</th>
+                        <th className="py-2 hidden sm:table-cell">Vendedor</th>
                         <th className="py-2 text-right">Fechamento</th>
                         <th className="py-2 text-right">Diferença</th>
                         <th className="py-2 text-center">Ações</th>
@@ -1431,21 +1431,21 @@ const Caixa = () => {
                       {registersHistory.map(reg => (
                         <tr key={reg.id}>
                           <td className="py-2">{new Date(reg.opened_at).toLocaleDateString("pt-BR")}</td>
-                          <td className="py-2">
+                          <td className="py-2 hidden sm:table-cell">
                             <Badge variant="outline" className="text-[9px] py-0 h-4">{reg.stores?.name || "—"}</Badge>
                           </td>
-                          <td className="py-2 font-medium">{reg.profiles?.display_name || "—"}</td>
+                          <td className="py-2 font-medium hidden sm:table-cell">{reg.profiles?.display_name || "—"}</td>
                           <td className="py-2 text-right font-bold">{formatCurrency(Number(reg.closing_amount))}</td>
                           <td className={`py-2 text-right ${Math.abs(reg.difference || 0) < 0.1 ? "text-primary" : "text-destructive"}`}>
                             {formatCurrency(reg.difference || 0)}
                           </td>
-                          <td className="py-2 text-center flex items-center justify-center gap-2">
-                            <Button variant="outline" className="h-6 px-2 text-[9px] gap-1"
+                          <td className="py-2 text-center flex flex-wrap items-center justify-center gap-2">
+                            <Button variant="outline" className="h-9 px-3 text-xs gap-1 sm:h-6 sm:px-2 sm:text-[9px]"
                               onClick={() => openViewDialog(reg)}>
                               <Eye className="h-3 w-3" /> Visualizar
                             </Button>
                             {userRole === "admin" && (
-                              <Button className="h-6 text-[9px]" 
+                              <Button className="h-9 text-xs sm:h-6 sm:text-[9px]" 
                                 onClick={() => {
                                   setPendingAction({ type: "reopen", id: reg.id });
                                   setJustification("");

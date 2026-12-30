@@ -1985,7 +1985,7 @@ const OrdensServico = () => {
 
       {/* Modal: Quem concluiu o serviço */}
       <Dialog open={!!completedByAsk} onOpenChange={(open) => { if (!open) setCompletedByAsk(null); }}>
-        <DialogContent className="max-w-sm p-6 bg-card border border-border shadow-2xl rounded-2xl">
+        <DialogContent className="max-w-sm p-4 sm:p-6 bg-card border border-border shadow-2xl rounded-2xl">
           <DialogHeader>
             <DialogTitle className="text-lg font-display font-bold">Quem concluiu o serviço?</DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
@@ -2029,7 +2029,7 @@ const OrdensServico = () => {
           setFinalPricePendingStatus(null);
         }
       }}>
-        <DialogContent className="max-w-md p-6 bg-card border border-border shadow-2xl rounded-2xl">
+        <DialogContent className="max-w-md p-4 sm:p-6 bg-card border border-border shadow-2xl rounded-2xl">
           <DialogHeader>
             <div className="flex items-center gap-3 mb-2">
               <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/20">
