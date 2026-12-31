@@ -19,6 +19,7 @@ export interface SalaryPaymentRow {
   gross_amount: number | string;
   advance_discount: number | string;
   net_amount: number | string;
+  payment_method?: string | null;
   status: "paid" | "cancelled" | string;
   paid_at: string;
 }
@@ -85,7 +86,7 @@ export interface PayrollPerson {
   capState: CapStatus;
   payDay: number | null;
   /** pagamento de salário do mês, se já foi pago */
-  paid: { id: string; net: number; discount: number; paidAt: string } | null;
+  paid: { id: string; gross: number; net: number; discount: number; paidAt: string; method: string | null } | null;
   commissionToPay: number;
   commissionBlocked: number;
   advanceBalance: number;
@@ -124,7 +125,7 @@ export function buildPayroll(input: PayrollInput): PayrollPerson[] {
     return {
       userId: m.user_id, name: m.name, salaryState, baseSalary: base, advanceCap: cap,
       capState: capStatus(advanceBalance, cap), payDay: prof?.pay_day ?? null,
-      paid: pay ? { id: pay.id, net: cents(num(pay.net_amount)), discount: cents(num(pay.advance_discount)), paidAt: pay.paid_at } : null,
+      paid: pay ? { id: pay.id, gross: cents(num(pay.gross_amount)), net: cents(num(pay.net_amount)), discount: cents(num(pay.advance_discount)), paidAt: pay.paid_at, method: pay.payment_method ?? null } : null,
       commissionToPay, commissionBlocked: Math.max(0, cents(num(comm?.blocked))), advanceBalance,
       plan: planPayment({ salary: salaryForPlan, commission: commissionToPay, advanceBalance }),
     };
@@ -154,3 +155,22 @@ export const SALARY_STATE_LABEL: Record<SalaryState, string> = {
   unregistered: "Sem cadastro de salário",
   inactive: "Inativo na folha",
 };
+
+export interface SalaryPaymentCheck { grossAmount: number; discount: number; advanceBalance: number; method: string; accountId: string | null }
+
+/** Confere o que dá para conferir antes de chamar o banco (o banco confere tudo de novo). Devolve a mensagem ou null. */
+export function validateSalaryPayment(c: SalaryPaymentCheck): string | null {
+  if (!(cents(num(c.grossAmount)) > 0)) return "Informe o valor do salário.";
+  if (c.method !== "pix" && c.method !== "transferencia") return "Escolha Pix ou transferência. O salário sai da conta bancária.";
+  if (!c.accountId) return "Escolha a conta bancária de onde o salário vai sair.";
+  const d = cents(num(c.discount));
+  if (d < 0) return "O desconto do vale não pode ser negativo.";
+  if (d > cents(num(c.advanceBalance)) + 0.005) return "O desconto passa do vale em aberto.";
+  if (d > cents(num(c.grossAmount)) + 0.005) return "O desconto não pode passar do salário.";
+  return null;
+}
+
+/** Maior desconto de vale que cabe neste salário. */
+export function maxSalaryDiscount(grossAmount: number, advanceBalance: number): number {
+  return Math.max(0, Math.min(cents(num(grossAmount)), cents(num(advanceBalance))));
+}

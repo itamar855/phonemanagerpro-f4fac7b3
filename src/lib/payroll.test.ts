@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPayroll, capStatus, effectiveAdvanceCap, payrollTotals, planPayment, type PayProfile, type SalaryPaymentRow } from "./payroll";
+import { buildPayroll, capStatus, effectiveAdvanceCap, maxSalaryDiscount, payrollTotals, planPayment, validateSalaryPayment, type PayProfile, type SalaryPaymentRow } from "./payroll";
 
 const prof = (over: Partial<PayProfile> = {}): PayProfile => ({ user_id: "u1", base_salary: 1500, advance_cap: null, pay_day: 5, active: true, ...over });
 const pay = (over: Partial<SalaryPaymentRow> = {}): SalaryPaymentRow => ({ id: "p1", user_id: "u1", competence: "2026-12-01", gross_amount: 1500, advance_discount: 0, net_amount: 1500, status: "paid", paid_at: "2026-12-05T12:00:00Z", ...over });
@@ -108,5 +108,28 @@ describe("monta a folha por pessoa", () => {
   it("totais da folha", () => {
     const r = buildPayroll({ members, profiles, payments: [], commission, month: "2026-12" });
     expect(payrollTotals(r)).toEqual({ salaryDue: 1500, salaryPaid: 0, commission: 900, advance: 600, net: 1800 });
+  });
+});
+
+describe("conferência antes de pagar o salário", () => {
+  const ok = { grossAmount: 1500, discount: 400, advanceBalance: 400, method: "pix", accountId: "a1" };
+  it("pagamento certo passa", () => { expect(validateSalaryPayment(ok)).toBeNull(); });
+  it("barra valor zero, forma errada, sem conta, desconto negativo e desconto acima do vale ou do salário", () => {
+    expect(validateSalaryPayment({ ...ok, grossAmount: 0 })).toMatch(/valor do salário/);
+    expect(validateSalaryPayment({ ...ok, method: "dinheiro" })).toMatch(/Pix ou transferência/);
+    expect(validateSalaryPayment({ ...ok, accountId: null })).toMatch(/conta bancária/);
+    expect(validateSalaryPayment({ ...ok, discount: -1 })).toMatch(/negativo/);
+    expect(validateSalaryPayment({ ...ok, discount: 401 })).toMatch(/vale em aberto/);
+    expect(validateSalaryPayment({ ...ok, grossAmount: 300, discount: 400, advanceBalance: 900 })).toMatch(/passar do salário/);
+  });
+  it("transferência também vale; desconto zero sem vale também", () => {
+    expect(validateSalaryPayment({ ...ok, method: "transferencia" })).toBeNull();
+    expect(validateSalaryPayment({ ...ok, discount: 0, advanceBalance: 0 })).toBeNull();
+  });
+  it("maior desconto que cabe", () => {
+    expect(maxSalaryDiscount(1500, 400)).toBe(400);
+    expect(maxSalaryDiscount(300, 900)).toBe(300);
+    expect(maxSalaryDiscount(1500, 0)).toBe(0);
+    expect(maxSalaryDiscount(-1, 50)).toBe(0);
   });
 });
