@@ -46,6 +46,11 @@ export function groupByPerson(advances: AdvanceRow[], deductions: DeductionRow[]
   return list.sort((x, y) => y.open - x.open);
 }
 
+/** O banco barrou o vale por causa do teto (passou do teto ou a pessoa não tem teto cadastrado)? */
+export function isAdvanceCapBlock(message: string | null | undefined): boolean {
+  return /^(ADVANCE_NO_CAP|ADVANCE_ABOVE_CAP)(?::|$)/.test(message ?? "");
+}
+
 /** Texto do aviso na hora de pagar a comissão. Null quando não há saldo. */
 export function openBalanceNotice(name: string, open: number): string | null {
   if (!(open > 0)) return null;
