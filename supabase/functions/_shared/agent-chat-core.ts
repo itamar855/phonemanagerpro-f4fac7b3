@@ -51,6 +51,43 @@ export const PLAN_SCHEMA = {
 
 export const ANSWER_SCHEMA = { type: "OBJECT", properties: { answer: { type: "STRING" } }, required: ["answer"] };
 
+
+const addDays = (iso: string, n: number): string => {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+
+/** Datas já calculadas para a IA só copiar ("hoje", "ontem", "esta semana", "mês passado"...). */
+export function dateCheatSheet(today: string): string {
+  const dow = new Date(`${today}T12:00:00Z`).getUTCDay(); // 0=domingo
+  const weekStart = addDays(today, -((dow + 6) % 7)); // segunda-feira
+  const monthStart = `${today.slice(0, 7)}-01`;
+  const prevEnd = addDays(monthStart, -1);
+  const prev = monthBounds(prevEnd.slice(0, 7));
+  return [
+    `hoje: de=${today} ate=${today}`,
+    `ontem: de=${addDays(today, -1)} ate=${addDays(today, -1)}`,
+    `esta semana (segunda até hoje): de=${weekStart} ate=${today}`,
+    `últimos 7 dias: de=${addDays(today, -6)} ate=${today}`,
+    `este mês: mes=${today.slice(0, 7)}`,
+    `mês passado: mes=${prevEnd.slice(0, 7)} (de=${prev.from} ate=${prev.to})`,
+  ].join("\n");
+}
+
+/** Período dito com palavras na própria pergunta (a IA nem sempre preenche as datas). null = não citou. */
+export function rangeFromQuestion(question: string, today: string): { from: string; to: string } | null {
+  const q = strip(question);
+  if (/\bontem\b/.test(q)) { const d = addDays(today, -1); return { from: d, to: d }; }
+  if (/\bhoje\b/.test(q)) return { from: today, to: today };
+  if (/\bultimos? 7 dias\b/.test(q)) return { from: addDays(today, -6), to: today };
+  if (/\b(esta|essa|desta|dessa|nesta|nessa) semana\b/.test(q)) {
+    const dow = new Date(`${today}T12:00:00Z`).getUTCDay();
+    return { from: addDays(today, -((dow + 6) % 7)), to: today };
+  }
+  return null;
+}
+
 export function buildPlanSystem(today: string, stores: StoreRef[]): string {
   return `Você é o Agente do dono de uma rede de lojas de celular (CellManagerPro). Hoje é ${today} (fuso de Brasília).
 Lojas: ${stores.map((s) => s.name).join("; ") || "nenhuma"}.
@@ -64,7 +101,9 @@ Regras:
 - Se for só conversa (cumprimento, dúvida de como usar), "calls" vazio e a resposta curta em "answer".
 - Se pedirem algo que não é leitura (lançar, editar, apagar, pagar, enviar mensagem), "calls" vazio e explique em "answer" que você só consulta e que a ação é feita na tela pelo dono.
 - Não há ferramenta para dados de clientes (telefone, CPF, endereço): recuse em "answer".
-- "mês passado", "este mês", "hoje", "ontem" e "semana" se convertem com a data de hoje. "Hoje" = de e ate iguais ao dia de hoje.`;
+- Para datas, COPIE destes valores já calculados (use de/ate quando for dia ou semana, mes quando for mês):
+${dateCheatSheet(today)}
+- Pergunta sobre um dia ("hoje", "ontem") usa resumo_periodo com de e ate; NUNCA troque por mês.`;
 }
 
 export function buildAnswerSystem(): string {
@@ -166,6 +205,29 @@ export function filterByPerson<T extends PanelRowLike>(rows: T[], pessoa?: strin
   const words = strip(pessoa ?? "").split(/\s+/).filter(Boolean);
   if (!words.length) return rows;
   return rows.filter((r) => { const parts = strip(r.name).split(/\s+/); return words.every((w) => parts.some((x) => nickMatches(w, x))); });
+}
+
+
+export interface OverviewLike {
+  user_id: string; name: string;
+  sales_pending: number; os_pending: number; os_blocked: number; os_blocked_count: number;
+  paid_total: number; advance_balance: number;
+}
+const r2 = (v: number) => Math.round((Number(v) + Number.EPSILON) * 100) / 100;
+
+/** Linha de uma pessoa com nomes claros em português (a IA lia "sales_pending" como valor de venda, e é comissão). */
+export function personView(row: OverviewLike, extra = 0) {
+  const vendas = r2(row.sales_pending), os = r2(row.os_pending), metas = r2(extra);
+  return {
+    nome: row.name,
+    comissao_de_vendas_a_pagar_agora: vendas,
+    comissao_de_os_a_pagar_agora: os,
+    comissao_de_metas_e_acessorios_a_pagar_agora: metas,
+    TOTAL_DE_COMISSAO_A_PAGAR_AGORA: r2(vendas + os + metas),
+    comissao_de_os_bloqueada_falta_lancar_no_caixa: r2(row.os_blocked),
+    comissao_ja_paga_no_mes: r2(row.paid_total),
+    vale_em_aberto: r2(row.advance_balance),
+  };
 }
 
 export interface FindingLike { check_key: string; severity: string; title: string }

@@ -5,7 +5,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.8";
 import { generateJson } from "../_shared/llm.ts";
 import {
   ANSWER_SCHEMA, FALLBACK_ANSWER, MAX_CALLS, PLAN_SCHEMA, TOOL_LABEL, buildAnswerSystem, buildAnswerTurns, buildPlanSystem,
-  filterByPerson, parseAnswer, parsePlan, resolveMonth, resolveRange, resolveStore, sanitizeHistory, summarizeFindings,
+  filterByPerson, parseAnswer, parsePlan, personView, rangeFromQuestion, resolveMonth, resolveRange, resolveStore, sanitizeHistory, summarizeFindings,
+  type OverviewLike,
   type ChatMsg, type StoreRef, type ToolCall, type ToolName,
 } from "../_shared/agent-chat-core.ts";
 
@@ -17,9 +18,25 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const friendly = (m: string) => (m ?? "").replace(/^[A-Z_]+:\s*/, "") || "erro";
 const todayBr = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 
+/** Metas, negociação e acessórios ainda não pagos da loja (eap_commission_report menos o já pago, mais acessórios). */
+async function extrasByUser(db: any, storeId: string, from: string, to: string): Promise<Map<string, { name: string; total: number }>> {
+  const out = new Map<string, { name: string; total: number }>();
+  const add = (uid: string, name: string, v: number) => { const cur = out.get(uid) ?? { name, total: 0 }; cur.total += v; out.set(uid, cur); };
+  const { data, error } = await db.rpc("eap_commission_report", { p_store: storeId, p_from: from, p_to: to });
+  const lines = error ? [] : ((data ?? []) as any[]).filter((r) => !r.simulated && r.source_id && Number(r.commission) > 0);
+  if (lines.length) {
+    const { data: paid } = await db.from("eap_commission_payments").select("event, source_id").eq("store_id", storeId).in("source_id", lines.map((r: any) => r.source_id));
+    const paidKeys = new Set<string>((paid ?? []).map((p: any) => `${p.event}|${p.source_id}`));
+    for (const r of lines) if (!paidKeys.has(`${r.event}|${r.source_id}`)) add(r.user_id, r.person_name ?? "Usuário", Number(r.commission));
+  }
+  const { data: acc } = await db.rpc("accessory_commission_pending", { p_store: storeId });
+  for (const r of (acc ?? []) as any[]) if (Number(r.commission) > 0) add(r.user_id, r.person_name ?? "Usuário", Number(r.commission));
+  return out;
+}
+
 interface ToolResult { tool: ToolName; args: Record<string, unknown>; data?: unknown; error?: string }
 
-async function runTool(db: any, c: ToolCall, stores: StoreRef[], today: string): Promise<ToolResult> {
+async function runTool(db: any, c: ToolCall, stores: StoreRef[], today: string, question: string): Promise<ToolResult> {
   const store = resolveStore(c.loja, stores);
   const args: Record<string, unknown> = { loja: c.loja ?? "todas" };
   if (store === undefined) return { tool: c.tool, args, error: `Não achei a loja "${c.loja}". Lojas: ${stores.map((s) => s.name).join("; ")}.` };
@@ -35,20 +52,16 @@ async function runTool(db: any, c: ToolCall, stores: StoreRef[], today: string):
         for (const id of ids) {
           const { data, error } = await db.rpc("agent_commission_overview", { p_store: id, p_from: from, p_to: to });
           if (error) throw new Error(friendly(error.message));
-          const rows = filterByPerson((data ?? []) as { name: string }[], c.pessoa);
-          out.push({ loja: nameOf(id), pessoas: rows });
+          // metas, negociação e acessórios a pagar: mesma conta da tela de Relatórios
+          const extras = await extrasByUser(db, id, from, to);
+          const rows = (data ?? []) as OverviewLike[];
+          const known = new Set(rows.map((r) => r.user_id));
+          const people = rows.map((r) => personView(r, extras.get(r.user_id)?.total ?? 0));
+          for (const [uid, e] of extras) if (!known.has(uid)) people.push(personView({ user_id: uid, name: e.name, sales_pending: 0, os_pending: 0, os_blocked: 0, os_blocked_count: 0, paid_total: 0, advance_balance: 0 }, e.total));
+          const wanted = filterByPerson(people.map((p) => ({ ...p, name: p.nome })), c.pessoa).map(({ name: _n, ...p }) => p);
+          out.push({ loja: nameOf(id), pessoas: wanted });
         }
-        // metas e acessórios (mesmas funções da tela de Relatórios), por loja
-        for (const o of out as { loja: string; pessoas: any[] }[]) {
-          const id = ids[(out as any[]).indexOf(o)];
-          const { data: acc } = await db.rpc("accessory_commission_pending", { p_store: id });
-          const extras = ((acc ?? []) as any[]).filter((r) => Number(r.commission) > 0);
-          const wanted = new Set(o.pessoas.map((p: any) => p.user_id));
-          const by = new Map<string, number>();
-          for (const r of extras) if (!c.pessoa || wanted.has(r.user_id)) by.set(r.person_name, (by.get(r.person_name) ?? 0) + Number(r.commission));
-          (o as any).acessorios_a_pagar = [...by].map(([nome, valor]) => ({ nome, valor: Math.round(valor * 100) / 100 }));
-        }
-        return { tool: c.tool, args, data: { mes: month, lojas: out, observacao: "Valores de vendas e OS já são o que o banco aceitaria pagar agora; acessorios_a_pagar são metas/acessórios a pagar além disso." } };
+        return { tool: c.tool, args, data: { mes: month, lojas: out, observacao: "Todos os valores são COMISSÃO em reais. TOTAL_DE_COMISSAO_A_PAGAR_AGORA já soma vendas, OS e metas/acessórios; a OS bloqueada não está nesse total. Loja com lista de pessoas vazia = ninguém teve comissão, pagamento ou vale nessa loja nesse mês (não é erro nem instabilidade)." } };
       }
       case "vigia": {
         args.gravidade = c.gravidade ?? "todas";
@@ -57,7 +70,8 @@ async function runTool(db: any, c: ToolCall, stores: StoreRef[], today: string):
         return { tool: c.tool, args, data: summarizeFindings((data ?? []) as any[], c.gravidade) };
       }
       case "resumo_periodo": {
-        const { from, to } = resolveRange(c, today);
+        const said = rangeFromQuestion(question, today);
+        const { from, to } = said ?? resolveRange(c, today);
         args.de = from; args.ate = to;
         const { data, error } = await db.rpc("agent_period_summary", { p_store: store, p_from: from, p_to: to });
         if (error) throw new Error(friendly(error.message));
@@ -110,7 +124,7 @@ Deno.serve(async (req) => {
       await (db as any).rpc("agent_log_chat", { p_question: history[history.length - 1].text, p_tools: [] });
       return json({ answer, sources: [] });
     }
-    const results = await Promise.all(plan.calls.slice(0, MAX_CALLS).map((c) => runTool(db, c, stores, today)));
+    const results = await Promise.all(plan.calls.slice(0, MAX_CALLS).map((c) => runTool(db, c, stores, today, history[history.length - 1].text)));
     let answer: string | null = null;
     try {
       const ans = await generateJson({ system: buildAnswerSystem(), turns: buildAnswerTurns(history, results), schema: ANSWER_SCHEMA, timeoutMs: 25_000 });

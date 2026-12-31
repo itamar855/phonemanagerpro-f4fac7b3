@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  buildAnswerTurns, filterByPerson, monthBounds, parseAnswer, parsePlan, resolveMonth, resolveRange, resolveStore, sanitizeHistory, summarizeFindings,
+  buildAnswerTurns, dateCheatSheet, rangeFromQuestion, filterByPerson, personView, monthBounds, parseAnswer, parsePlan, resolveMonth, resolveRange, resolveStore, sanitizeHistory, summarizeFindings,
   MAX_CALLS, type StoreRef,
 } from "../../../supabase/functions/_shared/agent-chat-core";
 
@@ -125,5 +125,55 @@ describe("respostas da IA", () => {
     expect(t).toHaveLength(3);
     expect(t[2].text).toContain("quanto?");
     expect(t[2].text).toContain('"total":5');
+  });
+});
+
+describe("personView", () => {
+  const row = { user_id: "u", name: "Gabriely", sales_pending: 651.3, os_pending: 0, os_blocked: 30, os_blocked_count: 1, paid_total: 10, advance_balance: 500 };
+  it("soma vendas + OS + metas no total e usa nomes claros", () => {
+    const v = personView(row, 112.76);
+    expect(v.TOTAL_DE_COMISSAO_A_PAGAR_AGORA).toBe(764.06);
+    expect(v.comissao_de_metas_e_acessorios_a_pagar_agora).toBe(112.76);
+    expect(v.vale_em_aberto).toBe(500);
+  });
+  it("OS bloqueada não entra no total a pagar", () => {
+    expect(personView(row, 0).TOTAL_DE_COMISSAO_A_PAGAR_AGORA).toBe(651.3);
+    expect(personView(row, 0).comissao_de_os_bloqueada_falta_lancar_no_caixa).toBe(30);
+  });
+  it("sem extra assume zero", () => {
+    expect(personView({ ...row, sales_pending: 0 }).TOTAL_DE_COMISSAO_A_PAGAR_AGORA).toBe(0);
+  });
+});
+
+describe("dateCheatSheet", () => {
+  it("hoje, ontem, semana e mês passado já calculados", () => {
+    const s = dateCheatSheet("2026-12-31"); // quinta-feira
+    expect(s).toContain("hoje: de=2026-12-31 ate=2026-12-31");
+    expect(s).toContain("ontem: de=2026-12-30 ate=2026-12-30");
+    expect(s).toContain("esta semana (segunda até hoje): de=2026-12-28 ate=2026-12-31");
+    expect(s).toContain("mês passado: mes=2026-11 (de=2026-11-01 ate=2026-11-30)");
+  });
+  it("virada de ano e de mês", () => {
+    const s = dateCheatSheet("2027-01-01");
+    expect(s).toContain("ontem: de=2026-12-31 ate=2026-12-31");
+    expect(s).toContain("mês passado: mes=2026-12");
+    expect(dateCheatSheet("2027-03-01")).toContain("mês passado: mes=2027-02 (de=2027-02-01 ate=2027-02-28)");
+  });
+  it("domingo pertence à semana que começou na segunda anterior", () => {
+    expect(dateCheatSheet("2027-01-03")).toContain("de=2026-12-28 ate=2027-01-03");
+  });
+});
+
+describe("rangeFromQuestion", () => {
+  const today = "2026-12-31";
+  it("hoje, ontem, semana e 7 dias vêm da pergunta", () => {
+    expect(rangeFromQuestion("Quanto vendemos hoje na Vila Eulália?", today)).toEqual({ from: today, to: today });
+    expect(rangeFromQuestion("Quantas OS foram entregues ontem?", today)).toEqual({ from: "2026-12-30", to: "2026-12-30" });
+    expect(rangeFromQuestion("Resumo de vendas desta semana", today)).toEqual({ from: "2026-12-28", to: today });
+    expect(rangeFromQuestion("e nos últimos 7 dias?", today)).toEqual({ from: "2026-12-25", to: today });
+  });
+  it("pergunta sem dia citado devolve null (vale o que a IA escolheu)", () => {
+    expect(rangeFromQuestion("Resumo do mês", today)).toBeNull();
+    expect(rangeFromQuestion("comissão de novembro", today)).toBeNull();
   });
 });
