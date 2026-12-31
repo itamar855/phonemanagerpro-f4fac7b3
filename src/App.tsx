@@ -8,37 +8,39 @@ import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import AppLayout from "@/components/AppLayout";
-import Index from "./pages/Index";
 import Login from "./pages/Login";
-import Estoque from "./pages/Estoque";
-import Transacoes from "./pages/Transacoes";
-import Vendas from "./pages/Vendas";
-import Lojas from "./pages/Lojas";
-import OrdensServico from "./pages/OrdensServico";
-import Equipe from "./pages/Equipe";
-import Adiantamentos from "./pages/Adiantamentos";
-import AgenteComissoes from "./pages/AgenteComissoes";
-import AgenteVigia from "./pages/AgenteVigia";
-import AgenteConversar from "./pages/AgenteConversar";
-import Clientes from "./pages/Clientes";
-import Relatorios from "./pages/Relatorios";
-import Instalar from "./pages/Instalar";
-import ResetPassword from "./pages/ResetPassword";
-import Auditoria from "./pages/Auditoria";
-import AIAssistant from "./pages/AIAssistant";
 import NotFound from "./pages/NotFound";
-import Caixa from "./pages/Caixa";
-import Contas from "./pages/Contas";
-import OSPublica from "./pages/OSPublica";
-import Configuracoes from "./pages/Configuracoes";
-import FinancasPF from "./pages/FinancasPF";
-import Avaliacao from "./pages/Avaliacao";
-import TesteMeta from "./pages/TesteMeta";
-import NotasFiscais from "./pages/NotasFiscais";
-import ConfiguracoesFiscais from "./pages/ConfiguracoesFiscais";
 
 // Inicializar debug logger (registra listeners globais de erro)
 import "@/utils/debugLogger";
+
+// Páginas baixadas só quando alguém as abre (antes tudo vinha junto na primeira abertura do app)
+const Index = lazy(() => import("./pages/Index"));
+const Estoque = lazy(() => import("./pages/Estoque"));
+const Transacoes = lazy(() => import("./pages/Transacoes"));
+const Vendas = lazy(() => import("./pages/Vendas"));
+const Lojas = lazy(() => import("./pages/Lojas"));
+const OrdensServico = lazy(() => import("./pages/OrdensServico"));
+const Equipe = lazy(() => import("./pages/Equipe"));
+const Adiantamentos = lazy(() => import("./pages/Adiantamentos"));
+const AgenteComissoes = lazy(() => import("./pages/AgenteComissoes"));
+const AgenteVigia = lazy(() => import("./pages/AgenteVigia"));
+const AgenteConversar = lazy(() => import("./pages/AgenteConversar"));
+const Clientes = lazy(() => import("./pages/Clientes"));
+const Relatorios = lazy(() => import("./pages/Relatorios"));
+const Instalar = lazy(() => import("./pages/Instalar"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const Auditoria = lazy(() => import("./pages/Auditoria"));
+const AIAssistant = lazy(() => import("./pages/AIAssistant"));
+const Caixa = lazy(() => import("./pages/Caixa"));
+const Contas = lazy(() => import("./pages/Contas"));
+const OSPublica = lazy(() => import("./pages/OSPublica"));
+const Configuracoes = lazy(() => import("./pages/Configuracoes"));
+const FinancasPF = lazy(() => import("./pages/FinancasPF"));
+const Avaliacao = lazy(() => import("./pages/Avaliacao"));
+const TesteMeta = lazy(() => import("./pages/TesteMeta"));
+const NotasFiscais = lazy(() => import("./pages/NotasFiscais"));
+const ConfiguracoesFiscais = lazy(() => import("./pages/ConfiguracoesFiscais"));
 
 // Módulo CRM independente: só é baixado quando alguém abre /crm
 const CrmModule = lazy(() => import("./modules/crm"));
@@ -73,7 +75,7 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
     );
   }
   if (!session) return <Navigate to="/login" replace />;
-  return <AppLayout>{children}</AppLayout>;
+  return <AppLayout><Suspense fallback={<ModuleFallback />}>{children}</Suspense></AppLayout>;
 };
 
 const PublicRoute = ({ children }: { children: React.ReactNode }) => {
@@ -124,11 +126,11 @@ const App = () => (
                 <Route path="/metas/*" element={<ProtectedRoute><Suspense fallback={<ModuleFallback />}><MetasModule /></Suspense></ProtectedRoute>} />
                 <Route path="/assistente-ia" element={<ProtectedRoute><AIAssistant /></ProtectedRoute>} />
                 <Route path="/teste-meta" element={<ProtectedRoute><TesteMeta /></ProtectedRoute>} />
-                <Route path="/instalar" element={<Instalar />} />
-                <Route path="/reset-password" element={<ResetPassword />} />
+                <Route path="/instalar" element={<Suspense fallback={<ModuleFallback />}><Instalar /></Suspense>} />
+                <Route path="/reset-password" element={<Suspense fallback={<ModuleFallback />}><ResetPassword /></Suspense>} />
                 {/* Rota pública para o cliente acompanhar a OS */}
-                <Route path="/os/:id" element={<OSPublica />} />
-                <Route path="/avaliacao" element={<Avaliacao />} />
+                <Route path="/os/:id" element={<Suspense fallback={<ModuleFallback />}><OSPublica /></Suspense>} />
+                <Route path="/avaliacao" element={<Suspense fallback={<ModuleFallback />}><Avaliacao /></Suspense>} />
                 <Route path="/avaliacao/:token" element={<Suspense fallback={<ModuleFallback />}><AvaliacaoTrocaPublica /></Suspense>} />
                 <Route path="/privacidade" element={<Suspense fallback={<ModuleFallback />}><Privacidade /></Suspense>} />
                 <Route path="/termos" element={<Suspense fallback={<ModuleFallback />}><Termos /></Suspense>} />

@@ -35,8 +35,9 @@ export default defineConfig(({ mode }) => ({
       output: {
         manualChunks(id) {
           if (id.includes("node_modules")) {
-            if (id.includes("jspdf")) {
-              return "vendor-jspdf";
+            // Gerador de PDF e o que ele puxa: sem chunk forçado, só é baixado por quem abre uma tela que gera PDF
+            if (/node_modules\/(jspdf|html2canvas|canvg|dompurify|fflate|fast-png|iobuffer|pako|rgbcolor|stackblur-canvas|svg-pathdata|raf)\//.test(id)) {
+              return undefined;
             }
             if (id.includes("lucide-react")) {
               return "vendor-lucide";
