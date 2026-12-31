@@ -318,8 +318,10 @@ BEGIN
     'de', p_from, 'ate', p_to,
     'avaliacoes', (SELECT count(*) FROM b),
     'por_status', COALESCE((SELECT jsonb_object_agg(status, q) FROM (SELECT status, count(*) AS q FROM b GROUP BY status) x), '{}'::jsonb),
-    'aceitas_valor_acordado_total', (SELECT COALESCE(round(sum(agreed_value) FILTER (WHERE status = 'aceita'), 2), 0) FROM b),
-    'aceitas_sem_venda', (SELECT count(*) FROM b WHERE status = 'aceita' AND sale_id IS NULL),
+    'aceitas_valor_acordado_total_de_todas_as_aceitas', (SELECT COALESCE(round(sum(agreed_value) FILTER (WHERE status = 'aceita'), 2), 0) FROM b),
+    'aceitas_qtd', (SELECT count(*) FROM b WHERE status = 'aceita'),
+    'aceitas_sem_venda_qtd', (SELECT count(*) FROM b WHERE status = 'aceita' AND sale_id IS NULL),
+    'aceitas_sem_venda_valor_acordado', (SELECT COALESCE(round(sum(agreed_value), 2), 0) FROM b WHERE status = 'aceita' AND sale_id IS NULL),
     'bloqueadas', (SELECT count(*) FROM b WHERE blocked),
     'modelos_mais_avaliados', COALESCE((SELECT jsonb_agg(jsonb_build_object('modelo', m, 'qtd', q) ORDER BY q DESC)
          FROM (SELECT btrim(COALESCE(brand, '') || ' ' || COALESCE(model, '') || ' ' || COALESCE(storage, '')) AS m, count(*) AS q FROM b GROUP BY 1 ORDER BY count(*) DESC LIMIT 10) x), '[]'::jsonb)
