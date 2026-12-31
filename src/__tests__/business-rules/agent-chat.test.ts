@@ -1,0 +1,129 @@
+import { describe, it, expect } from "vitest";
+import {
+  buildAnswerTurns, filterByPerson, monthBounds, parseAnswer, parsePlan, resolveMonth, resolveRange, resolveStore, sanitizeHistory, summarizeFindings,
+  MAX_CALLS, type StoreRef,
+} from "../../../supabase/functions/_shared/agent-chat-core";
+
+const stores: StoreRef[] = [
+  { id: "ve", name: "Restaura Phone Brasil (Vila Eulalia)" },
+  { id: "sl", name: "Restaura Phone Brasil (Santa Luzia)" },
+];
+
+describe("parsePlan", () => {
+  it("lê as chamadas válidas e descarta ferramenta inventada", () => {
+    const p = parsePlan(JSON.stringify({ calls: [{ tool: "estoque", loja: "santa luzia" }, { tool: "apagar_tudo" }, { tool: "vales" }], answer: "" }));
+    expect(p.calls.map((c) => c.tool)).toEqual(["estoque", "vales"]);
+    expect(p.answer).toBeNull();
+  });
+  it("limita o número de chamadas", () => {
+    const calls = Array.from({ length: 9 }, () => ({ tool: "vigia" }));
+    expect(parsePlan(JSON.stringify({ calls })).calls).toHaveLength(MAX_CALLS);
+  });
+  it("lixo ou texto vira plano vazio", () => {
+    expect(parsePlan("não é json")).toEqual({ calls: [], answer: null });
+    expect(parsePlan(JSON.stringify({ calls: "x", answer: 5 }))).toEqual({ calls: [], answer: null });
+  });
+  it("só conversa: devolve a resposta direta", () => {
+    expect(parsePlan(JSON.stringify({ calls: [], answer: " Oi! " })).answer).toBe("Oi!");
+  });
+  it("não aceita campos fora da lista (nada de SQL passando)", () => {
+    const [c] = parsePlan(JSON.stringify({ calls: [{ tool: "vigia", sql: "drop table x", gravidade: "alta" }] })).calls;
+    expect(Object.keys(c)).not.toContain("sql");
+    expect(c.gravidade).toBe("alta");
+  });
+});
+
+describe("resolveStore", () => {
+  it("acha pelo nome falado, sem acento e em qualquer ordem", () => {
+    expect(resolveStore("vila eulália", stores)).toBe("ve");
+    expect(resolveStore("Santa Luzia", stores)).toBe("sl");
+    expect(resolveStore("luzia", stores)).toBe("sl");
+  });
+  it("vazio e 'todas' significam todas as lojas (null)", () => {
+    expect(resolveStore(undefined, stores)).toBeNull();
+    expect(resolveStore("todas as lojas", stores)).toBeNull();
+  });
+  it("loja que não existe devolve undefined", () => {
+    expect(resolveStore("Copacabana", stores)).toBeUndefined();
+  });
+});
+
+describe("períodos", () => {
+  it("mês inteiro, inclusive fevereiro bissexto", () => {
+    expect(monthBounds("2028-02")).toEqual({ from: "2028-02-01", to: "2028-02-29" });
+  });
+  it("de/ate válidos têm prioridade; mês vale; senão, mês de hoje até hoje", () => {
+    expect(resolveRange({ de: "2026-12-05", ate: "2026-12-10" }, "2026-12-31")).toEqual({ from: "2026-12-05", to: "2026-12-10" });
+    expect(resolveRange({ mes: "2026-11" }, "2026-12-31")).toEqual({ from: "2026-11-01", to: "2026-11-30" });
+    expect(resolveRange({}, "2026-12-15")).toEqual({ from: "2026-12-01", to: "2026-12-15" });
+  });
+  it("datas inválidas ou invertidas caem no padrão", () => {
+    expect(resolveRange({ de: "2026-12-10", ate: "2026-12-01" }, "2026-12-15")).toEqual({ from: "2026-12-01", to: "2026-12-15" });
+    expect(resolveRange({ mes: "2026-13" }, "2026-12-15")).toEqual({ from: "2026-12-01", to: "2026-12-15" });
+    expect(resolveMonth({ mes: "abc" }, "2026-12-15")).toBe("2026-12");
+  });
+});
+
+describe("sanitizeHistory", () => {
+  it("fica com as últimas 8, começando por pergunta e terminando em pergunta", () => {
+    const msgs = Array.from({ length: 12 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", text: `m${i}` }));
+    msgs.push({ role: "user", text: "agora" });
+    const h = sanitizeHistory(msgs)!;
+    expect(h[0].role).toBe("user");
+    expect(h[h.length - 1].text).toBe("agora");
+    expect(h.length).toBeLessThanOrEqual(8);
+  });
+  it("rejeita vazio, lixo e histórico que termina na resposta", () => {
+    expect(sanitizeHistory([])).toBeNull();
+    expect(sanitizeHistory("x")).toBeNull();
+    expect(sanitizeHistory([{ role: "user", text: "oi" }, { role: "assistant", text: "olá" }])).toBeNull();
+  });
+  it("corta texto enorme", () => {
+    const h = sanitizeHistory([{ role: "user", text: "a".repeat(9000) }])!;
+    expect(h[0].text.length).toBe(1500);
+  });
+});
+
+describe("filterByPerson", () => {
+  const rows = [{ name: "Gabriely Dos Santos Nonato" }, { name: "Daniel Maycon" }, { name: "istephani Lima Santos" }];
+  it("acha pelo começo do nome ou por palavras", () => {
+    expect(filterByPerson(rows, "gabi").map((r) => r.name)).toEqual(["Gabriely Dos Santos Nonato"]);
+    expect(filterByPerson(rows, "Gabriely Santos")).toHaveLength(1);
+    expect(filterByPerson(rows, "daniel")[0].name).toBe("Daniel Maycon");
+    expect(filterByPerson(rows, "gabi").map((r) => r.name)).not.toContain("istephani Lima Santos");
+    expect(filterByPerson(rows, "xyz")).toHaveLength(0);
+  });
+  it("sem nome devolve todo mundo", () => {
+    expect(filterByPerson(rows, undefined)).toHaveLength(3);
+  });
+});
+
+describe("summarizeFindings", () => {
+  const f = [
+    { check_key: "os_parada", severity: "media", title: "a" }, { check_key: "os_parada", severity: "media", title: "b" },
+    { check_key: "aparelho_parado", severity: "baixa", title: "c" }, { check_key: "venda_sem_transacao", severity: "alta", title: "d" },
+  ];
+  it("conta por tipo e põe a mais grave primeiro", () => {
+    const s = summarizeFindings(f);
+    expect(s.total_abertos).toBe(4);
+    expect(s.por_tipo.os_parada).toBe(2);
+    expect(s.principais[0].texto).toBe("d");
+  });
+  it("filtra por gravidade", () => {
+    expect(summarizeFindings(f, "Média").total_abertos).toBe(2);
+  });
+});
+
+describe("respostas da IA", () => {
+  it("parseAnswer lê só o texto da resposta", () => {
+    expect(parseAnswer(JSON.stringify({ answer: " ok " }))).toBe("ok");
+    expect(parseAnswer("zzz")).toBeNull();
+    expect(parseAnswer(JSON.stringify({ answer: "" }))).toBeNull();
+  });
+  it("monta a rodada final com a pergunta e os dados", () => {
+    const t = buildAnswerTurns([{ role: "user", text: "oi" }, { role: "assistant", text: "olá" }, { role: "user", text: "quanto?" }], [{ tool: "vales", args: {}, data: { total: 5 } }]);
+    expect(t).toHaveLength(3);
+    expect(t[2].text).toContain("quanto?");
+    expect(t[2].text).toContain('"total":5');
+  });
+});
