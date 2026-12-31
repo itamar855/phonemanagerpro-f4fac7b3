@@ -3,12 +3,12 @@
 import { useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, HandCoins, Loader2, ShieldCheck, Wallet } from "lucide-react";
+import { AlertTriangle, HandCoins, Loader2, Wallet } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useIsAgentOwner } from "@/hooks/features/agent/useIsAgentOwner";
 import { useAgentCommission } from "@/hooks/features/agent/useAgentCommission";
-import { AgentTabs } from "@/components/features/agent/AgentTabs";
+import { AgentHeader } from "@/components/features/agent/AgentTabs";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -87,17 +87,15 @@ export default function AgenteComissoes() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-4 p-4">
-      <AgentTabs />
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold"><ShieldCheck className="h-6 w-6" aria-hidden /> Agente: comissão por pessoa</h1>
-        <p className="mt-0.5 text-sm text-muted-foreground">Só leitura. Mostra o que o sistema aceitaria pagar agora, com a mesma conta da liquidação. Só você vê esta tela.</p>
-      </div>
+      <AgentHeader title="Comissão por pessoa">
+        Só leitura. Mostra o que o sistema aceitaria pagar agora, com a mesma conta da liquidação. Só você vê esta tela.
+      </AgentHeader>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <Label htmlFor="ag-loja">Loja</Label>
           <select id="ag-loja" value={effectiveStore ?? ""} onChange={(e) => setStoreId(e.target.value)}
-            className="mt-1 h-11 w-full rounded-md border border-input bg-background px-3 text-sm">
+            className="mt-1 h-11 w-full rounded-md border border-input bg-background px-3 text-base md:text-sm">
             {list.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </div>

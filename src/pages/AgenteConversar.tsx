@@ -6,7 +6,7 @@ import { Navigate } from "react-router-dom";
 import { Bot, Loader2, Send, User } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useIsAgentOwner } from "@/hooks/features/agent/useIsAgentOwner";
-import { AgentTabs } from "@/components/features/agent/AgentTabs";
+import { AgentHeader } from "@/components/features/agent/AgentTabs";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -63,11 +63,7 @@ export default function AgenteConversar() {
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
-      <AgentTabs />
-      <div>
-        <h1 className="text-2xl font-bold">Agente: conversar</h1>
-        <p className="mt-0.5 text-sm text-muted-foreground">Pergunte sobre comissão, vendas, OS, estoque, vales e o que o vigia achou. Só consulta; não lança nem altera nada. Só você vê esta tela.</p>
-      </div>
+      <AgentHeader title="Conversar">Pergunte sobre comissão, vendas, OS, caixa, estoque, equipe, CRM e o que o vigia achou. Só consulta; não lança nem altera nada. Só você vê esta tela.</AgentHeader>
 
       {msgs.length === 0 && (
         <div className="flex flex-wrap gap-2" aria-label="Sugestões de pergunta">
@@ -108,7 +104,7 @@ export default function AgenteConversar() {
       <form onSubmit={(e) => { e.preventDefault(); send(text); }} className="sticky bottom-2 flex gap-2 rounded-xl border bg-background p-2 shadow-sm">
         <label htmlFor="ag-pergunta" className="sr-only">Pergunta</label>
         <input id="ag-pergunta" value={text} onChange={(e) => setText(e.target.value)} maxLength={1500} placeholder="Pergunte ao Agente…"
-          className="h-11 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm" autoComplete="off" />
+          className="h-11 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-base md:text-sm" autoComplete="off" />
         <Button type="submit" className="h-11 shrink-0" disabled={busy || !text.trim()} aria-label="Enviar"><Send className="h-4 w-4" aria-hidden /></Button>
       </form>
     </div>
