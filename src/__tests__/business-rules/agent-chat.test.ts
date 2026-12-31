@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  buildAnswerTurns, dateCheatSheet, rangeFromQuestion, filterByPerson, personView, monthBounds, parseAnswer, parsePlan, resolveMonth, resolveRange, resolveStore, sanitizeHistory, summarizeFindings,
+  buildAnswerTurns, cleanOption, cleanSearchText, dateCheatSheet, rangeFromQuestion, resolvePersonName, filterByPerson, personView, monthBounds, parseAnswer, parsePlan, resolveMonth, resolveRange, resolveStore, sanitizeHistory, summarizeFindings,
   MAX_CALLS, type StoreRef,
 } from "../../../supabase/functions/_shared/agent-chat-core";
 
@@ -175,5 +175,49 @@ describe("rangeFromQuestion", () => {
   it("pergunta sem dia citado devolve null (vale o que a IA escolheu)", () => {
     expect(rangeFromQuestion("Resumo do mês", today)).toBeNull();
     expect(rangeFromQuestion("comissão de novembro", today)).toBeNull();
+  });
+});
+
+describe("novas ferramentas de leitura", () => {
+  it("parsePlan aceita as ferramentas novas e seus filtros", () => {
+    const plan = parsePlan(JSON.stringify({ calls: [
+      { tool: "os_consulta", status: "ready", texto: "iphone 13", pessoa: "rafael" },
+      { tool: "vendas_consulta", pessoa: "gabi" }, { tool: "caixa_consulta" }, { tool: "inventada" },
+    ] }));
+    expect(plan.calls.map((c) => c.tool)).toEqual(["os_consulta", "vendas_consulta", "caixa_consulta"]);
+    expect(plan.calls[0]).toMatchObject({ status: "ready", texto: "iphone 13", pessoa: "rafael" });
+  });
+  it("status e tipo em português viram o valor do sistema; o que não existe é descartado", () => {
+    expect(cleanOption("os_consulta", "status", "Entregues")).toBe("delivered");
+    expect(cleanOption("os_consulta", "status", "em reparo")).toBe("repairing");
+    expect(cleanOption("os_consulta", "status", "ready")).toBe("ready");
+    expect(cleanOption("os_consulta", "status", "sold")).toBeUndefined();
+    expect(cleanOption("estoque_busca", "status", "vendido")).toBe("sold");
+    expect(cleanOption("estoque_busca", "tipo", "peças")).toBe("peca");
+    expect(cleanOption("estoque_busca", "tipo", "celulares")).toBe("celular");
+    expect(cleanOption("estoque_busca", "tipo", "carro")).toBeUndefined();
+    expect(cleanOption("os_consulta", "status", undefined)).toBeUndefined();
+  });
+  it("apelido vira o nome inteiro só quando acha uma pessoa", () => {
+    const staff = ["Gabriely Dos Santos Nonato", "Daniel Maycon", "Rafael Da Silva", "Itamar Monteiro"];
+    expect(resolvePersonName("gabi", staff)).toBe("Gabriely Dos Santos Nonato");
+    expect(resolvePersonName("daniel", staff)).toBe("Daniel Maycon");
+    expect(resolvePersonName("fulano", staff)).toBe("fulano");
+    expect(resolvePersonName(undefined, staff)).toBeUndefined();
+  });
+});
+
+describe("cleanSearchText", () => {
+  it("palavra genérica não vira filtro", () => {
+    expect(cleanSearchText("forma de pagamento", "Como foram as vendas desta semana por forma de pagamento?")).toBeUndefined();
+    expect(cleanSearchText("vendas", "quanto vendemos")).toBeUndefined();
+    expect(cleanSearchText("", "x")).toBeUndefined();
+  });
+  it("modelo ou número citado na pergunta vale", () => {
+    expect(cleanSearchText("iPhone 13", "Quantos iPhone 13 temos em estoque?")).toBe("iPhone 13");
+    expect(cleanSearchText("147", "Como está a OS 147?")).toBe("147");
+  });
+  it("texto que a IA inventou e a pergunta não citou é descartado", () => {
+    expect(cleanSearchText("galaxy s24", "Quantas OS estão abertas?")).toBeUndefined();
   });
 });

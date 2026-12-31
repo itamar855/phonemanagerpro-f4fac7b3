@@ -5,7 +5,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.8";
 import { generateJson } from "../_shared/llm.ts";
 import {
   ANSWER_SCHEMA, FALLBACK_ANSWER, MAX_CALLS, PLAN_SCHEMA, TOOL_LABEL, buildAnswerSystem, buildAnswerTurns, buildPlanSystem,
-  filterByPerson, parseAnswer, parsePlan, personView, rangeFromQuestion, resolveMonth, resolveRange, resolveStore, sanitizeHistory, summarizeFindings,
+  cleanOption, cleanSearchText, filterByPerson, parseAnswer, parsePlan, personView, resolvePersonName, rangeFromQuestion, resolveMonth, resolveRange, resolveStore, sanitizeHistory, summarizeFindings,
   type OverviewLike,
   type ChatMsg, type StoreRef, type ToolCall, type ToolName,
 } from "../_shared/agent-chat-core.ts";
@@ -36,12 +36,24 @@ async function extrasByUser(db: any, storeId: string, from: string, to: string):
 
 interface ToolResult { tool: ToolName; args: Record<string, unknown>; data?: unknown; error?: string }
 
-async function runTool(db: any, c: ToolCall, stores: StoreRef[], today: string, question: string): Promise<ToolResult> {
+async function runTool(db: any, c: ToolCall, stores: StoreRef[], today: string, question: string, staff: string[]): Promise<ToolResult> {
   const store = resolveStore(c.loja, stores);
   const args: Record<string, unknown> = { loja: c.loja ?? "todas" };
   if (store === undefined) return { tool: c.tool, args, error: `Não achei a loja "${c.loja}". Lojas: ${stores.map((s) => s.name).join("; ")}.` };
   const ids = store === null ? stores.map((s) => s.id) : [store];
   const nameOf = (id: string) => stores.find((s) => s.id === id)?.name ?? id;
+  /** Período da pergunta: "hoje/ontem/semana" ditos na frase valem mais que o que a IA preencheu. */
+  const period = () => {
+    const { from, to } = rangeFromQuestion(question, today) ?? resolveRange(c, today);
+    args.de = from; args.ate = to;
+    return { from, to };
+  };
+  const texto = cleanSearchText(c.texto, question);
+  const call = async (fn: string, params: Record<string, unknown>) => {
+    const { data, error } = await db.rpc(fn, params);
+    if (error) throw new Error(friendly(error.message));
+    return data;
+  };
   try {
     switch (c.tool) {
       case "comissao_por_pessoa": {
@@ -70,9 +82,7 @@ async function runTool(db: any, c: ToolCall, stores: StoreRef[], today: string, 
         return { tool: c.tool, args, data: summarizeFindings((data ?? []) as any[], c.gravidade) };
       }
       case "resumo_periodo": {
-        const said = rangeFromQuestion(question, today);
-        const { from, to } = said ?? resolveRange(c, today);
-        args.de = from; args.ate = to;
+        const { from, to } = period();
         const { data, error } = await db.rpc("agent_period_summary", { p_store: store, p_from: from, p_to: to });
         if (error) throw new Error(friendly(error.message));
         return { tool: c.tool, args, data };
@@ -86,6 +96,39 @@ async function runTool(db: any, c: ToolCall, stores: StoreRef[], today: string, 
         const { data, error } = await db.rpc("agent_advances_open", { p_store: store });
         if (error) throw new Error(friendly(error.message));
         return { tool: c.tool, args, data };
+      }
+      case "os_consulta": {
+        const { from, to } = period();
+        const pessoa = resolvePersonName(c.pessoa, staff);
+        const status = cleanOption(c.tool, "status", c.status);
+        if (pessoa) args.pessoa = pessoa; if (status) args.status = status; if (texto) args.texto = texto;
+        return { tool: c.tool, args, data: await call("agent_os_query", { p_store: store, p_from: from, p_to: to, p_status: status ?? null, p_text: texto ?? null, p_person: pessoa ?? null }) };
+      }
+      case "vendas_consulta": {
+        const { from, to } = period();
+        const pessoa = resolvePersonName(c.pessoa, staff);
+        if (pessoa) args.pessoa = pessoa; if (texto) args.texto = texto;
+        return { tool: c.tool, args, data: await call("agent_sales_query", { p_store: store, p_from: from, p_to: to, p_person: pessoa ?? null, p_text: texto ?? null }) };
+      }
+      case "caixa_consulta": {
+        const { from, to } = period();
+        return { tool: c.tool, args, data: await call("agent_cash_query", { p_store: store, p_from: from, p_to: to }) };
+      }
+      case "estoque_busca": {
+        const status = cleanOption(c.tool, "status", c.status);
+        const tipo = cleanOption(c.tool, "tipo", c.tipo);
+        if (status) args.status = status; if (tipo) args.tipo = tipo; if (texto) args.texto = texto;
+        return { tool: c.tool, args, data: await call("agent_stock_search", { p_store: store, p_text: texto ?? null, p_type: tipo ?? null, p_status: status ?? null }) };
+      }
+      case "equipe":
+        return { tool: c.tool, args, data: await call("agent_team", { p_store: store }) };
+      case "crm_resumo": {
+        const { from, to } = period();
+        return { tool: c.tool, args, data: await call("agent_crm_summary", { p_store: store, p_from: from, p_to: to }) };
+      }
+      case "trocas": {
+        const { from, to } = period();
+        return { tool: c.tool, args, data: await call("agent_tradein_query", { p_store: store, p_from: from, p_to: to }) };
       }
     }
   } catch (e) {
@@ -114,17 +157,19 @@ Deno.serve(async (req) => {
   const today = todayBr();
   const { data: st } = await db.from("stores").select("id, name").order("name");
   const stores = ((st ?? []) as StoreRef[]);
+  const { data: team } = await db.rpc("agent_team", { p_store: null });
+  const staff: string[] = (((team as any)?.pessoas ?? []) as any[]).map((p) => String(p.nome ?? "")).filter(Boolean);
   const turns = history.map((m: ChatMsg) => ({ role: (m.role === "assistant" ? "model" : "user") as "user" | "model", text: m.text }));
 
   try {
     const planRes = await generateJson({ system: buildPlanSystem(today, stores), turns, schema: PLAN_SCHEMA, timeoutMs: 20_000 });
     const plan = parsePlan(planRes.text);
     if (!plan.calls.length) {
-      const answer = plan.answer ?? "Me diga o que você quer ver: comissão, vigia, vendas e OS do período, estoque ou vales.";
+      const answer = plan.answer ?? "Me diga o que você quer ver: comissão, vendas, OS, caixa, estoque, equipe, CRM, trocas ou o vigia.";
       await (db as any).rpc("agent_log_chat", { p_question: history[history.length - 1].text, p_tools: [] });
       return json({ answer, sources: [] });
     }
-    const results = await Promise.all(plan.calls.slice(0, MAX_CALLS).map((c) => runTool(db, c, stores, today, history[history.length - 1].text)));
+    const results = await Promise.all(plan.calls.slice(0, MAX_CALLS).map((c) => runTool(db, c, stores, today, history[history.length - 1].text, staff)));
     let answer: string | null = null;
     try {
       const ans = await generateJson({ system: buildAnswerSystem(), turns: buildAnswerTurns(history, results), schema: ANSWER_SCHEMA, timeoutMs: 25_000 });
