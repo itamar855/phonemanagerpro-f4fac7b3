@@ -1,27 +1,45 @@
-// Telas do Agente (só do dono): troca entre elas sem sair do menu "Agente" + sino dos avisos no celular.
+// Cabeçalho comum das telas do Agente (só do dono): título, sino dos avisos no celular e as 3 abas.
+// Mobile (iPhone 390px): abas em 3 colunas iguais (nenhuma some atrás de rolagem) e o sino no canto do título.
+import type { ReactNode } from "react";
 import { NavLink } from "react-router-dom";
+import { MessageCircle, ShieldCheck, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AgentPushToggle } from "./AgentPushToggle";
 
 const TABS = [
-  { to: "/agente", label: "Comissão por pessoa", end: true },
-  { to: "/agente/vigia", label: "Vigia", end: false },
-  { to: "/agente/conversar", label: "Conversar", end: false },
+  { to: "/agente", label: "Comissão", end: true, Icon: Wallet },
+  { to: "/agente/vigia", label: "Vigia", end: false, Icon: ShieldCheck },
+  { to: "/agente/conversar", label: "Conversar", end: false, Icon: MessageCircle },
 ];
 
 export function AgentTabs() {
   return (
-    <div className="flex items-center gap-2">
-      <nav aria-label="Telas do Agente" className="flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1">
-        {TABS.map((t) => (
-          <NavLink key={t.to} to={t.to} end={t.end}
-            className={({ isActive }) => cn("flex h-11 shrink-0 items-center rounded-full border px-4 text-sm font-semibold",
-              isActive ? "border-primary bg-primary text-primary-foreground" : "border-input bg-background text-foreground hover:bg-muted")}>
-            {t.label}
-          </NavLink>
-        ))}
-      </nav>
-      <AgentPushToggle />
-    </div>
+    <nav aria-label="Telas do Agente" className="grid grid-cols-3 gap-1 rounded-xl border bg-muted/40 p-1">
+      {TABS.map(({ to, label, end, Icon }) => (
+        <NavLink key={to} to={to} end={end}
+          className={({ isActive }) => cn("flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-semibold transition-colors",
+            isActive ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-background hover:text-foreground")}>
+          <Icon className="h-4 w-4 shrink-0" aria-hidden />
+          <span className="truncate">{label}</span>
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
+
+/** Título da tela (com o sino à direita), explicação curta e as abas. */
+export function AgentHeader({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <header className="space-y-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-wide text-primary">Agente</p>
+          <h1 className="text-xl font-bold leading-tight sm:text-2xl">{title}</h1>
+        </div>
+        <AgentPushToggle />
+      </div>
+      {children && <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{children}</p>}
+      <AgentTabs />
+    </header>
   );
 }

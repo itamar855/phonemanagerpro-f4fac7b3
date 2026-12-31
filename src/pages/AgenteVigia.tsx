@@ -9,7 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useIsAgentOwner } from "@/hooks/features/agent/useIsAgentOwner";
 import { useAuditSettings, useFindings, useLastRun, useVigiaActions } from "@/hooks/features/agent/useAgentVigia";
-import { AgentTabs } from "@/components/features/agent/AgentTabs";
+import { AgentHeader } from "@/components/features/agent/AgentTabs";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -92,15 +92,11 @@ export default function AgenteVigia() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-4 p-4">
-      <AgentTabs />
-      <div>
-        <h1 className="text-2xl font-bold">Agente: vigia</h1>
-        <p className="mt-0.5 text-sm text-muted-foreground">
-          Confere sozinho todo dia às 6h30 e só aponta; nunca altera nada. Só você vê esta tela.
+      <AgentHeader title="Vigia">
+          Confere sozinho de 30 em 30 minutos, das 8h às 20h30, e só aponta; nunca altera nada. Só você vê esta tela.
           {lastRun.data?.finished_at && <> Última conferência: <b>{dateTimeBr(lastRun.data.finished_at)}</b>.</>}
           {lastRun.data?.error && <span className="text-destructive"> A última conferência falhou.</span>}
-        </p>
-      </div>
+      </AgentHeader>
 
       <div className="flex flex-wrap gap-2">
         <Button className="h-11" onClick={onRun} disabled={runNow.isPending}>
