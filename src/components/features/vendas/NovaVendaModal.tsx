@@ -25,7 +25,8 @@ import { listPrice } from "@/lib/savingCommission";
 import { ProductPicker } from "./ProductPicker";
 import { supabase } from "@/integrations/supabase/client";
 import { ImeiDuplicateDialog } from "@/components/features/estoque/ImeiDuplicateDialog";
-import { findProductByImei, type ImeiOwner } from "@/lib/imeiLookup";
+import { findProductByImei, imeiBlocksNewEntry, type ImeiOwner } from "@/lib/imeiLookup";
+import { toast } from "sonner";
 import { CustomerPicker } from "@/components/features/customers/CustomerPicker";
 import { NegotiationBar } from "./NegotiationBar";
 import { SaleStepper, LAST_SALE_STEP } from "./SaleStepper";
@@ -552,7 +553,8 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
                           const typed = e.target.value.trim();
                           if (!typed) return;
                           const owner = await findProductByImei(supabase, typed);
-                          if (owner) setDupImei({ imei: typed, owner });
+                          if (imeiBlocksNewEntry(owner)) setDupImei({ imei: typed, owner });
+                          else if (owner) toast.info(`Este aparelho já foi vendido pela loja (${owner.name}). Ao fechar a venda ele volta para o estoque.`);
                         }}
                         placeholder="Obrigatório (*#06#)"
                         className="h-10 bg-background"
