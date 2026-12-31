@@ -1,10 +1,15 @@
 // Chat do dono (Agente): lógica pura, testada no Vitest. A IA NÃO escreve SQL e NÃO calcula valor:
 // ela só (1) escolhe entre ferramentas fixas de leitura e (2) escreve a resposta com os números que o banco devolveu.
 
-export type ToolName = "comissao_por_pessoa" | "vigia" | "resumo_periodo" | "estoque" | "vales";
-export const TOOL_NAMES: readonly ToolName[] = ["comissao_por_pessoa", "vigia", "resumo_periodo", "estoque", "vales"];
+export type ToolName =
+  | "comissao_por_pessoa" | "vigia" | "resumo_periodo" | "estoque" | "vales"
+  | "os_consulta" | "vendas_consulta" | "caixa_consulta" | "estoque_busca" | "equipe" | "crm_resumo" | "trocas";
+export const TOOL_NAMES: readonly ToolName[] = [
+  "comissao_por_pessoa", "vigia", "resumo_periodo", "estoque", "vales",
+  "os_consulta", "vendas_consulta", "caixa_consulta", "estoque_busca", "equipe", "crm_resumo", "trocas",
+];
 
-export interface ToolCall { tool: ToolName; loja?: string; mes?: string; de?: string; ate?: string; pessoa?: string; gravidade?: string }
+export interface ToolCall { tool: ToolName; loja?: string; mes?: string; de?: string; ate?: string; pessoa?: string; gravidade?: string; texto?: string; status?: string; tipo?: string }
 export interface Plan { calls: ToolCall[]; answer: string | null }
 export interface StoreRef { id: string; name: string }
 export interface ChatMsg { role: "user" | "assistant"; text: string }
@@ -18,6 +23,13 @@ export const TOOL_LABEL: Record<ToolName, string> = {
   resumo_periodo: "Resumo do período",
   estoque: "Estoque de celulares",
   vales: "Vales em aberto",
+  os_consulta: "Ordens de serviço",
+  vendas_consulta: "Vendas do período",
+  caixa_consulta: "Caixa e financeiro",
+  estoque_busca: "Estoque por modelo",
+  equipe: "Equipe e comissões cadastradas",
+  crm_resumo: "CRM em números",
+  trocas: "Trocas (trade-in)",
 };
 
 const CATALOG = `Ferramentas (somente leitura):
@@ -26,6 +38,13 @@ const CATALOG = `Ferramentas (somente leitura):
 - resumo_periodo {loja?, mes? ou de e ate}: vendas (total e por vendedor), OS entregues (total e por técnico), receitas e despesas, diferença de caixa.
 - estoque {loja?}: celulares em estoque, custo, preço, parados, em reparo.
 - vales {loja?}: vales (adiantamentos) em aberto por pessoa.
+- os_consulta {loja?, mes? ou de e ate, status?, texto?, pessoa?}: ordens de serviço (OS) do período: quantas por status, valor, por técnico, abertas agora e as mais recentes (número, aparelho, defeito, técnico, valor). "texto" = número da OS ou modelo do aparelho; "pessoa" = técnico. status: open, analyzing, waiting_approval, repairing, ready, delivered, cancelled.
+- vendas_consulta {loja?, mes? ou de e ate, pessoa?, texto?}: vendas do período: total, ticket médio, descontos, aparelho recebido na troca, dinheiro/cartão/pix, comissão, por vendedor, por loja, por produto e as mais recentes. "texto" = modelo do produto; "pessoa" = vendedor.
+- caixa_consulta {loja?, mes? ou de e ate}: dinheiro e financeiro do período: entradas e saídas (confirmadas e pendentes), por tipo e categoria, caixas abertos/fechados com diferença, despesas fixas por mês.
+- estoque_busca {loja?, texto?, tipo?, status?}: estoque por modelo (celular, peça): quantos, custo, preço, dias parado e os itens mais antigos. tipo: celular ou peca. status: in_stock (padrão), sold, repair.
+- equipe {loja?}: funcionários, cargo, loja e percentuais de comissão cadastrados.
+- crm_resumo {loja?, mes? ou de e ate}: CRM em números: conversas abertas e esperando resposta, negócios abertos/ganhos/perdidos e valor, por responsável, leads por origem.
+- trocas {loja?, mes? ou de e ate}: avaliações de troca: simuladas x aceitas, valor acordado, aceitas sem venda, modelos mais avaliados.
 Datas: mes no formato AAAA-MM; de/ate no formato AAAA-MM-DD. Sem loja = todas as lojas.`;
 
 /** Esquema do passo 1 (escolher ferramentas), no formato do Gemini. */
@@ -39,7 +58,7 @@ export const PLAN_SCHEMA = {
         properties: {
           tool: { type: "STRING", enum: [...TOOL_NAMES] },
           loja: { type: "STRING" }, mes: { type: "STRING" }, de: { type: "STRING" }, ate: { type: "STRING" },
-          pessoa: { type: "STRING" }, gravidade: { type: "STRING" },
+          pessoa: { type: "STRING" }, gravidade: { type: "STRING" }, texto: { type: "STRING" }, status: { type: "STRING" }, tipo: { type: "STRING" },
         },
         required: ["tool"],
       },
@@ -100,7 +119,7 @@ Regras:
 - Se a pergunta pede dados do negócio, coloque de 1 a ${MAX_CALLS} chamadas em "calls" e deixe "answer" vazio.
 - Se for só conversa (cumprimento, dúvida de como usar), "calls" vazio e a resposta curta em "answer".
 - Se pedirem algo que não é leitura (lançar, editar, apagar, pagar, enviar mensagem), "calls" vazio e explique em "answer" que você só consulta e que a ação é feita na tela pelo dono.
-- Não há ferramenta para dados de clientes (telefone, CPF, endereço): recuse em "answer".
+- Não há ferramenta para dados pessoais de clientes (nome, telefone, CPF, e-mail, endereço): recuse em "answer". Dados de equipe, vendas, OS, caixa, estoque e CRM em números existem: use as ferramentas.
 - Para datas, COPIE destes valores já calculados (use de/ate quando for dia ou semana, mes quando for mês):
 ${dateCheatSheet(today)}
 - Pergunta sobre um dia ("hoje", "ontem") usa resumo_periodo com de e ate; NUNCA troque por mês.`;
@@ -128,7 +147,10 @@ export function parsePlan(raw: string): Plan {
     const r = c as Record<string, unknown>;
     if (!TOOL_NAMES.includes(r.tool as ToolName)) continue;
     const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 80) : undefined);
-    calls.push({ tool: r.tool as ToolName, loja: str(r.loja), mes: str(r.mes), de: str(r.de), ate: str(r.ate), pessoa: str(r.pessoa), gravidade: str(r.gravidade) });
+    calls.push({
+      tool: r.tool as ToolName, loja: str(r.loja), mes: str(r.mes), de: str(r.de), ate: str(r.ate), pessoa: str(r.pessoa), gravidade: str(r.gravidade),
+      texto: str(r.texto), status: str(r.status), tipo: str(r.tipo),
+    });
     if (calls.length >= MAX_CALLS) break;
   }
   const answer = typeof o.answer === "string" && o.answer.trim() ? o.answer.trim() : null;
@@ -249,4 +271,34 @@ export function buildAnswerTurns(history: ChatMsg[], results: { tool: ToolName; 
   return turns;
 }
 
-export const FALLBACK_ANSWER = "Não consegui montar a resposta agora. Tente de novo em instantes, ou veja os dados nas telas Comissão por pessoa e Vigia.";
+const STATUS_ALIAS: Record<string, string> = {
+  aberta: "open", abertas: "open", aberto: "open", "em aberto": "open", analise: "analyzing", "em analise": "analyzing", analisando: "analyzing",
+  "aguardando aprovacao": "waiting_approval", "aguardando aprovação": "waiting_approval", reparando: "repairing", "em reparo": "repairing", "em conserto": "repairing",
+  pronta: "ready", prontas: "ready", pronto: "ready", entregue: "delivered", entregues: "delivered", cancelada: "cancelled", canceladas: "cancelled",
+  "em estoque": "in_stock", estoque: "in_stock", vendido: "sold", vendidos: "sold", reparo: "repair", "no reparo": "repair",
+};
+const OS_STATUS = ["open", "analyzing", "waiting_approval", "repairing", "ready", "delivered", "cancelled"];
+const STOCK_STATUS = ["in_stock", "sold", "repair"];
+const STOCK_TYPE = ["celular", "peca", "acessorio"];
+
+/** Status/tipo aceito pela ferramenta (aceita nome em português); fora da lista vira undefined = sem filtro. */
+export function cleanOption(tool: ToolName, field: "status" | "tipo", value?: string): string | undefined {
+  const v = strip(value ?? "");
+  if (!v) return undefined;
+  if (field === "tipo") {
+    const t = v.replace(/s$/, "").replace(/^pec.*/, "peca").replace(/^celular.*|^aparelho.*|^iphone.*/, "celular").replace(/^acessori.*/, "acessorio");
+    return STOCK_TYPE.includes(t) ? t : undefined;
+  }
+  const mapped = STATUS_ALIAS[v] ?? v;
+  const allowed = tool === "os_consulta" ? OS_STATUS : STOCK_STATUS;
+  return allowed.includes(mapped) ? mapped : undefined;
+}
+
+/** "gabi" → "Gabriely Dos Santos Nonato" quando só uma pessoa da equipe combina; senão devolve o texto original. */
+export function resolvePersonName(pessoa: string | undefined, names: string[]): string | undefined {
+  if (!pessoa) return undefined;
+  const hits = filterByPerson(names.map((name) => ({ name })), pessoa);
+  return hits.length === 1 ? hits[0].name : pessoa;
+}
+
+export const FALLBACK_ANSWER = "Não consegui montar a resposta agora. Tente de novo em instantes, ou veja os dados nas telas do sistema.";

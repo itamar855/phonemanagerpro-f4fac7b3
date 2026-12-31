@@ -20,6 +20,11 @@ const SUGGESTIONS = [
   "Resumo de vendas e OS deste mês",
   "Como está o estoque de celulares?",
   "Quem tem vale em aberto?",
+  "Quantas OS estão abertas agora e quais são as mais antigas?",
+  "Como foram as vendas de ontem, por forma de pagamento?",
+  "Quanto entrou e saiu no caixa este mês?",
+  "Quantos iPhone temos em estoque e há quanto tempo?",
+  "Como está o CRM: conversas esperando resposta e negócios abertos?",
 ];
 
 export default function AgenteConversar() {
