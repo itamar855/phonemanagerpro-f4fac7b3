@@ -23,6 +23,7 @@ const Lojas = lazy(() => import("./pages/Lojas"));
 const OrdensServico = lazy(() => import("./pages/OrdensServico"));
 const Equipe = lazy(() => import("./pages/Equipe"));
 const Adiantamentos = lazy(() => import("./pages/Adiantamentos"));
+const Pagamentos = lazy(() => import("./pages/Pagamentos"));
 const AgenteComissoes = lazy(() => import("./pages/AgenteComissoes"));
 const AgenteVigia = lazy(() => import("./pages/AgenteVigia"));
 const AgenteConversar = lazy(() => import("./pages/AgenteConversar"));
@@ -105,6 +106,7 @@ const App = () => (
                 <Route path="/ordens-servico" element={<ProtectedRoute><OrdensServico /></ProtectedRoute>} />
                 <Route path="/equipe" element={<ProtectedRoute><Equipe /></ProtectedRoute>} />
                 <Route path="/adiantamentos" element={<ProtectedRoute><Adiantamentos /></ProtectedRoute>} />
+                <Route path="/pagamentos" element={<ProtectedRoute><Pagamentos /></ProtectedRoute>} />
                 <Route path="/agente" element={<ProtectedRoute><AgenteComissoes /></ProtectedRoute>} />
                 <Route path="/agente/vigia" element={<ProtectedRoute><AgenteVigia /></ProtectedRoute>} />
                 <Route path="/agente/conversar" element={<ProtectedRoute><AgenteConversar /></ProtectedRoute>} />
