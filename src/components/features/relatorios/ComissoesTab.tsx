@@ -227,7 +227,7 @@ export const ComissoesTab: React.FC<ComissoesTabProps> = ({
                                     const sName = storeMap.get(s.store_id)?.name || "Cell Pro 360";
                                     const colName = profileMap.get(s.user_id) || "Colaborador";
                                     const manName = profileMap.get(s.created_by) || "Gestão Financeira";
-                                    generateSettlementReceiptPDF({
+                                    await generateSettlementReceiptPDF({
                                       settlement: s,
                                       items,
                                       storeName: sName,

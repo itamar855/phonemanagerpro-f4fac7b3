@@ -1,4 +1,3 @@
-import { jsPDF } from "jspdf";
 import { supabase } from "@/integrations/supabase/client";
 
 export interface CommissionSettlement {
@@ -442,7 +441,7 @@ async function fetchSaleOsItems(
 /**
  * Gera recibo formal de quitação de comissões em PDF com detalhamento completo de cada OS/Venda
  */
-export function generateSettlementReceiptPDF(data: {
+export async function generateSettlementReceiptPDF(data: {
   settlement: {
     id: string;
     paid_at: string;
@@ -462,6 +461,8 @@ export function generateSettlementReceiptPDF(data: {
   collaboratorName: string;
   managerName: string;
 }) {
+  // o gerador de PDF só é baixado na hora de gerar o recibo (a tela inicial também importa este arquivo)
+  const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const M = 12;
   const W = 210;

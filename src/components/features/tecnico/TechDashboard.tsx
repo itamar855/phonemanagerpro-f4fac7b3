@@ -928,7 +928,7 @@ export const TechDashboard: React.FC<TechDashboardProps> = ({
                               try {
                                 setDownloadingPdfId(s.id);
                                 const items = await fetchSettlementItems(s.id);
-                                generateSettlementReceiptPDF({
+                                await generateSettlementReceiptPDF({
                                   settlement: s,
                                   items,
                                   storeName: "Cell Pro 360",
