@@ -14,7 +14,7 @@ export interface AdvanceRow {
   cancel_reason?: string | null;
   created_at: string;
 }
-export interface DeductionRow { id: string; advance_id: string; amount: number | string; note: string | null; created_at: string; settlement_id?: string | null }
+export interface DeductionRow { id: string; advance_id: string; amount: number | string; note: string | null; created_at: string; settlement_id?: string | null; cash_entry_id?: string | null }
 
 const num = (v: unknown) => Number(v) || 0;
 const cents = (n: number) => Math.round(n * 100) / 100;
