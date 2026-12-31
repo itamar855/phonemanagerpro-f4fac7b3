@@ -18,6 +18,7 @@ import OrdensServico from "./pages/OrdensServico";
 import Equipe from "./pages/Equipe";
 import Adiantamentos from "./pages/Adiantamentos";
 import AgenteComissoes from "./pages/AgenteComissoes";
+import AgenteVigia from "./pages/AgenteVigia";
 import Clientes from "./pages/Clientes";
 import Relatorios from "./pages/Relatorios";
 import Instalar from "./pages/Instalar";
@@ -102,6 +103,7 @@ const App = () => (
                 <Route path="/equipe" element={<ProtectedRoute><Equipe /></ProtectedRoute>} />
                 <Route path="/adiantamentos" element={<ProtectedRoute><Adiantamentos /></ProtectedRoute>} />
                 <Route path="/agente" element={<ProtectedRoute><AgenteComissoes /></ProtectedRoute>} />
+                <Route path="/agente/vigia" element={<ProtectedRoute><AgenteVigia /></ProtectedRoute>} />
                 <Route path="/clientes" element={<ProtectedRoute><Clientes /></ProtectedRoute>} />
                 <Route path="/relatorios" element={<ProtectedRoute><Relatorios /></ProtectedRoute>} />
                 <Route path="/minha-comissao" element={<ProtectedRoute><Suspense fallback={<ModuleFallback />}><MinhaComissao /></Suspense></ProtectedRoute>} />

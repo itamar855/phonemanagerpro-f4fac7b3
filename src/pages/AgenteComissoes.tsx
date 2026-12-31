@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useIsAgentOwner } from "@/hooks/features/agent/useIsAgentOwner";
 import { useAgentCommission } from "@/hooks/features/agent/useAgentCommission";
+import { AgentTabs } from "@/components/features/agent/AgentTabs";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -86,6 +87,7 @@ export default function AgenteComissoes() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-4 p-4">
+      <AgentTabs />
       <div>
         <h1 className="flex items-center gap-2 text-2xl font-bold"><ShieldCheck className="h-6 w-6" aria-hidden /> Agente: comissão por pessoa</h1>
         <p className="mt-0.5 text-sm text-muted-foreground">Só leitura. Mostra o que o sistema aceitaria pagar agora, com a mesma conta da liquidação. Só você vê esta tela.</p>
