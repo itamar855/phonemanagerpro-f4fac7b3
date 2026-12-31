@@ -17,6 +17,7 @@ const CHECK_LABEL: Record<string, string> = {
   eap_loja_sem_regra: "EAP sem regra",
   meta_mes_sem_alvo: "meta do mês sem alvo",
   troca_aceita_sem_venda: "troca aceita sem venda",
+  aparelho_troca_incompleto: "aparelho de troca incompleto",
 };
 export const checkName = (key: string): string => CHECK_LABEL[key] ?? key.replace(/_/g, " ");
 
