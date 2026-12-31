@@ -98,8 +98,20 @@ describe("Ranking: patentes de acessórios salvas pelo admin", () => {
     expect(r[3]).toMatchObject({ minAmount: 8000.01, maxAmount: null, bonusReais: 500 });
   });
 
-  it("bônus zero digitado volta para o bônus padrão (comportamento atual, não mudar sem decidir)", () => {
+  it("bônus zero digitado vale zero (não volta para o padrão)", () => {
     const r = sanitizeAccessoryTiers([accTier("prata", 3000, 0), accTier("ouro", 6000, 0), accTier("diamante", 9000, 0)]);
+    expect(r[1].bonusReais).toBe(0);
+    expect(r[2].bonusReais).toBe(0);
+    expect(r[3].bonusReais).toBe(0);
+    expect(r[1].description).toContain(formatCurrency(0));
+  });
+
+  it("bônus vazio ou inválido volta para o padrão", () => {
+    const r = sanitizeAccessoryTiers([
+      accTier("prata", 3000, "" as unknown as number),
+      accTier("ouro", 6000, "abc" as unknown as number),
+      { ...accTier("diamante", 9000), bonusReais: undefined as unknown as number },
+    ]);
     expect(r[1].bonusReais).toBe(100);
     expect(r[2].bonusReais).toBe(250);
     expect(r[3].bonusReais).toBe(500);

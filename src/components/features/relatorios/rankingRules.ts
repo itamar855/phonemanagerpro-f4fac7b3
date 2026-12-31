@@ -9,6 +9,13 @@ import {
 
 // Regras puras do Ranking (patentes salvas e linhas do CSV). Ficam fora da tela para poderem ser testadas.
 
+/** Bônus em reais: zero digitado vale zero; só campo vazio ou inválido volta para o padrão. */
+function bonusOr(value: unknown, fallback: number): number {
+  if (value === undefined || value === null || value === "") return fallback;
+  const n = Number(value);
+  return Number.isNaN(n) ? fallback : n;
+}
+
 /** Monta as 4 faixas de patente de celulares (bronze → diamante) a partir do que o admin digitou. */
 export function sanitizePhoneTiers(editPhoneTiers: PhoneRuleTier[]): PhoneRuleTier[] {
   const prataPhone = editPhoneTiers.find((t) => t.tier === "prata");
@@ -70,22 +77,22 @@ export function sanitizeAccessoryTiers(editAccessoryTiers: AccessoryRuleTier[]):
       tier: "prata",
       minAmount: (Number(prataAcc?.minAmount) || 2500) + 0.01,
       maxAmount: Number(ouroAcc?.minAmount) || 5000,
-      bonusReais: Number(prataAcc?.bonusReais) || 100,
-      description: `${formatCurrency((Number(prataAcc?.minAmount) || 2500) + 1)} a ${formatCurrency(Number(ouroAcc?.minAmount) || 5000)}. Meta 1 Batida! Bônus de ${formatCurrency(Number(prataAcc?.bonusReais) || 100)}.`,
+      bonusReais: bonusOr(prataAcc?.bonusReais, 100),
+      description: `${formatCurrency((Number(prataAcc?.minAmount) || 2500) + 1)} a ${formatCurrency(Number(ouroAcc?.minAmount) || 5000)}. Meta 1 Batida! Bônus de ${formatCurrency(bonusOr(prataAcc?.bonusReais, 100))}.`,
     },
     {
       tier: "ouro",
       minAmount: (Number(ouroAcc?.minAmount) || 5000) + 0.01,
       maxAmount: Number(diamanteAcc?.minAmount) || 8000,
-      bonusReais: Number(ouroAcc?.bonusReais) || 250,
-      description: `${formatCurrency((Number(ouroAcc?.minAmount) || 5000) + 1)} a ${formatCurrency(Number(diamanteAcc?.minAmount) || 8000)}. Super Meta! Bônus de ${formatCurrency(Number(ouroAcc?.bonusReais) || 250)}.`,
+      bonusReais: bonusOr(ouroAcc?.bonusReais, 250),
+      description: `${formatCurrency((Number(ouroAcc?.minAmount) || 5000) + 1)} a ${formatCurrency(Number(diamanteAcc?.minAmount) || 8000)}. Super Meta! Bônus de ${formatCurrency(bonusOr(ouroAcc?.bonusReais, 250))}.`,
     },
     {
       tier: "diamante",
       minAmount: (Number(diamanteAcc?.minAmount) || 8000) + 0.01,
       maxAmount: null,
-      bonusReais: Number(diamanteAcc?.bonusReais) || 500,
-      description: `Acima de ${formatCurrency(Number(diamanteAcc?.minAmount) || 8000)}. Recorde de vendas! Bônus de ${formatCurrency(Number(diamanteAcc?.bonusReais) || 500)}.`,
+      bonusReais: bonusOr(diamanteAcc?.bonusReais, 500),
+      description: `Acima de ${formatCurrency(Number(diamanteAcc?.minAmount) || 8000)}. Recorde de vendas! Bônus de ${formatCurrency(bonusOr(diamanteAcc?.bonusReais, 500))}.`,
     },
   ];
   return sanitizedAccessoryTiers;
