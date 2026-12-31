@@ -41,6 +41,8 @@ const navItems = [
   { label: "Adiantamentos", icon: HandCoins, path: "/adiantamentos", permission: "equipe" },
   // Agente: só o dono do Agente enxerga (conferido no servidor; o menu só esconde)
   { group: "financeiro", label: "Agente", icon: Bot, path: "/agente", agentOwner: true },
+  // Pagamentos (salário + comissão + vale): também só o dono
+  { group: "financeiro", label: "Pagamentos", icon: Banknote, path: "/pagamentos", agentOwner: true },
   { group: "financeiro", label: "Contas", icon: Landmark, path: "/contas", permission: "contas" },
   { group: "financeiro", label: "Caixa", icon: PiggyBank, path: "/caixa", permission: "caixa" },
   { group: "financeiro", label: "Meu PF", icon: Wallet, path: "/financas-pf", permission: "financas_pf" },
