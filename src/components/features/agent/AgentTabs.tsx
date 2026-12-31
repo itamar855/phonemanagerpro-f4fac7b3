@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 const TABS = [
   { to: "/agente", label: "Comissão por pessoa", end: true },
   { to: "/agente/vigia", label: "Vigia", end: false },
+  { to: "/agente/conversar", label: "Conversar", end: false },
 ];
 
 export function AgentTabs() {
