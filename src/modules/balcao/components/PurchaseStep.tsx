@@ -31,6 +31,8 @@ const card = "glass rounded-2xl border border-border/50 bg-card/70 p-4";
 export function PurchaseStep({ storeId, customer, tradeIn, isManager, bankAccounts, onDone }: Props) {
   const { user } = useAuth();
   const [imei, setImei] = useState(tradeIn.imei ?? "");
+  const [color, setColor] = useState("");
+  const [battery, setBattery] = useState("");
   const [method, setMethod] = useState<PurchaseMethod>("dinheiro");
   const [accountId, setAccountId] = useState("");
   const [lockChecked, setLockChecked] = useState(false);
@@ -46,7 +48,7 @@ export function PurchaseStep({ storeId, customer, tradeIn, isManager, bankAccoun
 
   const input = {
     userId: user?.id ?? "", storeId, seller: customer,
-    device: { name: tradeIn.name, brand: tradeIn.brand, model: tradeIn.model, imei },
+    device: { name: tradeIn.name, brand: tradeIn.brand, model: tradeIn.model, imei, color, battery_percentage: battery },
     agreedValue: agreed, offerMax: tradeIn.offerMax, evaluationId: tradeIn.evaluationId,
     method, accountId, lockChecked, approved: approved && isManager,
   };
@@ -105,6 +107,16 @@ export function PurchaseStep({ storeId, customer, tradeIn, isManager, bankAccoun
           )}
           <Label htmlFor="bal-imei">IMEI do aparelho</Label>
           <Input id="bal-imei" inputMode="numeric" className="h-12" value={imei} onChange={(e) => setImei(e.target.value)} placeholder="15 números (*#06#)" />
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <Label htmlFor="bal-color">Cor</Label>
+              <Input id="bal-color" className="h-12" value={color} onChange={(e) => setColor(e.target.value)} placeholder="Ex: Preto" />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="bal-battery">Saúde da bateria (%)</Label>
+              <Input id="bal-battery" type="number" inputMode="numeric" min={0} max={100} className="h-12" value={battery} onChange={(e) => setBattery(e.target.value)} placeholder="Ex: 87" />
+            </div>
+          </div>
         </div>
 
         <div className={card + " space-y-2"}>

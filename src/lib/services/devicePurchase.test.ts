@@ -24,7 +24,7 @@ function fakeDb(respond: (c: Call) => { data?: any; error?: any } | undefined = 
 const seller = { id: "c1", name: "Ana", cpf: "123.456.789-09", phone: "(11) 91234-5678" };
 const input = (o: Partial<PurchaseInput> = {}): PurchaseInput => ({
   userId: "u1", storeId: "s1", seller,
-  device: { name: "iPhone 13 128 GB", brand: "Apple", model: "iPhone 13", imei: "356938035643809" },
+  device: { name: "iPhone 13 128 GB", brand: "Apple", model: "iPhone 13", imei: "356938035643809", color: "Preto", battery_percentage: "90" },
   agreedValue: 1500, offerMax: 2000, evaluationId: "e1", method: "dinheiro", lockChecked: true, approved: false, approvalLimit: null, ...o,
 });
 const ok = (c: Call) => {
@@ -59,6 +59,25 @@ describe("conferência antes de pagar", () => {
 });
 
 describe("registrar a compra", () => {
+  it("compra grava cor e bateria no estoque", async () => {
+    const { db, calls } = fakeDb(ok);
+    await registerDevicePurchase(input(), { db });
+    expect(calls.find((c) => c.table === "products" && c.op === "insert")!.payload).toMatchObject({ color: "Preto", battery_percentage: 90 });
+  });
+
+  it("compra sem cor, sem bateria (iPhone) ou com IMEI de zeros é recusada sem gravar", async () => {
+    for (const device of [
+      { name: "iPhone 13", brand: "Apple", model: "iPhone 13", imei: "356938035643809", color: "", battery_percentage: "90" },
+      { name: "iPhone 13", brand: "Apple", model: "iPhone 13", imei: "356938035643809", color: "Preto", battery_percentage: "" },
+      { name: "iPhone 13", brand: "Apple", model: "iPhone 13", imei: "000000000000000", color: "Preto", battery_percentage: "90" },
+    ]) {
+      const { db, calls } = fakeDb(ok);
+      const r = await registerDevicePurchase(input({ device }), { db });
+      expect(r.ok).toBe(false);
+      expect(calls).toEqual([]);
+    }
+  });
+
   it("põe no estoque como usado, tira do caixa, lança despesa e liga a avaliação", async () => {
     const { db, calls } = fakeDb(ok);
     const after = vi.fn();

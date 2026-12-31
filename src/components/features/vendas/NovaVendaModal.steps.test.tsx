@@ -46,6 +46,13 @@ function Harness({ role = "vendedor", onSubmit = vi.fn() }: { role?: string; onS
   return <NovaVendaModal {...props} />;
 }
 
+// o simulador não traz IMEI, cor nem bateria: quem lança completa o aparelho antes de seguir
+function completarAparelho() {
+  fireEvent.change(screen.getByPlaceholderText(/Obrigatório/), { target: { value: "358226364723683" } });
+  fireEvent.change(screen.getByPlaceholderText("Ex: Preto"), { target: { value: "Preto" } });
+  fireEvent.change(screen.getByPlaceholderText("Ex: 87"), { target: { value: "90" } });
+}
+
 describe("venda em passos", () => {
   it("começa no cliente e só avança do aparelho depois de escolher um", () => {
     render(<Harness />);
@@ -68,6 +75,10 @@ describe("venda em passos", () => {
     expect((screen.getByRole("button", { name: /Continuar/ }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByText("simular-avaliacao"));
     expect(screen.getByText(/Avaliado no simulador/)).toBeTruthy();
+    // aparelho incompleto (sem IMEI válido, cor e bateria) não deixa continuar
+    expect((screen.getByRole("button", { name: /Continuar/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole("alert").textContent).toMatch(/IMEI/);
+    completarAparelho();
     expect((screen.getByRole("button", { name: /Continuar/ }) as HTMLButtonElement).disabled).toBe(false);
     expect(screen.getByText(/Teto R\$ 500\.00/)).toBeTruthy();
     // ganho 200 → 35% = 70
@@ -84,6 +95,7 @@ describe("venda em passos", () => {
     expect(screen.queryByText(/Valor da troca/)).toBeNull(); // sem avaliação não há campo de valor
     expect((screen.getByRole("button", { name: /Continuar/ }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByText("simular-avaliacao"));
+    completarAparelho();
     const input = screen.getByText(/Valor da troca/).parentElement!.querySelector("input") as HTMLInputElement;
     expect(input.disabled).toBe(false);
   });
@@ -95,6 +107,7 @@ describe("venda em passos", () => {
     fireEvent.click(screen.getByRole("button", { name: /Continuar/ }));
     fireEvent.click(screen.getByRole("switch"));
     fireEvent.click(screen.getByText("simular-avaliacao")); // teto 500, combinado 300
+    completarAparelho();
     const input = () => screen.getByText(/Valor da troca/).parentElement!.querySelector("input") as HTMLInputElement;
     fireEvent.change(input(), { target: { value: "250" } });
     expect((screen.getByRole("button", { name: /Continuar/ }) as HTMLButtonElement).disabled).toBe(false);

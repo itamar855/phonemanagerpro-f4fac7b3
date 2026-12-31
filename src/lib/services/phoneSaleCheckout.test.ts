@@ -145,7 +145,7 @@ describe("fechamento da venda", () => {
   it("venda toda paga com a troca (sem dinheiro): lança o valor total como dinheiro", async () => {
     const { db, calls } = fakeDb(okSaleResponder);
     const d = deps(db);
-    await run(baseForm({ has_trade_in: true, trade_in_devices: [{ name: "iPhone X", brand: "iPhone", model: "X", imei: "", value: "3000" }] }), d);
+    await run(baseForm({ has_trade_in: true, trade_in_devices: [{ name: "iPhone X", brand: "iPhone", model: "X", imei: "358226364723683", color: "Preto", battery_percentage: "90", value: "3000" }] }), d);
     const tx = calls.filter((c) => c.table === "transactions" && c.op === "insert");
     expect(tx[0].payload).toMatchObject({ amount: 3000, description: "Venda: iPhone 14" });
     expect((d.createCashEntry as any).mock.calls[0][4]).toBe("dinheiro");
@@ -153,13 +153,13 @@ describe("fechamento da venda", () => {
 
   it("troca com IMEI novo entra no estoque como usado e vira a troca principal da venda", async () => {
     const { db, calls } = fakeDb(okSaleResponder);
-    await run(baseForm({ has_trade_in: true, payment_cash: "1500", trade_in_devices: [{ name: "iPhone 11", brand: "iPhone", model: "11", imei: "999", value: "1500", evaluation_id: "ev1" }] }), deps(db));
+    await run(baseForm({ has_trade_in: true, payment_cash: "1500", trade_in_devices: [{ name: "iPhone 11", brand: "iPhone", model: "11", imei: "358226364723683", color: "Preto", battery_percentage: "90", value: "1500", evaluation_id: "ev1" }] }), deps(db));
     const novo = calls.find((c) => c.table === "products" && c.op === "insert")!.payload;
-    expect(novo).toMatchObject({ name: "iPhone 11", imei: "999", cost_price: 1500, original_cost_price: 1500, status: "in_stock", condition: "used", product_type: "celular", store_id: "s1" });
+    expect(novo).toMatchObject({ name: "iPhone 11", imei: "358226364723683", cost_price: 1500, original_cost_price: 1500, status: "in_stock", condition: "used", product_type: "celular", store_id: "s1" });
     expect(calls.find((c) => c.table === "product_history")!.payload).toMatchObject({ product_id: "novo", action: "Entrada por Trade-in", new_cost: 1500 });
     const sale = calls.find((c) => c.table === "sales" && c.op === "insert")!.payload;
-    expect(sale).toMatchObject({ trade_in_product_id: "novo", trade_in_value: 1500, trade_in_device_imei: "999" });
-    expect(sale.notes).toContain("[Aparelhos na Troca: iPhone 11 (iPhone 11) IMEI: 999 - Valor: R$ 1500.00]");
+    expect(sale).toMatchObject({ trade_in_product_id: "novo", trade_in_value: 1500, trade_in_device_imei: "358226364723683" });
+    expect(sale.notes).toContain("[Aparelhos na Troca: iPhone 11 (iPhone 11) IMEI: 358226364723683 - Valor: R$ 1500.00]");
   });
 
   it("troca com IMEI já cadastrado reaproveita o produto (volta ao estoque com o novo custo)", async () => {
@@ -168,7 +168,7 @@ describe("fechamento da venda", () => {
       if (c.table === "products" && c.op === "update" && c.payload?.status === "in_stock") return { data: { id: "velho" } };
       return okSaleResponder(c);
     });
-    await run(baseForm({ has_trade_in: true, payment_cash: "1500", trade_in_devices: [{ name: "iPhone 11", imei: "999", value: "1500" }] }), deps(db));
+    await run(baseForm({ has_trade_in: true, payment_cash: "1500", trade_in_devices: [{ name: "iPhone 11", imei: "358226364723683", color: "Preto", battery_percentage: "90", value: "1500" }] }), deps(db));
     expect(calls.some((c) => c.table === "products" && c.op === "insert")).toBe(false);
     const up = calls.find((c) => c.table === "products" && c.op === "update" && c.payload?.status === "in_stock")!;
     expect(up.payload).toMatchObject({ cost_price: 1500, original_cost_price: 1500, sale_price: null, store_id: "s1" });
@@ -177,14 +177,45 @@ describe("fechamento da venda", () => {
 
   it("troca leva cor, capacidade, bateria, série e observações para o estoque", async () => {
     const { db, calls } = fakeDb(okSaleResponder);
-    await run(baseForm({ has_trade_in: true, payment_cash: "1500", trade_in_devices: [{ name: "iPhone 11 64 GB", imei: "999", value: "1500", color: " Preto ", capacity: "64", battery_percentage: "87", serial_number: "F2L", notes: "tela riscada" }] }), deps(db));
+    await run(baseForm({ has_trade_in: true, payment_cash: "1500", trade_in_devices: [{ name: "iPhone 11 64 GB", imei: "358226364723683", value: "1500", color: " Preto ", capacity: "64", battery_percentage: "87", serial_number: "F2L", notes: "tela riscada" }] }), deps(db));
     const novo = calls.find((c) => c.table === "products" && c.op === "insert")!.payload;
     expect(novo).toMatchObject({ color: "Preto", capacity: "64GB", battery_percentage: 87, serial_number: "F2L", notes: "tela riscada" });
   });
 
+  it("troca sem IMEI válido, sem cor ou sem bateria (iPhone) não fecha a venda e não grava nada", async () => {
+    const casos: Array<[Record<string, unknown>, RegExp]> = [
+      [{ imei: "" }, /IMEI/],
+      [{ imei: "00000000000000000" }, /IMEI/],
+      [{ imei: "358226364723684" }, /inválido/],
+      [{ color: "" }, /cor/],
+      [{ battery_percentage: "" }, /bateria/],
+    ];
+    for (const [troca, msg] of casos) {
+      const { db, calls } = fakeDb(okSaleResponder);
+      const r = await run(baseForm({ has_trade_in: true, payment_cash: "1500", trade_in_devices: [{ name: "iPhone 11", brand: "iPhone", model: "11", imei: "358226364723683", color: "Preto", battery_percentage: "90", value: "1500", ...troca }] }), deps(db));
+      expect(r.ok).toBe(false);
+      expect(r.message).toMatch(msg);
+      expect(calls.filter((c) => c.op !== "select")).toEqual([]);
+    }
+  });
+
+  it("o mesmo IMEI em dois aparelhos da troca não fecha a venda", async () => {
+    const { db } = fakeDb(okSaleResponder);
+    const d = { imei: "358226364723683", color: "Preto", battery_percentage: "90", value: "500" };
+    const r = await run(baseForm({ has_trade_in: true, payment_cash: "1000", trade_in_devices: [{ name: "iPhone 11", ...d }, { name: "iPhone 12", ...d }] }), deps(db));
+    expect(r.ok).toBe(false);
+    expect(r.message).toMatch(/mesmo IMEI/);
+  });
+
+  it("IMEI com espaço ou traço é gravado só com números", async () => {
+    const { db, calls } = fakeDb(okSaleResponder);
+    await run(baseForm({ has_trade_in: true, payment_cash: "1500", trade_in_devices: [{ name: "iPhone 11", brand: "iPhone", imei: "35 822636-472368 3", color: "Preto", battery_percentage: "90", value: "1500" }] }), deps(db));
+    expect(calls.find((c) => c.table === "products" && c.op === "insert")!.payload.imei).toBe("358226364723683");
+  });
+
   it("troca com IMEI que já está em estoque não fecha a venda", async () => {
     const { db, calls } = fakeDb((c) => (c.table === "products" && c.op === "select" && c.filters.some(([k]) => k === "imei") ? { data: { id: "velho", name: "iPhone 11", status: "in_stock" } } : okSaleResponder(c)));
-    const r = await run(baseForm({ has_trade_in: true, payment_cash: "1500", trade_in_devices: [{ name: "iPhone 11", imei: "999", value: "1500" }] }), deps(db));
+    const r = await run(baseForm({ has_trade_in: true, payment_cash: "1500", trade_in_devices: [{ name: "iPhone 11", imei: "358226364723683", color: "Preto", battery_percentage: "90", value: "1500" }] }), deps(db));
     expect(r.ok).toBe(false);
     expect((r as any).message).toContain("já está no estoque");
     expect(calls.some((c) => c.table === "sales" && c.op === "insert")).toBe(false);
@@ -201,7 +232,7 @@ describe("fechamento da venda", () => {
   it("várias trocas: só a primeira vira trade_in_product_id; a soma vai em trade_in_value", async () => {
     let n = 0;
     const { db, calls } = fakeDb((c) => (c.table === "products" && c.op === "insert" ? { data: { id: `t${++n}` } } : okSaleResponder(c)));
-    await run(baseForm({ has_trade_in: true, payment_cash: "1000", trade_in_devices: [{ name: "A", value: "1500" }, { name: "B", value: "500" }] }), deps(db));
+    await run(baseForm({ has_trade_in: true, payment_cash: "1000", trade_in_devices: [{ name: "A", imei: "358226364723683", color: "Preto", value: "1500" }, { name: "B", imei: "354508482321308", color: "Azul", value: "500" }] }), deps(db));
     const sale = calls.find((c) => c.table === "sales" && c.op === "insert")!.payload;
     expect(sale.trade_in_product_id).toBe("t1");
     expect(sale.trade_in_value).toBe(2000);
@@ -211,10 +242,10 @@ describe("fechamento da venda", () => {
   it("liga a avaliação do simulador à venda (e falha nisso não derruba a venda)", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { db, calls } = fakeDb((c) => (c.table === "tradein_evaluations" ? { error: { message: "x" } } : okSaleResponder(c)));
-    const r = await run(baseForm({ has_trade_in: true, payment_cash: "1500", trade_in_devices: [{ name: "iPhone 11", imei: "999", value: "1500", evaluation_id: "ev1" }] }), deps(db));
+    const r = await run(baseForm({ has_trade_in: true, payment_cash: "1500", trade_in_devices: [{ name: "iPhone 11", imei: "358226364723683", color: "Preto", battery_percentage: "90", value: "1500", evaluation_id: "ev1" }] }), deps(db));
     expect(r.ok).toBe(true);
     const ev = calls.find((c) => c.table === "tradein_evaluations")!;
-    expect(ev.payload).toMatchObject({ status: "aceita", agreed_value: 1500, sale_id: "sale1", imei: "999" });
+    expect(ev.payload).toMatchObject({ status: "aceita", agreed_value: 1500, sale_id: "sale1", imei: "358226364723683" });
     expect(ev.filters).toContainEqual(["id", "ev1"]);
     warn.mockRestore();
   });
@@ -284,7 +315,7 @@ describe("fechamento da venda", () => {
 
   it("erro ao criar o produto da troca interrompe antes de baixar o aparelho", async () => {
     const { db, calls } = fakeDb((c) => (c.table === "products" && c.op === "insert" ? { error: { message: "imei duplicado" } } : okSaleResponder(c)));
-    const r = await run(baseForm({ has_trade_in: true, payment_cash: "1500", trade_in_devices: [{ name: "X", imei: "1", value: "1500" }] }), deps(db));
+    const r = await run(baseForm({ has_trade_in: true, payment_cash: "1500", trade_in_devices: [{ name: "X", imei: "358226364723683", color: "Preto", value: "1500" }] }), deps(db));
     expect(r).toEqual({ ok: false, message: "imei duplicado" });
     expect(calls.some((c) => c.table === "products" && c.payload?.status === "sold")).toBe(false);
   });

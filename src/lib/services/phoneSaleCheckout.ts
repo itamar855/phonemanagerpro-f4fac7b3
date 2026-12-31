@@ -5,6 +5,7 @@
 
 import { saleSaving } from "@/lib/savingCommission";
 import { COST_REQUIRED_MESSAGE, isCostMissing } from "@/lib/saleCost";
+import { deviceCompleteness, onlyDigits } from "@/lib/tradeInDeviceRules";
 
 export interface TradeInDeviceInput {
   name: string;
@@ -45,6 +46,22 @@ export function tradeInExtraColumns(device: TradeInDeviceInput): Record<string, 
   const notes = device.notes?.trim();
   if (notes) out.notes = notes;
   return out;
+}
+
+/** Primeira mensagem do que falta num aparelho de troca ("iPhone 11: informe a cor…"), ou null se todos estão completos. */
+export function firstIncompleteTradeIn(form: PhoneSaleForm): string | null {
+  const list = tradeInDevicesOf(form).filter((d) => d.name);
+  for (const d of list) {
+    const msg = deviceCompleteness(d);
+    if (msg) return `${d.name}: ${msg[0].toLowerCase()}${msg.slice(1)}`;
+  }
+  const seen = new Set<string>();
+  for (const d of list) {
+    const k = onlyDigits(d.imei);
+    if (k && seen.has(k)) return `${d.name}: o mesmo IMEI foi informado em dois aparelhos da troca.`;
+    seen.add(k);
+  }
+  return null;
 }
 
 /** Campos do formulário de venda que o fechamento usa. */
@@ -245,6 +262,9 @@ export async function registerPhoneSale(input: CheckoutInput, deps: CheckoutDeps
   const { userId, product, form, selectedCustomer, customerSearch, bankAccounts } = input;
   // sem custo a comissão (sobre o lucro) sai errada: não deixa fechar, em qualquer tela que venda celular
   if (isCostMissing(product)) return { ok: false, code: "COST_REQUIRED", message: COST_REQUIRED_MESSAGE };
+  // aparelho recebido na troca entra no estoque completo: IMEI válido, cor e bateria (iPhone); nada é gravado antes desta conferência
+  const incompleteTradeIn = firstIncompleteTradeIn(form);
+  if (incompleteTradeIn) return { ok: false, message: incompleteTradeIn };
   const t = computeSaleTotals(form, product);
   const { discount, tradeInVal, cashVal, cardVal, pixVal, salePriceAfterDiscount, commissionPercent, commissionValue } = t;
   const storeId = product.store_id;
@@ -259,7 +279,8 @@ export async function registerPhoneSale(input: CheckoutInput, deps: CheckoutDeps
   }
   const customerData = selectedCustomer ?? matchedCustomer;
 
-  const tradeInDevicesList = tradeInDevicesOf(form);
+  // IMEI gravado só com números (com espaço ou traço o aparelho não seria achado de novo)
+  const tradeInDevicesList = tradeInDevicesOf(form).map((d) => (d.imei ? { ...d, imei: onlyDigits(d.imei) } : d));
   let tradeInProductId: string | null = null;
   const tradeInDetailsText: string[] = [];
 
