@@ -3,7 +3,8 @@ import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { supabase } from "@/integrations/supabase/client";
-import {
+import { useIsAgentOwner } from "@/hooks/features/agent/useIsAgentOwner";
+import { Bot,
   LayoutDashboard, Package, ArrowUpDown, ShoppingBag, Store, Landmark, PiggyBank,
   LogOut, Smartphone, Wrench, Users, Sun, Moon, UserCircle, FileText, Download, Brain, Settings, Activity, ChevronDown, Wallet, Banknote, MessageSquare, ShieldCheck,
   MoreHorizontal, X, KeyRound, ReceiptText,
@@ -38,6 +39,8 @@ const navItems = [
   { label: "Notas Fiscais", icon: ReceiptText, path: "/notas-fiscais", permission: "fiscal" },
   { label: "Lojas", icon: Store, path: "/lojas", permission: "lojas" },
   { label: "Adiantamentos", icon: HandCoins, path: "/adiantamentos", permission: "equipe" },
+  // Agente: só o dono do Agente enxerga (conferido no servidor; o menu só esconde)
+  { group: "financeiro", label: "Agente", icon: Bot, path: "/agente", agentOwner: true },
   { group: "financeiro", label: "Contas", icon: Landmark, path: "/contas", permission: "contas" },
   { group: "financeiro", label: "Caixa", icon: PiggyBank, path: "/caixa", permission: "caixa" },
   { group: "financeiro", label: "Meu PF", icon: Wallet, path: "/financas-pf", permission: "financas_pf" },
@@ -108,10 +111,13 @@ const AppLayout = ({ children }: { children: ReactNode }) => {
     setActiveStoreId(store.id);
   };
 
+  const { isAgentOwner } = useIsAgentOwner();
   const balcaoMain = balcaoIsMain(userRole, userPermissions);
   const pdvShown = balcaoMain;
   const isNavActive = (pathname: string, path: string) => navActive(pathname, location.search, path, pdvShown);
   const filteredNavItems = navItems.filter((item) => {
+    // Agente: nem admin vê; só quem está na tabela agent_owner
+    if ((item as { agentOwner?: boolean }).agentOwner) return isAgentOwner;
     // Balcão e PDV só aparecem para quem usa o Balcão como tela principal; para os demais o menu fica como era
     if ((item as { balcao?: boolean }).balcao) return balcaoMain;
     // Módulo em construção: só o dono/admin enxerga no menu (a equipe entra quando for liberado)
