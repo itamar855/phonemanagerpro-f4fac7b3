@@ -2,39 +2,22 @@ import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Badge } from "@/components/ui/badge";
-import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { 
-  Wallet, RefreshCw, Plus, Minus, History, Trash2, CheckCircle, 
-  Clock, AlertTriangle, Filter, Store, User, Camera, Upload, Receipt, ArrowUpRight, Unlock, Eye,
-  Truck, CreditCard, TrendingDown, TrendingUp, Phone, Building2, Wrench, ExternalLink, Smartphone, Package
-} from "lucide-react";
+import { Dialog } from "@/components/ui/dialog";
+import { AlertTriangle, Upload, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { logAction } from "@/utils/auditLogger";
 import { isSystemOwner } from "@/lib/ownerAccess";
 import { SuppliersTab } from "@/components/features/caixa/SuppliersTab";
 import { convertToWebP, RECEIPT_IMAGE } from "@/utils/imageOptimizer";
-import { openComprovante } from "@/lib/storageHelper";
-import {
-  CashEntry,
-  CashRegister,
-  Supplier,
-  paymentLabels,
-  statusConfig,
-  formatCurrency,
-  getMistoLabel,
-  getMistoValues,
-} from "@/components/features/caixa/types";
+import { CashEntry, CashRegister, Supplier, formatCurrency } from "@/components/features/caixa/types";
 import { CashActionModals } from "@/components/features/caixa/CashActionModals";
 import { CashRegisterDetailModal } from "@/components/features/caixa/CashRegisterDetailModal";
 import { CashEntryDetailModal } from "@/components/features/caixa/CashEntryDetailModal";
+import { CashOpenRegistersTab } from "@/components/features/caixa/CashOpenRegistersTab";
+import { CashCurrentTab } from "@/components/features/caixa/CashCurrentTab";
+import { CashHistoryTab } from "@/components/features/caixa/CashHistoryTab";
+import { computeCashSummary, closeRegisterGate } from "@/components/features/caixa/cashMath";
 
 const Caixa = () => {
   const { user, userRole, userPermissions, activeStoreId, userStoreIds } = useAuth();
@@ -567,40 +550,10 @@ const Caixa = () => {
     }
   };
 
-  const confirmedEntries = entries.filter(e => e.confirmed === true);
-  
-  const cashIn = confirmedEntries.filter(e => ["entrada"].includes(e.type)).reduce((s, e) => {
-    if (e.payment_method === "dinheiro") return s + Number(e.amount);
-    if (e.payment_method === "misto") return s + Number(getMistoValues(e.description).dinheiro || 0);
-    return s;
-  }, 0);
-  const cashOut = confirmedEntries.filter(e => ["saida","sangria"].includes(e.type)).reduce((s, e) => {
-    if (e.payment_method === "dinheiro") return s + Number(e.amount);
-    if (e.payment_method === "misto") return s + Number(getMistoValues(e.description).dinheiro || 0);
-    return s;
-  }, 0);
-  const expectedCash = Number(currentRegister?.opening_amount || 0) + cashIn - cashOut;
-
-  const totalPix = confirmedEntries.reduce((s, e) => {
-    const isOutflow = ["saida", "sangria"].includes(e.type || "");
-    const coef = isOutflow ? -1 : 1;
-    if (e.payment_method === "pix") return s + (coef * Number(e.amount));
-    if (e.payment_method === "misto") return s + (coef * Number(getMistoValues(e.description).pix || 0));
-    return s;
-  }, 0);
-  const totalCard = confirmedEntries.reduce((s, e) => {
-    const isOutflow = ["saida", "sangria"].includes(e.type || "");
-    const coef = isOutflow ? -1 : 1;
-    if (["cartao_credito", "cartao_debito"].includes(e.payment_method)) return s + (coef * Number(e.amount));
-    if (e.payment_method === "misto") return s + (coef * Number(getMistoValues(e.description).cartao_credito || 0));
-    return s;
-  }, 0);
-  const totalTotal = expectedCash + totalPix + totalCard;
-
   const closingAmount = parseFloat(closeForm.amount) || 0;
+  const { cashIn, cashOut, expectedCash, totalPix, totalCard, totalTotal, difference, pendingCount } =
+    computeCashSummary(entries, currentRegister?.opening_amount, closingAmount);
   const expectedAmountToCompare = totalTotal;
-  const difference = closingAmount - totalTotal;
-  const pendingCount = entries.filter(e => !e.confirmed).length;
   const isBlind = userRole === "vendedor";
 
   const handleOpenRegister = async () => {
@@ -659,15 +612,12 @@ const Caixa = () => {
   const handleCloseRegister = async () => {
     if (!currentRegister) return;
 
-    const hasFinancialError = Math.abs(difference) > 0.01;
-    const hasPendingEntries = pendingCount > 0;
-    
-    if ((hasFinancialError || hasPendingEntries) && userRole !== "admin") {
+    const gate = closeRegisterGate({ difference, pendingCount, isAdmin: userRole === "admin", reason: closeForm.reason });
+    if (gate === "blocked") {
       setBlockCloseDialog(true);
       return;
     }
-
-    if (Math.abs(difference) > 5 && !closeForm.reason) {
+    if (gate === "needs_reason") {
       toast.error("Informe o motivo da diferença!");
       return;
     }
@@ -1194,314 +1144,50 @@ const Caixa = () => {
         </TabsList>
 
         <TabsContent value="all-open" className="mt-4 space-y-4">
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {allOpenRegisters.length === 0 ? (
-              <div className="col-span-full py-12 text-center text-muted-foreground bg-muted/20 rounded-xl border border-dashed">
-                Nenhum caixa aberto no momento.
-              </div>
-            ) : (
-              allOpenRegisters.map(reg => {
-                const operatorName = reg.profiles?.display_name || "Operador";
-                const initial = operatorName.charAt(0).toUpperCase();
-                const openedDate = new Date(reg.opened_at);
-                const diffMs = Date.now() - openedDate.getTime();
-                const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-                const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-
-                let relativeTime = "";
-                if (diffDays > 0) {
-                  relativeTime = `há ${diffDays} dia${diffDays > 1 ? "s" : ""}`;
-                } else if (diffHours > 0) {
-                  relativeTime = `há ${diffHours}h`;
-                } else {
-                  relativeTime = "hoje";
-                }
-
-                return (
-                  <Card key={reg.id} className="overflow-hidden border-primary/20 hover:border-primary/40 transition-all cursor-pointer group"
-                    onClick={() => {
-                      selectedRegisterIdRef.current = reg.id;
-                      setCurrentRegister(reg);
-                      setActiveTab("current");
-                    }}>
-                    <div className="p-4 space-y-4">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold">
-                            {initial}
-                          </div>
-                          <div>
-                            <p className="font-bold text-sm tracking-tight">{operatorName}</p>
-                            <Badge variant="outline" className="text-[10px] py-0 h-4 bg-primary/5 border-primary/20">
-                              {reg.stores?.name || "Loja"}
-                            </Badge>
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Aberto em</p>
-                          <p className="text-xs font-mono font-medium">
-                            {openedDate.toLocaleDateString("pt-BR")} às {openedDate.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
-                          </p>
-                          <span className="text-[10px] text-amber-500 font-semibold">{relativeTime}</span>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between pt-2 border-t border-border/50">
-                        <div>
-                          <p className="text-[10px] text-muted-foreground uppercase font-semibold">Fundo Inicial</p>
-                          <p className="font-bold text-sm">{formatCurrency(reg.opening_amount)}</p>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="h-7 text-[10px] text-destructive hover:bg-destructive/10 border-destructive/30"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              selectedRegisterIdRef.current = reg.id;
-                              setCurrentRegister(reg);
-                              setCloseForm({
-                                amount: String(reg.opening_amount || 0),
-                                note: "Fechamento pelo Administrador",
-                                reason: "Regularização de caixa",
-                                receipt: null,
-                              });
-                              setCloseDialog(true);
-                            }}
-                          >
-                            Fechar Caixa
-                          </Button>
-                          <Button variant="ghost" size="sm" className="h-7 text-[10px] group-hover:bg-primary group-hover:text-white">
-                            Gerenciar <ArrowUpRight className="ml-1 h-3 w-3" />
-                          </Button>
-                        </div>
-                      </div>
-                    </div>
-                  </Card>
-                );
-              })
-            )}
-          </div>
+          <CashOpenRegistersTab
+            allOpenRegisters={allOpenRegisters}
+            selectedRegisterIdRef={selectedRegisterIdRef}
+            setActiveTab={setActiveTab}
+            setCloseDialog={setCloseDialog}
+            setCloseForm={setCloseForm}
+            setCurrentRegister={setCurrentRegister}
+          />
         </TabsContent>
 
         <TabsContent value="current" className="mt-4 space-y-4">
-          {!currentRegister ? (
-            <Card className="border-dashed border-border/50">
-              <CardContent className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-4">
-                <div className="h-16 w-16 rounded-full bg-muted flex items-center justify-center">
-                  <Wallet className="h-8 w-8 text-muted-foreground opacity-50" />
-                </div>
-                <div className="text-center">
-                  <p className="font-semibold">Caixa fechado</p>
-                  <p className="text-xs text-muted-foreground mt-1">Abra o caixa para começar a registrar lançamentos</p>
-                </div>
-                {pendingCount > 0 && (
-                  <div className="flex items-center gap-2 rounded-lg border border-orange-500/30 bg-orange-500/10 px-4 py-3 text-sm text-orange-500">
-                    <Clock className="h-4 w-4 shrink-0" />
-                    {pendingCount} lançamento(s) pendente(s) aguardando confirmação
-                  </div>
-                )}
-                <Button className="gap-2" onClick={() => setOpenDialog(true)} disabled={!activeStoreId || activeStoreId === "all"}>
-                  <Unlock className="h-4 w-4" /> Abrir Caixa
-                </Button>
-              </CardContent>
-            </Card>
-          ) : (
-            <>
-              {pendingCount > 0 && (
-                <div className="flex items-center gap-3 rounded-lg border border-orange-500/30 bg-orange-500/10 px-4 py-3">
-                  <Clock className="h-4 w-4 text-orange-500 shrink-0" />
-                  <p className="text-sm text-orange-500 font-medium">{pendingCount} lançamento(s) pendente(s) de confirmação.</p>
-                </div>
-              )}
-
-              <Card className="border-primary/30 bg-primary/5">
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between flex-wrap gap-3">
-                    <div className="flex items-center gap-3">
-                      <Unlock className="h-5 w-5 text-primary" />
-                      <div>
-                        <p className="font-semibold text-sm text-primary">Caixa Aberto</p>
-                        <p className="text-xs text-muted-foreground">Desde {new Date(currentRegister.opened_at).toLocaleString("pt-BR")}</p>
-                      </div>
-                    </div>
-                    <div className="flex gap-2">
-                      {userRole === "admin" && (
-                        <Button className="h-9 text-[11px] bg-transparent border border-yellow-500/30 text-yellow-500 hover:bg-yellow-500/10" onClick={() => setSangriaDialog(true)}>Sangria</Button>
-                      )}
-                      <Button className="h-9 text-[11px] bg-transparent border border-border text-foreground hover:bg-muted" onClick={() => setEntryDialog(true)}>Lançamento</Button>
-                      <Button className="h-9 text-[11px] bg-destructive hover:bg-destructive/90 text-white" onClick={() => {
-                        if (pendingCount > 0 && userRole !== "admin") {
-                          setBlockCloseDialog(true);
-                        } else {
-                          setCloseDialog(true);
-                        }
-                      }}>Fechar Caixa</Button>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                {[
-                  { label: "Fundo Inicial",  value: Number(currentRegister.opening_amount), color: "text-blue-500", visible: true },
-                  { label: "Saldo Dinheiro", value: expectedCash, color: "text-primary", visible: !isBlind },
-                  { label: "PIX / Cartão",   value: totalPix + totalCard, color: "text-purple-500", visible: !isBlind },
-                  { label: "Saldo Total",    value: totalTotal, color: "text-primary font-extrabold", visible: !isBlind },
-                ].map(card => (
-                  <Card key={card.label} className="border-border/50">
-                    <CardContent className="p-4">
-                      <p className="text-[11px] text-muted-foreground uppercase">{card.label}</p>
-                      <p className={`font-display text-lg font-bold mt-1 ${card.visible ? card.color : "text-muted-foreground"}`}>
-                        {card.visible ? formatCurrency(card.value) : "******"}
-                      </p>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-
-              <Card className="border-border/50">
-                <CardHeader className="pb-2"><CardTitle className="text-sm">Lançamentos Recentes ({entries.length})</CardTitle></CardHeader>
-                <CardContent className="space-y-2">
-                  {entries.map(entry => (
-                    <div key={entry.id} className="flex items-center justify-between text-xs border rounded-lg p-2 bg-muted/20 cursor-pointer hover:bg-muted/40 transition-colors" onClick={() => openEntryDetail(entry)}>
-                      <div className="min-w-0 flex-1 mr-2">
-                        <p className="font-medium truncate">{(entry.description || "").replace(/\s*\[MISTO:\{.*?\}\]/, "")}</p>
-                        <p className="text-muted-foreground">{entry.payment_method === "misto" ? getMistoLabel(entry.description) : (paymentLabels[entry.payment_method || ""] || "Outro")} · {new Date(entry.created_at).toLocaleTimeString("pt-BR")}</p>
-                      </div>
-                      <div className="text-right flex items-center gap-3">
-                        <div className="space-y-1">
-                          <p className={`font-bold ${["entrada","abertura"].includes(entry.type) ? "text-primary" : "text-destructive"}`}>
-                            {["entrada","abertura"].includes(entry.type) ? "+" : "-"}{formatCurrency(Number(entry.amount))}
-                          </p>
-                          {!entry.confirmed && <Badge className="text-[8px] bg-orange-500/20 text-orange-600">Pendente</Badge>}
-                        </div>
-                        {userRole === "admin" && (
-                          <div className="flex flex-col gap-1">
-                            {entry.confirmed && (
-                              <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground hover:text-yellow-500" 
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setPendingAction({ type: "unconfirm", id: entry.id });
-                                  setJustification("");
-                                  setJustDialogOpened(true);
-                                }}>
-                                <Unlock className="h-3 w-3" />
-                              </Button>
-                            )}
-                            <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground hover:text-destructive" 
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setPendingAction({ type: "delete", id: entry.id });
-                                setJustification("");
-                                setJustDialogOpened(true);
-                              }}>
-                              <Trash2 className="h-3 w-3" />
-                            </Button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </CardContent>
-              </Card>
-            </>
-          )}
+          <CashCurrentTab
+            activeStoreId={activeStoreId}
+            currentRegister={currentRegister}
+            entries={entries}
+            expectedCash={expectedCash}
+            isBlind={isBlind}
+            openEntryDetail={openEntryDetail}
+            pendingCount={pendingCount}
+            setBlockCloseDialog={setBlockCloseDialog}
+            setCloseDialog={setCloseDialog}
+            setEntryDialog={setEntryDialog}
+            setJustDialogOpened={setJustDialogOpened}
+            setJustification={setJustification}
+            setOpenDialog={setOpenDialog}
+            setPendingAction={setPendingAction}
+            setSangriaDialog={setSangriaDialog}
+            totalCard={totalCard}
+            totalPix={totalPix}
+            totalTotal={totalTotal}
+            userRole={userRole}
+          />
         </TabsContent>
 
         <TabsContent value="history" className="mt-4 space-y-4">
-          <Card className="border-border/50">
-            <CardHeader><CardTitle className="text-sm">Histórico de Fechamentos (Admin)</CardTitle></CardHeader>
-            <CardContent>
-              {historyLoading ? <p className="text-center py-4">Carregando...</p> : (
-                <>
-                <ul className="space-y-2 sm:hidden">
-                  {registersHistory.map(reg => (
-                    <li key={reg.id} className="rounded-lg border border-border/50 bg-muted/20 p-3">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="text-sm font-medium text-foreground">{new Date(reg.opened_at).toLocaleDateString("pt-BR")}</p>
-                          <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                            {reg.stores?.name || "—"} · {reg.profiles?.display_name || "—"}
-                          </p>
-                        </div>
-                        <div className="shrink-0 text-right">
-                          <p className="font-mono text-sm font-bold">{formatCurrency(Number(reg.closing_amount))}</p>
-                          <p className={`text-xs ${Math.abs(reg.difference || 0) < 0.1 ? "text-primary" : "text-destructive"}`}>
-                            Diferença {formatCurrency(reg.difference || 0)}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        <Button variant="outline" className="h-11 gap-1.5 px-3 text-xs" onClick={() => openViewDialog(reg)}>
-                          <Eye className="h-3.5 w-3.5" /> Visualizar
-                        </Button>
-                        {userRole === "admin" && (
-                          <Button
-                            className="h-11 px-3 text-xs"
-                            onClick={() => {
-                              setPendingAction({ type: "reopen", id: reg.id });
-                              setJustification("");
-                              setJustDialogOpened(true);
-                            }}
-                          >
-                            Reabrir
-                          </Button>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-                <div className="hidden overflow-x-auto sm:block">
-                  <table className="w-full text-xs text-left">
-                    <thead className="border-b">
-                      <tr>
-                        <th className="py-2">Data</th>
-                        <th className="py-2 hidden sm:table-cell">Loja</th>
-                        <th className="py-2 hidden sm:table-cell">Vendedor</th>
-                        <th className="py-2 text-right">Fechamento</th>
-                        <th className="py-2 text-right">Diferença</th>
-                        <th className="py-2 text-center">Ações</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y">
-                      {registersHistory.map(reg => (
-                        <tr key={reg.id}>
-                          <td className="py-2">{new Date(reg.opened_at).toLocaleDateString("pt-BR")}</td>
-                          <td className="py-2 hidden sm:table-cell">
-                            <Badge variant="outline" className="text-[9px] py-0 h-4">{reg.stores?.name || "—"}</Badge>
-                          </td>
-                          <td className="py-2 font-medium hidden sm:table-cell">{reg.profiles?.display_name || "—"}</td>
-                          <td className="py-2 text-right font-bold">{formatCurrency(Number(reg.closing_amount))}</td>
-                          <td className={`py-2 text-right ${Math.abs(reg.difference || 0) < 0.1 ? "text-primary" : "text-destructive"}`}>
-                            {formatCurrency(reg.difference || 0)}
-                          </td>
-                          <td className="py-2 text-center flex flex-wrap items-center justify-center gap-2">
-                            <Button variant="outline" className="h-9 px-3 text-xs gap-1 sm:h-6 sm:px-2 sm:text-[9px]"
-                              onClick={() => openViewDialog(reg)}>
-                              <Eye className="h-3 w-3" /> Visualizar
-                            </Button>
-                            {userRole === "admin" && (
-                              <Button className="h-9 text-xs sm:h-6 sm:text-[9px]" 
-                                onClick={() => {
-                                  setPendingAction({ type: "reopen", id: reg.id });
-                                  setJustification("");
-                                  setJustDialogOpened(true);
-                                }}>
-                                Reabrir
-                              </Button>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                </>
-              )}
-            </CardContent>
-          </Card>
+          <CashHistoryTab
+            historyLoading={historyLoading}
+            openViewDialog={openViewDialog}
+            registersHistory={registersHistory}
+            setJustDialogOpened={setJustDialogOpened}
+            setJustification={setJustification}
+            setPendingAction={setPendingAction}
+            userRole={userRole}
+          />
         </TabsContent>
 
         <TabsContent value="suppliers" className="mt-4 space-y-4">
