@@ -5,17 +5,20 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const state = vi.hoisted(() => ({
   owner: true,
+  receipts: [] as any[],
+  advances: [] as any[],
   rpcCalls: [] as { fn: string; args: any }[],
   rpcQueue: [] as { data: any; error: any }[],
 }));
 
+vi.mock("@/utils/advanceReceipt", () => ({ generateAdvanceReceiptPDF: async (d: any) => { state.receipts.push(d); } }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "adm" }, userRole: "admin", activeStoreId: "s1" }) }));
 vi.mock("@/hooks/features/agent/useIsAgentOwner", () => ({ useIsAgentOwner: () => ({ isAgentOwner: state.owner, loading: false }) }));
 vi.mock("@/utils/imageOptimizer", () => ({ convertToWebP: async (f: File) => f, RECEIPT_IMAGE: {} }));
 vi.mock("@/integrations/supabase/client", () => {
   const rows: Record<string, any[]> = {
-    employee_advances: [], employee_advance_deductions: [],
+    get employee_advances() { return state.advances; }, employee_advance_deductions: [],
     stores: [{ id: "s1", name: "Loja Um" }], member_stores: [{ user_id: "u1", store_id: "s1" }], profiles: [{ user_id: "u1", display_name: "Ana" }],
   };
   const builder = (table: string) => {
@@ -50,7 +53,7 @@ const creates = () => state.rpcCalls.filter((c) => c.fn === "create_employee_adv
 
 describe("teto do vale na tela de Adiantamentos", () => {
   let confirmSpy: ReturnType<typeof vi.spyOn>;
-  beforeEach(() => { cleanup(); state.owner = true; state.rpcCalls = []; state.rpcQueue = []; confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true); });
+  beforeEach(() => { cleanup(); state.owner = true; state.receipts = []; state.advances = []; state.rpcCalls = []; state.rpcQueue = []; confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true); });
   afterEach(() => { confirmSpy.mockRestore(); });
 
   it("reconhece só os erros de teto do banco", () => {
@@ -104,5 +107,66 @@ describe("teto do vale na tela de Adiantamentos", () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("não há caixa aberto"));
     expect(confirmSpy).not.toHaveBeenCalled();
     expect(creates().length).toBe(1);
+  });
+
+  it("lançar vale gera o recibo do vale", async () => {
+    await lancar("100");
+    await waitFor(() => expect(state.receipts.length).toBe(1));
+    expect(state.receipts[0]).toMatchObject({ kind: "vale", amount: 100, storeName: "Loja Um", collaboratorName: "Ana", methodLabel: "Dinheiro" });
+  });
+
+  it("se o recibo falhar, o vale continua lançado e avisa", async () => {
+    const mod = await import("@/utils/advanceReceipt");
+    const spy = vi.spyOn(mod, "generateAdvanceReceiptPDF").mockRejectedValueOnce(new Error("pdf"));
+    const { toast } = await import("sonner");
+    await lancar("100");
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/não consegui gerar o recibo/)));
+    expect(creates().length).toBe(1);
+    spy.mockRestore();
+  });
+
+  describe("devolução em dinheiro", () => {
+    const vale = { id: "a1", store_id: "s1", user_id: "u1", amount: 300, advance_date: "2026-12-20", method: "pix", note: null, receipt_url: null, from_cash: false, status: "open", created_at: "2026-12-20T10:00:00Z" };
+    const abrirPessoa = async () => { renderPage(); fireEvent.click(await screen.findByRole("button", { name: /Ana/ })); };
+    let promptSpy: ReturnType<typeof vi.spyOn>;
+    beforeEach(() => { state.advances = [vale]; promptSpy = vi.spyOn(window, "prompt"); });
+    afterEach(() => { promptSpy.mockRestore(); });
+
+    it("chama return_advance_cash com o valor e gera o recibo da devolução", async () => {
+      promptSpy.mockReturnValueOnce("100,00").mockReturnValueOnce("devolveu na mão");
+      state.rpcQueue = [{ data: "d1", error: null }];
+      await abrirPessoa();
+      fireEvent.click(await screen.findByRole("button", { name: "Devolveu em dinheiro" }));
+      await waitFor(() => expect(state.receipts.length).toBe(1));
+      const call = state.rpcCalls.find((c) => c.fn === "return_advance_cash")!;
+      expect(call.args).toEqual({ p_advance_id: "a1", p_amount: 100, p_note: "devolveu na mão" });
+      expect(state.receipts[0]).toMatchObject({ kind: "devolucao", id: "d1", amount: 100, methodLabel: "Dinheiro", balance: 200 });
+    });
+
+    it("cancelar a pergunta não chama o banco", async () => {
+      promptSpy.mockReturnValueOnce(null);
+      await abrirPessoa();
+      fireEvent.click(await screen.findByRole("button", { name: "Devolveu em dinheiro" }));
+      await new Promise((r) => setTimeout(r, 30));
+      expect(state.rpcCalls.find((c) => c.fn === "return_advance_cash")).toBeUndefined();
+      expect(state.receipts.length).toBe(0);
+    });
+
+    it("erro do banco (sem Caixa aberto) mostra o aviso e não gera recibo", async () => {
+      const { toast } = await import("sonner");
+      promptSpy.mockReturnValueOnce("50").mockReturnValueOnce("");
+      state.rpcQueue = [{ data: null, error: { message: "NO_OPEN_CASH_REGISTER: não há caixa aberto nesta loja para registrar a entrada" } }];
+      await abrirPessoa();
+      fireEvent.click(await screen.findByRole("button", { name: "Devolveu em dinheiro" }));
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith("não há caixa aberto nesta loja para registrar a entrada"));
+      expect(state.receipts.length).toBe(0);
+    });
+
+    it("botão Recibo do vale gera o recibo com o saldo atual", async () => {
+      await abrirPessoa();
+      fireEvent.click(await screen.findByRole("button", { name: "Recibo" }));
+      await waitFor(() => expect(state.receipts.length).toBe(1));
+      expect(state.receipts[0]).toMatchObject({ kind: "vale", id: "a1", amount: 300, balance: 300, methodLabel: "Pix" });
+    });
   });
 });

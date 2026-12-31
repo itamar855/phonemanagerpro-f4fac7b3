@@ -17,6 +17,7 @@ import { convertToWebP, RECEIPT_IMAGE } from "@/utils/imageOptimizer";
 import { cn } from "@/lib/utils";
 import { groupByPerson, isAdvanceCapBlock, METHOD_LABEL, type AdvanceRow, type DeductionRow } from "@/lib/advances";
 import { useIsAgentOwner } from "@/hooks/features/agent/useIsAgentOwner";
+import { generateAdvanceReceiptPDF, type AdvanceReceiptData } from "@/utils/advanceReceipt";
 
 const money = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const dayBr = (s: string) => s.split("-").reverse().slice(0, 2).join("/");
@@ -86,21 +87,48 @@ export default function Adiantamentos() {
         p_store_id: formStore, p_user_id: form.user_id, p_amount: amountNum, p_date: form.date, p_method: form.method,
         p_note: form.note, p_receipt_url: receiptUrl, p_from_cash: form.method === "dinheiro" && form.from_cash,
       };
-      let { error } = await (supabase as any).rpc("create_employee_advance", params);
+      let { data: newId, error } = await (supabase as any).rpc("create_employee_advance", params);
       // passou do teto (ou a pessoa não tem teto): só o dono pode liberar, confirmando
       if (error && isAdvanceCapBlock(error.message) && isAgentOwner) {
         if (!window.confirm(`${friendly(error.message)}
 
 Liberar este vale mesmo assim?`)) return;
-        ({ error } = await (supabase as any).rpc("create_employee_advance", { ...params, p_confirm_above_cap: true }));
+        ({ data: newId, error } = await (supabase as any).rpc("create_employee_advance", { ...params, p_confirm_above_cap: true }));
       }
       if (error) { toast.error(friendly(error.message)); return; }
       toast.success(form.from_cash && form.method === "dinheiro" ? "Adiantamento lançado e saída registrada no Caixa." : "Adiantamento lançado.");
+      // recibo do vale: se o PDF falhar, o vale já está lançado
+      await makeReceipt({
+        kind: "vale", id: String(newId ?? `${Date.now()}`), date: form.date, amount: amountNum, methodLabel: METHOD_LABEL[form.method as keyof typeof METHOD_LABEL] ?? form.method,
+        storeName: storeName(formStore), collaboratorName: data.data?.names.get(form.user_id) ?? "Colaborador", balance: null, note: form.note || null,
+      });
       setOpen(false); setFile(null); setForm({ store_id: "", user_id: "", amount: "", date: todayBr(), method: "dinheiro", from_cash: false, note: "" });
       refresh();
     } catch (e: any) {
       toast.error("Erro: " + (e?.message ?? e));
     } finally { setSaving(false); }
+  };
+
+  const issuerName = () => data.data?.names.get(user?.id ?? "") ?? "Responsável";
+  const makeReceipt = async (d: Omit<AdvanceReceiptData, "issuerName">) => {
+    try { await generateAdvanceReceiptPDF({ ...d, issuerName: issuerName() }); }
+    catch { toast.error("O lançamento foi salvo, mas não consegui gerar o recibo. Use o botão Recibo para tentar de novo."); }
+  };
+
+  const returnCash = async (a: { id: string; balance: number; user_id: string; store_id: string; method: string }) => {
+    const raw = window.prompt(`Quanto a pessoa devolveu em dinheiro? Saldo: ${money(a.balance)}\nO valor entra no Caixa aberto.`, String(a.balance).replace(".", ","));
+    if (raw === null) return;
+    const v = parseFloat(raw.replace(/\./g, "").replace(",", "."));
+    if (!(v > 0)) { toast.error("Valor inválido."); return; }
+    const note = window.prompt("Observação (opcional):", "") ?? "";
+    const { data: dedId, error } = await (supabase as any).rpc("return_advance_cash", { p_advance_id: a.id, p_amount: v, p_note: note });
+    if (error) { toast.error(friendly(error.message)); return; }
+    toast.success("Devolução registrada e entrada feita no Caixa.");
+    refresh();
+    await makeReceipt({
+      kind: "devolucao", id: String(dedId ?? `${Date.now()}`), date: todayBr(), amount: v, methodLabel: "Dinheiro",
+      storeName: storeName(a.store_id), collaboratorName: data.data?.names.get(a.user_id) ?? "Colaborador", balance: Math.max(0, a.balance - v), note: note || null,
+    });
   };
 
   const deduct = async (a: { id: string; balance: number }) => {
@@ -174,10 +202,29 @@ Liberar este vale mesmo assim?`)) return;
                         {a.status === "cancelled" ? "Cancelado" : a.balance > 0 ? `Falta ${money(a.balance)}` : "Quitado"}
                       </span>
                     </div>
-                    {a.deductions.length > 0 && <ul className="text-xs text-muted-foreground">{a.deductions.map((d) => <li key={d.id}>− {money(Number(d.amount))} em {new Date(d.created_at).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}{d.note ? ` · ${d.note}` : ""}</li>)}</ul>}
+                    {a.deductions.length > 0 && (
+                      <ul className="text-xs text-muted-foreground">
+                        {a.deductions.map((d) => (
+                          <li key={d.id} className="flex flex-wrap items-center gap-x-2">
+                            <span>− {money(Number(d.amount))} em {new Date(d.created_at).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}{d.note ? ` · ${d.note}` : ""}</span>
+                            {d.cash_entry_id && (
+                              <button type="button" className="inline-flex min-h-[44px] items-center gap-1 underline" onClick={() => makeReceipt({
+                                kind: "devolucao", id: d.id, date: d.created_at, amount: Number(d.amount), methodLabel: "Dinheiro", storeName: storeName(a.store_id),
+                                collaboratorName: name, balance: null, note: d.note,
+                              })}><FileText className="h-4 w-4" aria-hidden="true" />Recibo da devolução</button>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                     {a.status === "cancelled" && a.cancel_reason && <p className="text-xs text-muted-foreground">Motivo: {a.cancel_reason}</p>}
                     <div className="flex flex-wrap items-center gap-2">
                       {a.receipt_url && <a href={a.receipt_url} target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] items-center gap-1 text-xs underline"><FileText className="h-4 w-4" aria-hidden="true" />Comprovante</a>}
+                      {(a as any).kind !== "prejuizo" && <Button variant="outline" className="h-11" onClick={() => makeReceipt({
+                        kind: "vale", id: a.id, date: a.advance_date, amount: Number(a.amount), methodLabel: METHOD_LABEL[a.method], storeName: storeName(a.store_id),
+                        collaboratorName: name, balance: a.status === "open" ? a.balance : null, note: a.note,
+                      })}>Recibo</Button>}
+                      {a.status === "open" && a.balance > 0 && <Button variant="outline" className="h-11" onClick={() => returnCash(a)}>Devolveu em dinheiro</Button>}
                       {a.status === "open" && a.balance > 0 && <Button variant="outline" className="h-11" onClick={() => deduct(a)}>Abater</Button>}
                       {a.status === "open" && <Button variant="ghost" className="h-11 text-destructive" onClick={() => cancel(a.id)}>Cancelar</Button>}
                     </div>
