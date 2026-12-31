@@ -33,6 +33,10 @@ export const CHECK_LABEL: Record<string, string> = {
   meta_mes_sem_alvo: "Meta do mês sem alvo",
   troca_aceita_sem_venda: "Troca aceita sem venda",
   aparelho_troca_incompleto: "Aparelho de troca incompleto",
+  salario_sem_pagamento: "Salário sem pagamento",
+  vale_parado: "Vale parado",
+  vale_maior_que_salario: "Vale maior que o salário",
+  desconto_nao_bate: "Desconto do vale não bate",
 };
 export const checkLabel = (key: string): string => CHECK_LABEL[key] ?? key;
 

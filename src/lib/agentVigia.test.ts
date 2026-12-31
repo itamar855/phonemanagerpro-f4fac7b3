@@ -58,3 +58,12 @@ describe("checkLabel", () => {
     expect(checkLabel("nova_regra")).toBe("nova_regra");
   });
 });
+
+describe("rótulos das regras da folha", () => {
+  it("as quatro regras da folha têm nome em português", () => {
+    expect(checkLabel("salario_sem_pagamento")).toBe("Salário sem pagamento");
+    expect(checkLabel("vale_parado")).toBe("Vale parado");
+    expect(checkLabel("vale_maior_que_salario")).toBe("Vale maior que o salário");
+    expect(checkLabel("desconto_nao_bate")).toBe("Desconto do vale não bate");
+  });
+});
