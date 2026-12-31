@@ -50,6 +50,7 @@ describe("apoio", () => {
   });
   it("checkName traduz a regra e aceita regra desconhecida", () => {
     expect(checkName("caixa_diferenca")).toBe("diferença de caixa");
+    expect(checkName("aparelho_troca_incompleto")).toBe("aparelho de troca incompleto");
     expect(checkName("regra_nova_x")).toBe("regra nova x");
   });
   it("brazilDays usa o dia de Brasília (de madrugada em UTC ainda é o dia anterior)", () => {
