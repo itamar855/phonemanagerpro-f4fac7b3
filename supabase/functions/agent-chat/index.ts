@@ -5,7 +5,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.8";
 import { generateJson } from "../_shared/llm.ts";
 import {
   ANSWER_SCHEMA, FALLBACK_ANSWER, MAX_CALLS, PLAN_SCHEMA, TOOL_LABEL, buildAnswerSystem, buildAnswerTurns, buildPlanSystem,
-  cleanOption, filterByPerson, parseAnswer, parsePlan, personView, resolvePersonName, rangeFromQuestion, resolveMonth, resolveRange, resolveStore, sanitizeHistory, summarizeFindings,
+  cleanOption, cleanSearchText, filterByPerson, parseAnswer, parsePlan, personView, resolvePersonName, rangeFromQuestion, resolveMonth, resolveRange, resolveStore, sanitizeHistory, summarizeFindings,
   type OverviewLike,
   type ChatMsg, type StoreRef, type ToolCall, type ToolName,
 } from "../_shared/agent-chat-core.ts";
@@ -48,6 +48,7 @@ async function runTool(db: any, c: ToolCall, stores: StoreRef[], today: string, 
     args.de = from; args.ate = to;
     return { from, to };
   };
+  const texto = cleanSearchText(c.texto, question);
   const call = async (fn: string, params: Record<string, unknown>) => {
     const { data, error } = await db.rpc(fn, params);
     if (error) throw new Error(friendly(error.message));
@@ -100,14 +101,14 @@ async function runTool(db: any, c: ToolCall, stores: StoreRef[], today: string, 
         const { from, to } = period();
         const pessoa = resolvePersonName(c.pessoa, staff);
         const status = cleanOption(c.tool, "status", c.status);
-        if (pessoa) args.pessoa = pessoa; if (status) args.status = status; if (c.texto) args.texto = c.texto;
-        return { tool: c.tool, args, data: await call("agent_os_query", { p_store: store, p_from: from, p_to: to, p_status: status ?? null, p_text: c.texto ?? null, p_person: pessoa ?? null }) };
+        if (pessoa) args.pessoa = pessoa; if (status) args.status = status; if (texto) args.texto = texto;
+        return { tool: c.tool, args, data: await call("agent_os_query", { p_store: store, p_from: from, p_to: to, p_status: status ?? null, p_text: texto ?? null, p_person: pessoa ?? null }) };
       }
       case "vendas_consulta": {
         const { from, to } = period();
         const pessoa = resolvePersonName(c.pessoa, staff);
-        if (pessoa) args.pessoa = pessoa; if (c.texto) args.texto = c.texto;
-        return { tool: c.tool, args, data: await call("agent_sales_query", { p_store: store, p_from: from, p_to: to, p_person: pessoa ?? null, p_text: c.texto ?? null }) };
+        if (pessoa) args.pessoa = pessoa; if (texto) args.texto = texto;
+        return { tool: c.tool, args, data: await call("agent_sales_query", { p_store: store, p_from: from, p_to: to, p_person: pessoa ?? null, p_text: texto ?? null }) };
       }
       case "caixa_consulta": {
         const { from, to } = period();
@@ -116,8 +117,8 @@ async function runTool(db: any, c: ToolCall, stores: StoreRef[], today: string, 
       case "estoque_busca": {
         const status = cleanOption(c.tool, "status", c.status);
         const tipo = cleanOption(c.tool, "tipo", c.tipo);
-        if (status) args.status = status; if (tipo) args.tipo = tipo; if (c.texto) args.texto = c.texto;
-        return { tool: c.tool, args, data: await call("agent_stock_search", { p_store: store, p_text: c.texto ?? null, p_type: tipo ?? null, p_status: status ?? null }) };
+        if (status) args.status = status; if (tipo) args.tipo = tipo; if (texto) args.texto = texto;
+        return { tool: c.tool, args, data: await call("agent_stock_search", { p_store: store, p_text: texto ?? null, p_type: tipo ?? null, p_status: status ?? null }) };
       }
       case "equipe":
         return { tool: c.tool, args, data: await call("agent_team", { p_store: store }) };

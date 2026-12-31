@@ -80,6 +80,15 @@ BEGIN
                                FROM (SELECT tecnico, count(*) AS q, round(sum(preco), 2) AS t FROM b GROUP BY tecnico) x), '[]'::jsonb),
     'abertas_agora_na_rede', (SELECT count(*) FROM public.service_orders o2
                                WHERE (p_store IS NULL OR o2.store_id = p_store) AND o2.status NOT IN ('delivered', 'cancelled')),
+    'abertas_mais_antigas_de_todo_o_historico', COALESCE((SELECT jsonb_agg(jsonb_build_object(
+                  'os', order_number, 'loja', loja, 'aparelho', aparelho, 'status', status, 'entrada', entrada, 'dias_aberta', dias) ORDER BY entrada)
+                  FROM (SELECT o3.order_number, st3.name AS loja, btrim(COALESCE(o3.device_brand, '') || ' ' || COALESCE(o3.device_model, '')) AS aparelho, o3.status,
+                               (o3.created_at AT TIME ZONE 'America/Sao_Paulo')::date AS entrada,
+                               ((now() AT TIME ZONE 'America/Sao_Paulo')::date - (o3.created_at AT TIME ZONE 'America/Sao_Paulo')::date) AS dias
+                          FROM public.service_orders o3 LEFT JOIN public.stores st3 ON st3.id = o3.store_id
+                         WHERE (p_store IS NULL OR o3.store_id = p_store) AND o3.status NOT IN ('delivered', 'cancelled')
+                           AND (v_text IS NULL OR o3.order_number::text = v_text OR (COALESCE(o3.device_brand, '') || ' ' || COALESCE(o3.device_model, '')) ILIKE '%' || v_text || '%')
+                         ORDER BY o3.created_at LIMIT 8) m), '[]'::jsonb),
     'ultimas', COALESCE((SELECT jsonb_agg(jsonb_build_object(
                   'os', order_number, 'loja', loja, 'aparelho', btrim(COALESCE(device_brand, '') || ' ' || COALESCE(device_model, '')),
                   'defeito', left(COALESCE(reported_defect, ''), 80), 'status', status, 'tecnico', tecnico, 'valor', round(preco, 2),
@@ -131,6 +140,7 @@ BEGIN
     'pago_no_cartao', (SELECT COALESCE(round(sum(cartao), 2), 0) FROM b),
     'pago_no_pix', (SELECT COALESCE(round(sum(pix), 2), 0) FROM b),
     'comissao_das_vendas', (SELECT COALESCE(round(sum(comissao), 2), 0) FROM b),
+    'observacao', 'Cada venda é paga com a soma de dinheiro, cartão, pix e aparelho dado na troca; por isso total_vendido pode ser maior que dinheiro+cartão+pix.',
     'por_vendedor', COALESCE((SELECT jsonb_agg(jsonb_build_object('nome', vendedor, 'qtd', q, 'total', t) ORDER BY t DESC)
                                 FROM (SELECT vendedor, count(*) AS q, round(sum(sale_price), 2) AS t FROM b GROUP BY vendedor) x), '[]'::jsonb),
     'por_loja', COALESCE((SELECT jsonb_agg(jsonb_build_object('loja', loja, 'qtd', q, 'total', t) ORDER BY t DESC)

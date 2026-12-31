@@ -119,7 +119,7 @@ Regras:
 - Se a pergunta pede dados do negócio, coloque de 1 a ${MAX_CALLS} chamadas em "calls" e deixe "answer" vazio.
 - Se for só conversa (cumprimento, dúvida de como usar), "calls" vazio e a resposta curta em "answer".
 - Se pedirem algo que não é leitura (lançar, editar, apagar, pagar, enviar mensagem), "calls" vazio e explique em "answer" que você só consulta e que a ação é feita na tela pelo dono.
-- Não há ferramenta para dados pessoais de clientes (nome, telefone, CPF, e-mail, endereço): recuse em "answer". Dados de equipe, vendas, OS, caixa, estoque e CRM em números existem: use as ferramentas.
+- Não há ferramenta para dados pessoais de clientes (nome, telefone, CPF, e-mail, endereço): recuse em "answer". Dados de equipe, vendas, OS, caixa, estoque e CRM em números existem: use as ferramentas. Em "texto" e "pessoa" ponha SOMENTE um modelo, produto, número de OS ou nome de pessoa que a pergunta citou; nunca palavras como pagamento, venda, semana ou abertas.
 - Para datas, COPIE destes valores já calculados (use de/ate quando for dia ou semana, mes quando for mês):
 ${dateCheatSheet(today)}
 - Pergunta sobre um dia ("hoje", "ontem") usa resumo_periodo com de e ate; NUNCA troque por mês.`;
@@ -292,6 +292,24 @@ export function cleanOption(tool: ToolName, field: "status" | "tipo", value?: st
   const mapped = STATUS_ALIAS[v] ?? v;
   const allowed = tool === "os_consulta" ? OS_STATUS : STOCK_STATUS;
   return allowed.includes(mapped) ? mapped : undefined;
+}
+
+const GENERIC_WORDS = new Set([
+  "forma", "formas", "pagamento", "pagamentos", "venda", "vendas", "vendido", "vendidos", "os", "ordem", "ordens", "servico", "servicos", "semana", "mes", "hoje", "ontem",
+  "caixa", "total", "valor", "cartao", "pix", "dinheiro", "comissao", "aberta", "abertas", "antiga", "antigas", "loja", "lojas", "estoque", "periodo", "dia", "dias", "geral", "tudo",
+  "resumo", "quantas", "quantos", "quanto", "de", "da", "do", "por", "em", "no", "na", "as", "os", "a", "o", "e",
+]);
+
+/**
+ * Filtro de texto (modelo, produto, nº da OS): só vale se a pergunta realmente citou isso e não é palavra genérica.
+ * A IA às vezes preenche "forma de pagamento" aqui, o que zerava o resultado.
+ */
+export function cleanSearchText(texto: string | undefined, question: string): string | undefined {
+  const t = strip(texto ?? "");
+  if (!t) return undefined;
+  const words = t.split(/\s+/).filter(Boolean);
+  if (words.every((w) => GENERIC_WORDS.has(w))) return undefined;
+  return strip(question).includes(t) ? (texto ?? "").trim().slice(0, 40) : undefined;
 }
 
 /** "gabi" → "Gabriely Dos Santos Nonato" quando só uma pessoa da equipe combina; senão devolve o texto original. */

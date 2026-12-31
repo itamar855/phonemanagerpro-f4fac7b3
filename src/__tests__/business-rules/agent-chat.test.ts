@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  buildAnswerTurns, cleanOption, dateCheatSheet, rangeFromQuestion, resolvePersonName, filterByPerson, personView, monthBounds, parseAnswer, parsePlan, resolveMonth, resolveRange, resolveStore, sanitizeHistory, summarizeFindings,
+  buildAnswerTurns, cleanOption, cleanSearchText, dateCheatSheet, rangeFromQuestion, resolvePersonName, filterByPerson, personView, monthBounds, parseAnswer, parsePlan, resolveMonth, resolveRange, resolveStore, sanitizeHistory, summarizeFindings,
   MAX_CALLS, type StoreRef,
 } from "../../../supabase/functions/_shared/agent-chat-core";
 
@@ -204,5 +204,20 @@ describe("novas ferramentas de leitura", () => {
     expect(resolvePersonName("daniel", staff)).toBe("Daniel Maycon");
     expect(resolvePersonName("fulano", staff)).toBe("fulano");
     expect(resolvePersonName(undefined, staff)).toBeUndefined();
+  });
+});
+
+describe("cleanSearchText", () => {
+  it("palavra genérica não vira filtro", () => {
+    expect(cleanSearchText("forma de pagamento", "Como foram as vendas desta semana por forma de pagamento?")).toBeUndefined();
+    expect(cleanSearchText("vendas", "quanto vendemos")).toBeUndefined();
+    expect(cleanSearchText("", "x")).toBeUndefined();
+  });
+  it("modelo ou número citado na pergunta vale", () => {
+    expect(cleanSearchText("iPhone 13", "Quantos iPhone 13 temos em estoque?")).toBe("iPhone 13");
+    expect(cleanSearchText("147", "Como está a OS 147?")).toBe("147");
+  });
+  it("texto que a IA inventou e a pergunta não citou é descartado", () => {
+    expect(cleanSearchText("galaxy s24", "Quantas OS estão abertas?")).toBeUndefined();
   });
 });
