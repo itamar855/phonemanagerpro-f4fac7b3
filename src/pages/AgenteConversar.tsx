@@ -20,11 +20,8 @@ const SUGGESTIONS = [
   "Resumo de vendas e OS deste mês",
   "Como está o estoque de celulares?",
   "Quem tem vale em aberto?",
-  "Quantas OS estão abertas agora e quais são as mais antigas?",
-  "Como foram as vendas de ontem, por forma de pagamento?",
+  "Quantas OS estão abertas agora?",
   "Quanto entrou e saiu no caixa este mês?",
-  "Quantos iPhone temos em estoque e há quanto tempo?",
-  "Como está o CRM: conversas esperando resposta e negócios abertos?",
 ];
 
 export default function AgenteConversar() {
@@ -101,7 +98,7 @@ export default function AgenteConversar() {
         <div ref={endRef} />
       </div>
 
-      <form onSubmit={(e) => { e.preventDefault(); send(text); }} className="sticky bottom-2 flex gap-2 rounded-xl border bg-background p-2 shadow-sm">
+      <form onSubmit={(e) => { e.preventDefault(); send(text); }} className={cn("flex gap-2 rounded-xl border bg-background p-2 shadow-sm", msgs.length > 0 && "sticky bottom-2")}>
         <label htmlFor="ag-pergunta" className="sr-only">Pergunta</label>
         <input id="ag-pergunta" value={text} onChange={(e) => setText(e.target.value)} maxLength={1500} placeholder="Pergunte ao Agente…"
           className="h-11 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-base md:text-sm" autoComplete="off" />
