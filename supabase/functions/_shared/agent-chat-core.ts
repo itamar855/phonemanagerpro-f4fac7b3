@@ -168,6 +168,29 @@ export function filterByPerson<T extends PanelRowLike>(rows: T[], pessoa?: strin
   return rows.filter((r) => { const parts = strip(r.name).split(/\s+/); return words.every((w) => parts.some((x) => nickMatches(w, x))); });
 }
 
+
+export interface OverviewLike {
+  user_id: string; name: string;
+  sales_pending: number; os_pending: number; os_blocked: number; os_blocked_count: number;
+  paid_total: number; advance_balance: number;
+}
+const r2 = (v: number) => Math.round((Number(v) + Number.EPSILON) * 100) / 100;
+
+/** Linha de uma pessoa com nomes claros em português (a IA lia "sales_pending" como valor de venda, e é comissão). */
+export function personView(row: OverviewLike, extra = 0) {
+  const vendas = r2(row.sales_pending), os = r2(row.os_pending), metas = r2(extra);
+  return {
+    nome: row.name,
+    comissao_de_vendas_a_pagar_agora: vendas,
+    comissao_de_os_a_pagar_agora: os,
+    comissao_de_metas_e_acessorios_a_pagar_agora: metas,
+    TOTAL_DE_COMISSAO_A_PAGAR_AGORA: r2(vendas + os + metas),
+    comissao_de_os_bloqueada_falta_lancar_no_caixa: r2(row.os_blocked),
+    comissao_ja_paga_no_mes: r2(row.paid_total),
+    vale_em_aberto: r2(row.advance_balance),
+  };
+}
+
 export interface FindingLike { check_key: string; severity: string; title: string }
 /** Resumo do vigia para a IA: contagem por tipo e os 8 mais graves. Só texto de sistema, sem dado de cliente. */
 export function summarizeFindings(rows: FindingLike[], gravidade?: string) {

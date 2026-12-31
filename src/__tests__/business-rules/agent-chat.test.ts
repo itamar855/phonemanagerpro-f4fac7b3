@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  buildAnswerTurns, filterByPerson, monthBounds, parseAnswer, parsePlan, resolveMonth, resolveRange, resolveStore, sanitizeHistory, summarizeFindings,
+  buildAnswerTurns, filterByPerson, personView, monthBounds, parseAnswer, parsePlan, resolveMonth, resolveRange, resolveStore, sanitizeHistory, summarizeFindings,
   MAX_CALLS, type StoreRef,
 } from "../../../supabase/functions/_shared/agent-chat-core";
 
@@ -125,5 +125,22 @@ describe("respostas da IA", () => {
     expect(t).toHaveLength(3);
     expect(t[2].text).toContain("quanto?");
     expect(t[2].text).toContain('"total":5');
+  });
+});
+
+describe("personView", () => {
+  const row = { user_id: "u", name: "Gabriely", sales_pending: 651.3, os_pending: 0, os_blocked: 30, os_blocked_count: 1, paid_total: 10, advance_balance: 500 };
+  it("soma vendas + OS + metas no total e usa nomes claros", () => {
+    const v = personView(row, 112.76);
+    expect(v.TOTAL_DE_COMISSAO_A_PAGAR_AGORA).toBe(764.06);
+    expect(v.comissao_de_metas_e_acessorios_a_pagar_agora).toBe(112.76);
+    expect(v.vale_em_aberto).toBe(500);
+  });
+  it("OS bloqueada não entra no total a pagar", () => {
+    expect(personView(row, 0).TOTAL_DE_COMISSAO_A_PAGAR_AGORA).toBe(651.3);
+    expect(personView(row, 0).comissao_de_os_bloqueada_falta_lancar_no_caixa).toBe(30);
+  });
+  it("sem extra assume zero", () => {
+    expect(personView({ ...row, sales_pending: 0 }).TOTAL_DE_COMISSAO_A_PAGAR_AGORA).toBe(0);
   });
 });
