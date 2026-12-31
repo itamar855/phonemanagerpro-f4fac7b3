@@ -8,6 +8,8 @@
  */
 export const PURCHASE_APPROVAL_LIMIT: number | null = null;
 
+import { deviceCompleteness, imeiProblem } from "@/lib/tradeInDeviceRules";
+
 export type PurchaseMethod = "dinheiro" | "pix";
 
 export interface PurchaseSeller {
@@ -21,7 +23,7 @@ export interface PurchaseInput {
   userId: string;
   storeId: string;
   seller: PurchaseSeller | null;
-  device: { name: string; brand: string; model: string; imei: string };
+  device: { name: string; brand: string; model: string; imei: string; color?: string; battery_percentage?: string | number };
   /** valor combinado pago ao cliente */
   agreedValue: number;
   /** teto do simulador (offer_max) da avaliação, base da economia */
@@ -62,8 +64,8 @@ export function validatePurchase(i: PurchaseInput): string | null {
   if (onlyDigits(i.seller.phone).length < 10) missing.push("telefone");
   if (missing.length) return `Complete o cadastro do cliente: falta ${missing.join(", ")}.`;
   if (!i.device.name.trim()) return "Informe o aparelho.";
-  const imei = onlyDigits(i.device.imei);
-  if (imei.length < 14 || imei.length > 16) return "Informe o IMEI do aparelho (14 a 16 números).";
+  const incomplete = imeiProblem(i.device.imei) ?? deviceCompleteness(i.device);
+  if (incomplete) return incomplete;
   if (!(i.agreedValue > 0)) return "O valor da compra precisa ser maior que R$ 0,00.";
   if (!i.lockChecked) return "Confirme que conferiu iCloud/Google e que o aparelho não está bloqueado.";
   const limit = i.approvalLimit === undefined ? PURCHASE_APPROVAL_LIMIT : i.approvalLimit;
@@ -85,6 +87,9 @@ export async function registerDevicePurchase(input: PurchaseInput, deps: Purchas
   const { userId, storeId, seller, device, agreedValue, method } = input;
   const imei = onlyDigits(device.imei);
   const saving = purchaseSaving(input.offerMax, agreedValue);
+  const extra: Record<string, unknown> = { color: String(device.color ?? "").trim() };
+  const battery = parseInt(String(device.battery_percentage ?? ""), 10);
+  if (Number.isFinite(battery) && battery >= 0 && battery <= 100) extra.battery_percentage = battery;
 
   // 1. precisa de caixa aberto na loja (a saída de dinheiro fica registrada nele)
   const { data: register } = await db.from("cash_registers").select("id, store_id").eq("status", "open").eq("store_id", storeId).limit(1).maybeSingle();
@@ -101,7 +106,7 @@ export async function registerDevicePurchase(input: PurchaseInput, deps: Purchas
   let created = false;
   if (existing) {
     const { data: upd, error } = await db.from("products")
-      .update({ status: "in_stock", cost_price: agreedValue, original_cost_price: agreedValue, store_id: storeId, sale_price: null })
+      .update({ ...extra, status: "in_stock", cost_price: agreedValue, original_cost_price: agreedValue, store_id: storeId, sale_price: null })
       .eq("id", existing.id).select("id").maybeSingle();
     if (error) return { ok: false, message: error.message };
     productId = upd?.id || existing.id;
@@ -109,7 +114,7 @@ export async function registerDevicePurchase(input: PurchaseInput, deps: Purchas
     const { data: prod, error } = await db.from("products").insert({
       name: device.name, brand: device.brand || "Genérico", model: device.model || "N/A", imei,
       cost_price: agreedValue, original_cost_price: agreedValue,
-      store_id: storeId, created_by: userId, status: "in_stock", product_type: "celular", condition: "used",
+      store_id: storeId, created_by: userId, status: "in_stock", product_type: "celular", condition: "used", ...extra,
     }).select("id").single();
     if (error) return { ok: false, message: error.message };
     productId = prod.id;

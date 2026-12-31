@@ -25,14 +25,15 @@ import { listPrice } from "@/lib/savingCommission";
 import { ProductPicker } from "./ProductPicker";
 import { supabase } from "@/integrations/supabase/client";
 import { ImeiDuplicateDialog } from "@/components/features/estoque/ImeiDuplicateDialog";
-import { findProductByImei, type ImeiOwner } from "@/lib/imeiLookup";
+import { findProductByImei, imeiBlocksNewEntry, type ImeiOwner } from "@/lib/imeiLookup";
+import { toast } from "sonner";
 import { CustomerPicker } from "@/components/features/customers/CustomerPicker";
 import { NegotiationBar } from "./NegotiationBar";
 import { SaleStepper, LAST_SALE_STEP } from "./SaleStepper";
 import { TradeInEvaluationDialog } from "./TradeInEvaluationDialog";
 import { floorDecision } from "@/lib/savingCommission";
 import { tradeInGain } from "@/lib/negotiationFigures";
-import { tradeInNeedsApproval, tradeInNeedsEvaluation } from "@/lib/services/phoneSaleCheckout";
+import { firstIncompleteTradeIn, tradeInNeedsApproval, tradeInNeedsEvaluation } from "@/lib/services/phoneSaleCheckout";
 import { saleTradeBrand, type TradeInHandoff } from "@/lib/tradeinHandoff";
 
 interface NovaVendaModalProps {
@@ -161,6 +162,8 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
     if (step === 2 && form.has_trade_in) {
       if (devices.length === 0 || devices.some((d) => !String(d.name ?? "").trim() || !(parseFloat(String(d.value)) > 0))) return [false, requireEval ? "Avalie o aparelho da troca no simulador para continuar." : "Informe o nome e o valor do aparelho da troca."];
       if (requireEval && devices.some((d) => !d.evaluation_id)) return [false, "Avalie o aparelho da troca no simulador para continuar."];
+      const incomplete = firstIncompleteTradeIn(form);
+      if (incomplete) return [false, incomplete];
     }
     if (step === 3 && !(salePriceAfterDiscount > 0)) return [false, "O valor final da venda precisa ser maior que zero."];
     if (step === 4 && Math.abs(remaining) > 0.01) return [false, `Falta ${formatCurrency(Math.abs(remaining))} ${remaining > 0 ? "para fechar o pagamento" : "a mais nos pagamentos"}.`];
@@ -538,7 +541,7 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label className="text-xs">IMEI</Label>
+                      <Label className="text-xs">IMEI *</Label>
                       <Input
                         value={device.imei}
                         onChange={(e) => {
@@ -550,9 +553,10 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
                           const typed = e.target.value.trim();
                           if (!typed) return;
                           const owner = await findProductByImei(supabase, typed);
-                          if (owner) setDupImei({ imei: typed, owner });
+                          if (imeiBlocksNewEntry(owner)) setDupImei({ imei: typed, owner });
+                          else if (owner) toast.info(`Este aparelho já foi vendido pela loja (${owner.name}). Ao fechar a venda ele volta para o estoque.`);
                         }}
-                        placeholder="Opcional"
+                        placeholder="Obrigatório (*#06#)"
                         className="h-10 bg-background"
                       />
                     </div>
@@ -560,7 +564,7 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
 
                   <div className="grid grid-cols-3 gap-3">
                     <div className="space-y-1.5">
-                      <Label className="text-xs">Cor</Label>
+                      <Label className="text-xs">Cor *</Label>
                       <Input
                         value={device.color ?? ""}
                         onChange={(e) => {
@@ -586,7 +590,7 @@ export const NovaVendaModal: React.FC<NovaVendaModalProps> = ({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label className="text-xs">Bateria (%)</Label>
+                      <Label className="text-xs">Bateria (%) {/(apple|iphone)/i.test(`${device.brand ?? ""} ${device.model ?? ""} ${device.name ?? ""}`) ? "*" : ""}</Label>
                       <Input
                         type="number"
                         inputMode="numeric"

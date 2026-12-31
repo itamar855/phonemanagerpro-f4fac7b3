@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, expect, it } from "vitest";
-import { findProductByImei, imeiStatusLabel, isDuplicateImeiError } from "./imeiLookup";
+import { findProductByImei, imeiBlocksNewEntry, imeiStatusLabel, isDuplicateImeiError } from "./imeiLookup";
 
 const dbWith = (result: any) => {
   const calls: string[] = [];
@@ -26,4 +26,15 @@ describe("imeiLookup", () => {
     expect(isDuplicateImeiError(null)).toBe(false);
   });
   it("traduz a situação", () => { expect(imeiStatusLabel("in_stock")).toBe("em estoque"); expect(imeiStatusLabel("x")).toBe("x"); });
+});
+
+describe("IMEI na troca", () => {
+  const dono = (status: string) => ({ id: "p1", name: "iPhone 13", status, storeName: "Loja" });
+  it("aparelho já vendido não barra (o cliente devolveu o que comprou: volta ao estoque)", () => {
+    expect(imeiBlocksNewEntry(dono("sold"))).toBe(false);
+    expect(imeiBlocksNewEntry(null)).toBe(false);
+  });
+  it("em estoque, em reparo ou reservado barra", () => {
+    for (const st of ["in_stock", "repair", "reserved"]) expect(imeiBlocksNewEntry(dono(st))).toBe(true);
+  });
 });

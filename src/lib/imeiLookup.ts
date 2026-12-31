@@ -27,6 +27,11 @@ export function isDuplicateImeiError(error: { code?: string; message?: string } 
   return (error.code === "23505" && (msg.includes("imei") || msg === "")) || msg.includes("products_imei_key");
 }
 
+/** O IMEI barra o cadastro? Aparelho já vendido não barra: na troca ele volta ao estoque (o cliente devolveu o que comprou). */
+export function imeiBlocksNewEntry(owner: ImeiOwner | null): boolean {
+  return !!owner && owner.status !== "sold";
+}
+
 /** Quem já tem esse IMEI (qualquer loja ou status). `excludeId` ignora o próprio aparelho numa edição. */
 export async function findProductByImei(db: any, imei: string | null | undefined, excludeId?: string): Promise<ImeiOwner | null> {
   const clean = (imei ?? "").trim();
