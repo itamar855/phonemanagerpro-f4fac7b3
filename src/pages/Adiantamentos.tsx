@@ -15,7 +15,8 @@ import { CurrencyInput } from "@/components/ui/currency-input";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { convertToWebP, RECEIPT_IMAGE } from "@/utils/imageOptimizer";
 import { cn } from "@/lib/utils";
-import { groupByPerson, METHOD_LABEL, type AdvanceRow, type DeductionRow } from "@/lib/advances";
+import { groupByPerson, isAdvanceCapBlock, METHOD_LABEL, type AdvanceRow, type DeductionRow } from "@/lib/advances";
+import { useIsAgentOwner } from "@/hooks/features/agent/useIsAgentOwner";
 
 const money = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const dayBr = (s: string) => s.split("-").reverse().slice(0, 2).join("/");
@@ -25,6 +26,7 @@ const friendly = (m: string) => (m ?? "").replace(/^[A-Z_]+:\s*/, "") || "Erro i
 
 export default function Adiantamentos() {
   const { user, userRole, activeStoreId } = useAuth();
+  const { isAgentOwner } = useIsAgentOwner();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -80,10 +82,18 @@ export default function Adiantamentos() {
         if (up.error) { toast.error("Erro no upload do comprovante: " + up.error.message); return; }
         receiptUrl = supabase.storage.from("comprovantes").getPublicUrl(up.data.path).data.publicUrl;
       }
-      const { error } = await (supabase as any).rpc("create_employee_advance", {
+      const params = {
         p_store_id: formStore, p_user_id: form.user_id, p_amount: amountNum, p_date: form.date, p_method: form.method,
         p_note: form.note, p_receipt_url: receiptUrl, p_from_cash: form.method === "dinheiro" && form.from_cash,
-      });
+      };
+      let { error } = await (supabase as any).rpc("create_employee_advance", params);
+      // passou do teto (ou a pessoa não tem teto): só o dono pode liberar, confirmando
+      if (error && isAdvanceCapBlock(error.message) && isAgentOwner) {
+        if (!window.confirm(`${friendly(error.message)}
+
+Liberar este vale mesmo assim?`)) return;
+        ({ error } = await (supabase as any).rpc("create_employee_advance", { ...params, p_confirm_above_cap: true }));
+      }
       if (error) { toast.error(friendly(error.message)); return; }
       toast.success(form.from_cash && form.method === "dinheiro" ? "Adiantamento lançado e saída registrada no Caixa." : "Adiantamento lançado.");
       setOpen(false); setFile(null); setForm({ store_id: "", user_id: "", amount: "", date: todayBr(), method: "dinheiro", from_cash: false, note: "" });
