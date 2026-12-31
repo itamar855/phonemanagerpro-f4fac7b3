@@ -766,7 +766,7 @@ export const CommissionPayoutModal: React.FC<CommissionPayoutModalProps> = ({
       try {
         const items = await fetchSettlementItems(result.settlement_id);
         const targetStoreName = storeMap.get(selectedStoreId) || "Cell Pro 360";
-        generateSettlementReceiptPDF({
+        await generateSettlementReceiptPDF({
           settlement: {
             id: result.settlement_id,
             paid_at: new Date().toISOString(),
@@ -803,7 +803,7 @@ export const CommissionPayoutModal: React.FC<CommissionPayoutModalProps> = ({
           toast.success(`Ganhos de negociação pagos: ${formatCurrency(eapRes.total_amount)} para ${eapRes.user_name}.`);
           try {
             const items = await fetchSettlementItems(eapRes.settlement_id);
-            generateSettlementReceiptPDF({
+            await generateSettlementReceiptPDF({
               settlement: {
                 id: eapRes.settlement_id,
                 paid_at: new Date().toISOString(),
