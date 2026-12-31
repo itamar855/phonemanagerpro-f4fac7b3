@@ -45,3 +45,7 @@ verify_jwt = false
 # Backup dos comprovantes antigos para o Backblaze: o cron chama com a senha interna (CRM_CRON_SECRET); pela tela exige gerência
 [functions.comprovantes-backup]
 verify_jwt = false
+
+# Aviso do Agente no celular do dono: o cron chama com a senha interna (CRM_CRON_SECRET); o teste pela tela confere o login do dono dentro da função
+[functions.agent-notify]
+verify_jwt = false
