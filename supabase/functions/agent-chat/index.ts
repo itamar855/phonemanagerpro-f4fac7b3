@@ -61,7 +61,7 @@ async function runTool(db: any, c: ToolCall, stores: StoreRef[], today: string):
           const wanted = filterByPerson(people.map((p) => ({ ...p, name: p.nome })), c.pessoa).map(({ name: _n, ...p }) => p);
           out.push({ loja: nameOf(id), pessoas: wanted });
         }
-        return { tool: c.tool, args, data: { mes: month, lojas: out, observacao: "Todos os valores são COMISSÃO em reais. TOTAL_DE_COMISSAO_A_PAGAR_AGORA já soma vendas, OS e metas/acessórios; a OS bloqueada não está nesse total." } };
+        return { tool: c.tool, args, data: { mes: month, lojas: out, observacao: "Todos os valores são COMISSÃO em reais. TOTAL_DE_COMISSAO_A_PAGAR_AGORA já soma vendas, OS e metas/acessórios; a OS bloqueada não está nesse total. Loja com lista de pessoas vazia = ninguém teve comissão, pagamento ou vale nessa loja nesse mês (não é erro nem instabilidade)." } };
       }
       case "vigia": {
         args.gravidade = c.gravidade ?? "todas";

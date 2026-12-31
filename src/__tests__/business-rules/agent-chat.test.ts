@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  buildAnswerTurns, filterByPerson, personView, monthBounds, parseAnswer, parsePlan, resolveMonth, resolveRange, resolveStore, sanitizeHistory, summarizeFindings,
+  buildAnswerTurns, dateCheatSheet, filterByPerson, personView, monthBounds, parseAnswer, parsePlan, resolveMonth, resolveRange, resolveStore, sanitizeHistory, summarizeFindings,
   MAX_CALLS, type StoreRef,
 } from "../../../supabase/functions/_shared/agent-chat-core";
 
@@ -142,5 +142,24 @@ describe("personView", () => {
   });
   it("sem extra assume zero", () => {
     expect(personView({ ...row, sales_pending: 0 }).TOTAL_DE_COMISSAO_A_PAGAR_AGORA).toBe(0);
+  });
+});
+
+describe("dateCheatSheet", () => {
+  it("hoje, ontem, semana e mês passado já calculados", () => {
+    const s = dateCheatSheet("2026-12-31"); // quinta-feira
+    expect(s).toContain("hoje: de=2026-12-31 ate=2026-12-31");
+    expect(s).toContain("ontem: de=2026-12-30 ate=2026-12-30");
+    expect(s).toContain("esta semana (segunda até hoje): de=2026-12-28 ate=2026-12-31");
+    expect(s).toContain("mês passado: mes=2026-11 (de=2026-11-01 ate=2026-11-30)");
+  });
+  it("virada de ano e de mês", () => {
+    const s = dateCheatSheet("2027-01-01");
+    expect(s).toContain("ontem: de=2026-12-31 ate=2026-12-31");
+    expect(s).toContain("mês passado: mes=2026-12");
+    expect(dateCheatSheet("2027-03-01")).toContain("mês passado: mes=2027-02 (de=2027-02-01 ate=2027-02-28)");
+  });
+  it("domingo pertence à semana que começou na segunda anterior", () => {
+    expect(dateCheatSheet("2027-01-03")).toContain("de=2026-12-28 ate=2027-01-03");
   });
 });

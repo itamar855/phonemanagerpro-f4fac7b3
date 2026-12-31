@@ -51,6 +51,30 @@ export const PLAN_SCHEMA = {
 
 export const ANSWER_SCHEMA = { type: "OBJECT", properties: { answer: { type: "STRING" } }, required: ["answer"] };
 
+
+const addDays = (iso: string, n: number): string => {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+
+/** Datas já calculadas para a IA só copiar ("hoje", "ontem", "esta semana", "mês passado"...). */
+export function dateCheatSheet(today: string): string {
+  const dow = new Date(`${today}T12:00:00Z`).getUTCDay(); // 0=domingo
+  const weekStart = addDays(today, -((dow + 6) % 7)); // segunda-feira
+  const monthStart = `${today.slice(0, 7)}-01`;
+  const prevEnd = addDays(monthStart, -1);
+  const prev = monthBounds(prevEnd.slice(0, 7));
+  return [
+    `hoje: de=${today} ate=${today}`,
+    `ontem: de=${addDays(today, -1)} ate=${addDays(today, -1)}`,
+    `esta semana (segunda até hoje): de=${weekStart} ate=${today}`,
+    `últimos 7 dias: de=${addDays(today, -6)} ate=${today}`,
+    `este mês: mes=${today.slice(0, 7)}`,
+    `mês passado: mes=${prevEnd.slice(0, 7)} (de=${prev.from} ate=${prev.to})`,
+  ].join("\n");
+}
+
 export function buildPlanSystem(today: string, stores: StoreRef[]): string {
   return `Você é o Agente do dono de uma rede de lojas de celular (CellManagerPro). Hoje é ${today} (fuso de Brasília).
 Lojas: ${stores.map((s) => s.name).join("; ") || "nenhuma"}.
@@ -64,7 +88,9 @@ Regras:
 - Se for só conversa (cumprimento, dúvida de como usar), "calls" vazio e a resposta curta em "answer".
 - Se pedirem algo que não é leitura (lançar, editar, apagar, pagar, enviar mensagem), "calls" vazio e explique em "answer" que você só consulta e que a ação é feita na tela pelo dono.
 - Não há ferramenta para dados de clientes (telefone, CPF, endereço): recuse em "answer".
-- "mês passado", "este mês", "hoje", "ontem" e "semana" se convertem com a data de hoje. "Hoje" = de e ate iguais ao dia de hoje.`;
+- Para datas, COPIE destes valores já calculados (use de/ate quando for dia ou semana, mes quando for mês):
+${dateCheatSheet(today)}
+- Pergunta sobre um dia ("hoje", "ontem") usa resumo_periodo com de e ate; NUNCA troque por mês.`;
 }
 
 export function buildAnswerSystem(): string {
