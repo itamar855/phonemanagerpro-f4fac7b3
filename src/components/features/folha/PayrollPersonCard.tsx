@@ -1,6 +1,6 @@
 // Um cartão por pessoa na tela "Pagamentos": salário, comissão, vale e o líquido sugerido.
 // Mobile-first: uma coluna, botões de 44px, nada de tabela.
-import { AlertTriangle, CheckCircle2, Pencil } from "lucide-react";
+import { AlertTriangle, Banknote, CheckCircle2, FileText, Pencil, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -26,7 +26,9 @@ const BADGE: Record<PayrollPerson["salaryState"], string> = {
   inactive: "bg-muted text-muted-foreground",
 };
 
-export function PayrollPersonCard({ p, onEdit }: { p: PayrollPerson; onEdit: (p: PayrollPerson) => void }) {
+export function PayrollPersonCard({ p, onEdit, onPay, onReceipt, onCancel }: {
+  p: PayrollPerson; onEdit: (p: PayrollPerson) => void; onPay: (p: PayrollPerson) => void; onReceipt: (p: PayrollPerson) => void; onCancel: (p: PayrollPerson) => void;
+}) {
   const { plan } = p;
   const hasSalaryLine = p.salaryState === "due" || p.salaryState === "paid";
   return (
@@ -61,6 +63,22 @@ export function PayrollPersonCard({ p, onEdit }: { p: PayrollPerson; onEdit: (p:
         )}
         <Line label="Líquido sugerido" value={money(plan.totalNet)} strong />
       </div>
+
+      {p.salaryState === "due" && (
+        <Button className="min-h-11 w-full gap-2" onClick={() => onPay(p)}>
+          <Banknote className="h-4 w-4" aria-hidden /> Pagar salário
+        </Button>
+      )}
+      {p.salaryState === "paid" && p.paid && (
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="outline" className="min-h-11 gap-1.5" onClick={() => onReceipt(p)} aria-label={`Recibo do salário de ${p.name}`}>
+            <FileText className="h-4 w-4" aria-hidden /> Recibo
+          </Button>
+          <Button variant="outline" className="min-h-11 gap-1.5 text-destructive" onClick={() => onCancel(p)} aria-label={`Anular salário de ${p.name}`}>
+            <Undo2 className="h-4 w-4" aria-hidden /> Anular
+          </Button>
+        </div>
+      )}
 
       {p.capState === "above" && p.advanceCap !== null && (
         <p role="status" className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">

@@ -5,6 +5,7 @@
 import { useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { Loader2, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -15,18 +16,23 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PayProfileDialog } from "@/components/features/folha/PayProfileDialog";
 import { PayrollPersonCard } from "@/components/features/folha/PayrollPersonCard";
+import { PaySalaryDialog } from "@/components/features/folha/PaySalaryDialog";
+import { CancelSalaryDialog } from "@/components/features/folha/CancelSalaryDialog";
+import { generateSalaryReceiptPDF } from "@/utils/salaryReceipt";
 import { currentMonthBrasilia } from "@/lib/agentCommission";
 import { buildPayroll, payrollTotals, type PayProfile, type PayrollPerson, type SalaryPaymentRow } from "@/lib/payroll";
 
 const money = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 export default function Pagamentos() {
-  const { user, activeStoreId } = useAuth();
+  const { user, activeStoreId, userDisplayName } = useAuth();
   const { isAgentOwner, loading } = useIsAgentOwner();
   const qc = useQueryClient();
   const [month, setMonth] = useState(currentMonthBrasilia());
   const [storeId, setStoreId] = useState<string | null>(null);
   const [editing, setEditing] = useState<PayrollPerson | null>(null);
+  const [paying, setPaying] = useState<PayrollPerson | null>(null);
+  const [cancelling, setCancelling] = useState<PayrollPerson | null>(null);
 
   const stores = useQuery({
     queryKey: ["pagamentos-stores"],
@@ -45,7 +51,7 @@ export default function Pagamentos() {
       const [mem, prof, pays] = await Promise.all([
         db.from("member_stores").select("user_id").eq("store_id", effectiveStore),
         db.from("employee_pay_profiles").select("user_id, base_salary, advance_cap, pay_day, active").eq("store_id", effectiveStore),
-        db.from("salary_payments").select("id, user_id, competence, gross_amount, advance_discount, net_amount, status, paid_at").eq("store_id", effectiveStore).eq("competence", `${month}-01`),
+        db.from("salary_payments").select("id, user_id, competence, gross_amount, advance_discount, net_amount, payment_method, status, paid_at").eq("store_id", effectiveStore).eq("competence", `${month}-01`),
       ]);
       for (const r of [mem, prof, pays]) if (r.error) throw new Error(r.error.message);
       const ids = [...new Set<string>((mem.data ?? []).map((m: any) => m.user_id))].filter((id) => id !== user?.id);
@@ -73,7 +79,21 @@ export default function Pagamentos() {
   if (loading) return <div className="flex justify-center p-10"><Loader2 className="h-6 w-6 animate-spin" aria-label="Carregando" /></div>;
   if (!isAgentOwner) return <Navigate to="/" replace />;
 
-  const refresh = () => qc.invalidateQueries({ queryKey: ["pagamentos-base"] });
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ["pagamentos-base"] });
+    qc.invalidateQueries({ queryKey: ["agent-commission"] });
+  };
+  const storeName = list.find((s) => s.id === effectiveStore)?.name ?? "";
+  const ownerName = userDisplayName || "Responsável";
+  const downloadReceipt = async (p: PayrollPerson) => {
+    if (!p.paid) return;
+    try {
+      await generateSalaryReceiptPDF({
+        paymentId: p.paid.id, paidAt: p.paid.paidAt, competence: `${month}-01`, grossAmount: p.paid.gross, advanceDiscount: p.paid.discount,
+        netAmount: p.paid.net, method: p.paid.method, storeName, collaboratorName: p.name, ownerName,
+      });
+    } catch { toast.error("Não consegui gerar o recibo."); }
+  };
   const failed = base.isError ? (base.error as Error) : commission.isError ? (commission.error as Error) : null;
 
   return (
@@ -81,7 +101,7 @@ export default function Pagamentos() {
       <header className="space-y-1">
         <h1 className="text-xl font-bold leading-tight sm:text-2xl">Pagamentos</h1>
         <p className="text-sm text-muted-foreground">
-          Salário, comissão e vale de cada pessoa no mês. O vale é descontado primeiro do salário e, se não couber, da comissão. Só você vê esta tela. Por enquanto ela só mostra e guarda o salário; o pagamento vem na próxima etapa.
+          Salário, comissão e vale de cada pessoa no mês. O vale é descontado primeiro do salário e, se não couber, da comissão. Só você vê esta tela. Aqui você também paga o salário (sai da conta bancária) e anula um pagamento.
         </p>
       </header>
 
@@ -113,12 +133,14 @@ export default function Pagamentos() {
           {people.length === 0 ? (
             <Card className="flex items-center gap-2 p-6 text-sm text-muted-foreground"><Users className="h-5 w-5" aria-hidden /> Nenhuma pessoa cadastrada nesta loja.</Card>
           ) : (
-            <div className="grid gap-3 md:grid-cols-2">{people.map((p) => <PayrollPersonCard key={p.userId} p={p} onEdit={setEditing} />)}</div>
+            <div className="grid gap-3 md:grid-cols-2">{people.map((p) => <PayrollPersonCard key={p.userId} p={p} onEdit={setEditing} onPay={setPaying} onReceipt={downloadReceipt} onCancel={setCancelling} />)}</div>
           )}
         </>
       )}
 
       {effectiveStore && <PayProfileDialog person={editing} storeId={effectiveStore} onClose={() => setEditing(null)} onSaved={refresh} />}
+      {effectiveStore && paying && <PaySalaryDialog person={paying} storeId={effectiveStore} storeName={storeName} month={month} ownerName={ownerName} onClose={() => setPaying(null)} onPaid={refresh} />}
+      <CancelSalaryDialog person={cancelling} onClose={() => setCancelling(null)} onDone={refresh} />
     </div>
   );
 }
