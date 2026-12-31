@@ -174,3 +174,8 @@ export function validateSalaryPayment(c: SalaryPaymentCheck): string | null {
 export function maxSalaryDiscount(grossAmount: number, advanceBalance: number): number {
   return Math.max(0, Math.min(cents(num(grossAmount)), cents(num(advanceBalance))));
 }
+
+/** Mês (YYYY-MM) de uma data YYYY-MM-DD; vazio quando a data é inválida. */
+export function monthOf(date: string): string {
+  return /^\d{4}-\d{2}/.test(date ?? "") ? date.slice(0, 7) : "";
+}
