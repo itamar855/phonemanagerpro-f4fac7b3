@@ -38,6 +38,8 @@ import { convertToWebP, RECEIPT_IMAGE } from "@/utils/imageOptimizer";
 import { isOSCommissionWaived } from "@/utils/osCalculations";
 import { Ban } from "lucide-react";
 import { AdvanceBalanceNotice, useAdvanceOpenBalance } from "./AdvanceBalanceNotice";
+import { SalaryFirstHint } from "./SalaryFirstHint";
+import { monthOf } from "@/lib/payroll";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { maxAdvanceDiscount, splitAdvanceDiscount } from "@/lib/advances";
 import { eventLabel } from "@/modules/metas/lib/comissao";
@@ -1067,8 +1069,12 @@ export const CommissionPayoutModal: React.FC<CommissionPayoutModalProps> = ({
               </div>
               <p className="text-[11px] text-muted-foreground">
                 Saldo do vale: {formatCurrency(advanceOpen)}. O valor descontado sai do que você paga agora e abate o vale. Se anular a liquidação, o vale volta.
+                {advanceDiscount > 0 && <> Depois deste pagamento o vale fica em <strong>{formatCurrency(Math.max(0, advanceOpen - advanceDiscount))}</strong>.</>}
               </p>
             </div>
+          )}
+          {selectedUserId && selectedStoreId && advanceOpen > 0 && (
+            <SalaryFirstHint userId={selectedUserId} storeId={selectedStoreId} month={monthOf(endDate)} advanceOpen={advanceOpen} commission={totalToPayout + eapTotal} />
           )}
 
           {selectedUserId && eapLines.length > 0 && (
