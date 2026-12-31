@@ -75,6 +75,19 @@ export function dateCheatSheet(today: string): string {
   ].join("\n");
 }
 
+/** Período dito com palavras na própria pergunta (a IA nem sempre preenche as datas). null = não citou. */
+export function rangeFromQuestion(question: string, today: string): { from: string; to: string } | null {
+  const q = strip(question);
+  if (/\bontem\b/.test(q)) { const d = addDays(today, -1); return { from: d, to: d }; }
+  if (/\bhoje\b/.test(q)) return { from: today, to: today };
+  if (/\bultimos? 7 dias\b/.test(q)) return { from: addDays(today, -6), to: today };
+  if (/\b(esta|essa|desta|dessa|nesta|nessa) semana\b/.test(q)) {
+    const dow = new Date(`${today}T12:00:00Z`).getUTCDay();
+    return { from: addDays(today, -((dow + 6) % 7)), to: today };
+  }
+  return null;
+}
+
 export function buildPlanSystem(today: string, stores: StoreRef[]): string {
   return `Você é o Agente do dono de uma rede de lojas de celular (CellManagerPro). Hoje é ${today} (fuso de Brasília).
 Lojas: ${stores.map((s) => s.name).join("; ") || "nenhuma"}.

@@ -5,7 +5,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.8";
 import { generateJson } from "../_shared/llm.ts";
 import {
   ANSWER_SCHEMA, FALLBACK_ANSWER, MAX_CALLS, PLAN_SCHEMA, TOOL_LABEL, buildAnswerSystem, buildAnswerTurns, buildPlanSystem,
-  filterByPerson, parseAnswer, parsePlan, personView, resolveMonth, resolveRange, resolveStore, sanitizeHistory, summarizeFindings,
+  filterByPerson, parseAnswer, parsePlan, personView, rangeFromQuestion, resolveMonth, resolveRange, resolveStore, sanitizeHistory, summarizeFindings,
   type OverviewLike,
   type ChatMsg, type StoreRef, type ToolCall, type ToolName,
 } from "../_shared/agent-chat-core.ts";
@@ -36,7 +36,7 @@ async function extrasByUser(db: any, storeId: string, from: string, to: string):
 
 interface ToolResult { tool: ToolName; args: Record<string, unknown>; data?: unknown; error?: string }
 
-async function runTool(db: any, c: ToolCall, stores: StoreRef[], today: string): Promise<ToolResult> {
+async function runTool(db: any, c: ToolCall, stores: StoreRef[], today: string, question: string): Promise<ToolResult> {
   const store = resolveStore(c.loja, stores);
   const args: Record<string, unknown> = { loja: c.loja ?? "todas" };
   if (store === undefined) return { tool: c.tool, args, error: `Não achei a loja "${c.loja}". Lojas: ${stores.map((s) => s.name).join("; ")}.` };
@@ -70,7 +70,8 @@ async function runTool(db: any, c: ToolCall, stores: StoreRef[], today: string):
         return { tool: c.tool, args, data: summarizeFindings((data ?? []) as any[], c.gravidade) };
       }
       case "resumo_periodo": {
-        const { from, to } = resolveRange(c, today);
+        const said = rangeFromQuestion(question, today);
+        const { from, to } = said ?? resolveRange(c, today);
         args.de = from; args.ate = to;
         const { data, error } = await db.rpc("agent_period_summary", { p_store: store, p_from: from, p_to: to });
         if (error) throw new Error(friendly(error.message));
@@ -123,7 +124,7 @@ Deno.serve(async (req) => {
       await (db as any).rpc("agent_log_chat", { p_question: history[history.length - 1].text, p_tools: [] });
       return json({ answer, sources: [] });
     }
-    const results = await Promise.all(plan.calls.slice(0, MAX_CALLS).map((c) => runTool(db, c, stores, today)));
+    const results = await Promise.all(plan.calls.slice(0, MAX_CALLS).map((c) => runTool(db, c, stores, today, history[history.length - 1].text)));
     let answer: string | null = null;
     try {
       const ans = await generateJson({ system: buildAnswerSystem(), turns: buildAnswerTurns(history, results), schema: ANSWER_SCHEMA, timeoutMs: 25_000 });

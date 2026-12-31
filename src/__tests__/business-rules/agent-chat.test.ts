@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  buildAnswerTurns, dateCheatSheet, filterByPerson, personView, monthBounds, parseAnswer, parsePlan, resolveMonth, resolveRange, resolveStore, sanitizeHistory, summarizeFindings,
+  buildAnswerTurns, dateCheatSheet, rangeFromQuestion, filterByPerson, personView, monthBounds, parseAnswer, parsePlan, resolveMonth, resolveRange, resolveStore, sanitizeHistory, summarizeFindings,
   MAX_CALLS, type StoreRef,
 } from "../../../supabase/functions/_shared/agent-chat-core";
 
@@ -161,5 +161,19 @@ describe("dateCheatSheet", () => {
   });
   it("domingo pertence à semana que começou na segunda anterior", () => {
     expect(dateCheatSheet("2027-01-03")).toContain("de=2026-12-28 ate=2027-01-03");
+  });
+});
+
+describe("rangeFromQuestion", () => {
+  const today = "2026-12-31";
+  it("hoje, ontem, semana e 7 dias vêm da pergunta", () => {
+    expect(rangeFromQuestion("Quanto vendemos hoje na Vila Eulália?", today)).toEqual({ from: today, to: today });
+    expect(rangeFromQuestion("Quantas OS foram entregues ontem?", today)).toEqual({ from: "2026-12-30", to: "2026-12-30" });
+    expect(rangeFromQuestion("Resumo de vendas desta semana", today)).toEqual({ from: "2026-12-28", to: today });
+    expect(rangeFromQuestion("e nos últimos 7 dias?", today)).toEqual({ from: "2026-12-25", to: today });
+  });
+  it("pergunta sem dia citado devolve null (vale o que a IA escolheu)", () => {
+    expect(rangeFromQuestion("Resumo do mês", today)).toBeNull();
+    expect(rangeFromQuestion("comissão de novembro", today)).toBeNull();
   });
 });
