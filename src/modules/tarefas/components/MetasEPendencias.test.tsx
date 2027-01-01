@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
@@ -20,7 +20,9 @@ vi.mock("../../metas/api/metas", () => ({
 vi.mock("../../metas/api/routine", () => ({ listChecks: async () => [] }));
 
 import { MetasEPendencias } from "./MetasEPendencias";
-afterEach(() => cleanup());
+// Os dados do teste são de dezembro/2026: congela só o relógio (Date) nessa data para não quebrar na virada do mês.
+beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-31T15:00:00Z")); });
+afterEach(() => { cleanup(); vi.useRealTimers(); });
 const wrap = (pendingToday: number, isManager = false) => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <MemoryRouter><MetasContext.Provider value={{ storeId: "s", userId: "u1", isManager }}>
