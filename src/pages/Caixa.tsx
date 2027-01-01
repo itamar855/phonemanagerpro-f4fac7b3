@@ -8,6 +8,7 @@ import { AlertTriangle, Upload, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { logAction } from "@/utils/auditLogger";
 import { isSystemOwner } from "@/lib/ownerAccess";
+import { reconcileMistoSales } from "@/lib/caixaReconcileMisto";
 import { SuppliersTab } from "@/components/features/caixa/SuppliersTab";
 import { convertToWebP, RECEIPT_IMAGE } from "@/utils/imageOptimizer";
 import { CashEntry, CashRegister, Supplier, formatCurrency } from "@/components/features/caixa/types";
@@ -177,35 +178,6 @@ const Caixa = () => {
        if (entriesError) console.error("Error fetching entries:", entriesError);
        const initialEntries = (entriesData as unknown as CashEntry[]) ?? [];
        setEntries(initialEntries);
-
-       // Auto-cura para lançamentos com "undefined" na descrição (ex: OS #97 / OS #98)
-       if (entriesData && entriesData.length > 0) {
-         entriesData.forEach(async (entry: any) => {
-           if (entry.description && entry.description.includes("undefined")) {
-             const match = entry.description.match(/\bOS\s*#?\s*(\d+)\b/i);
-             if (match && match[1]) {
-               const osNum = parseInt(match[1], 10);
-               const { data: osData } = await supabase
-                 .from("service_orders")
-                 .select("order_number, requested_service, customer_name, device_brand, device_model")
-                 .eq("order_number", osNum)
-                 .maybeSingle();
-
-               if (osData) {
-                 const sName = osData.requested_service || [osData.device_brand, osData.device_model].filter(Boolean).join(" ") || "Serviço";
-                 const cName = osData.customer_name || "Cliente";
-                 const correctedDesc = `OS #${osData.order_number} — ${sName} (${cName})`;
-
-                 await supabase.from("cash_entries" as any).update({ description: correctedDesc }).eq("id", entry.id);
-                 await supabase.from("transactions").update({ description: `${correctedDesc} [${(entry.payment_method || "dinheiro").toUpperCase()}]` })
-                   .like("description", `OS #${osData.order_number} —%undefined%`);
-
-                 setEntries(prev => prev.map(e => e.id === entry.id ? { ...e, description: correctedDesc } : e));
-               }
-             }
-           }
-         });
-       }
     } else {
        setEntries([]);
     }
@@ -247,45 +219,12 @@ const Caixa = () => {
   }, [activeStoreId, activeTab]);
 
   useEffect(() => {
-    const reconcileMissing = async () => {
-      if (!user) return;
-      const { data: missingTx } = await supabase.from("transactions").select("*").eq("type", "sale").like("description", "%[MISTO:%");
-      if (!missingTx || missingTx.length === 0) return;
-      let reconciledAny = false;
-      for (const tx of missingTx) {
-        const match = tx.description.match(/\[MISTO:(\{.*\})\]/);
-        if (!match) continue;
-        try {
-          const parsed = JSON.parse(match[1]);
-          const cleanDesc = tx.description.replace(/\[MISTO:.*\]/, '').trim();
-          
-          // Check if already reconciled
-          const { data: ceCheck } = await supabase.from("cash_entries" as any).select("id").like("description", `${cleanDesc}%`).limit(1);
-          if (ceCheck && ceCheck.length > 0) continue;
-          
-          // Find open register
-          const { data: regList } = await supabase.from("cash_registers" as any).select("id").eq("store_id", tx.store_id).eq("status", "open").limit(1);
-          if (!regList || regList.length === 0) continue;
-          const regId = (regList[0] as any).id;
-
-          const payload = {
-            cash_register_id: regId, store_id: tx.store_id, type: "entrada",
-            confirmed: false, created_by: tx.created_by, created_at: tx.created_at
-          };
-
-          if (parsed.dinheiro > 0) await supabase.from("cash_entries" as any).insert({ ...payload, payment_method: "dinheiro", amount: parsed.dinheiro, description: cleanDesc + " (Parte em Dinheiro)" });
-          if (parsed.pix > 0) await supabase.from("cash_entries" as any).insert({ ...payload, payment_method: "pix", amount: parsed.pix, description: cleanDesc + " (Parte em PIX)" });
-          if (parsed.cartao_credito > 0) await supabase.from("cash_entries" as any).insert({ ...payload, payment_method: "cartao_credito", amount: parsed.cartao_credito, description: cleanDesc + " (Parte em Cartão)" });
-          
-          reconciledAny = true;
-        } catch (e) {
-          console.error("Error reconciling tx:", tx.id, e);
-        }
-      }
-      if (reconciledAny) fetchRegister(activeStoreId);
-    };
-    reconcileMissing();
-  }, [user]);
+    if (!user || !activeStoreId || activeStoreId === "all") return;
+    reconcileMistoSales(supabase, { storeId: activeStoreId }).then(({ inserted, failed }) => {
+      if (failed.length > 0) toast.error(`Não consegui lançar no caixa ${failed.length} venda(s) com pagamento misto. Confira em Vendas.`);
+      if (inserted > 0) fetchRegister(activeStoreId);
+    });
+  }, [user, activeStoreId]);
 
   useEffect(() => {
     const reconcileMissingOS = async () => {
