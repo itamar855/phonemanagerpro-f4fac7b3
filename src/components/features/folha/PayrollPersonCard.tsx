@@ -1,6 +1,6 @@
 // Um cartão por pessoa na tela "Pagamentos": salário, comissão, vale e o líquido sugerido.
 // Mobile-first: uma coluna, botões de 44px, nada de tabela.
-import { AlertTriangle, Banknote, CheckCircle2, FileText, Pencil, Undo2 } from "lucide-react";
+import { AlertTriangle, Banknote, CheckCircle2, FileText, Pencil, Star, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -26,8 +26,9 @@ const BADGE: Record<PayrollPerson["salaryState"], string> = {
   inactive: "bg-muted text-muted-foreground",
 };
 
-export function PayrollPersonCard({ p, onEdit, onPay, onReceipt, onCancel }: {
+export function PayrollPersonCard({ p, onEdit, onPay, onReceipt, onCancel, onPayCommission }: {
   p: PayrollPerson; onEdit: (p: PayrollPerson) => void; onPay: (p: PayrollPerson) => void; onReceipt: (p: PayrollPerson) => void; onCancel: (p: PayrollPerson) => void;
+  onPayCommission?: (p: PayrollPerson) => void;
 }) {
   const { plan } = p;
   const hasSalaryLine = p.salaryState === "due" || p.salaryState === "paid";
@@ -64,6 +65,11 @@ export function PayrollPersonCard({ p, onEdit, onPay, onReceipt, onCancel }: {
         <Line label="Líquido sugerido" value={money(plan.totalNet)} strong />
       </div>
 
+      {onPayCommission && p.commissionToPay > 0 && (
+        <Button variant="outline" className="min-h-11 w-full gap-2" onClick={() => onPayCommission(p)} aria-label={`Pagar comissão de ${p.name}`}>
+          <Star className="h-4 w-4" aria-hidden /> Pagar comissão ({money(p.commissionToPay)})
+        </Button>
+      )}
       {p.salaryState === "due" && (
         <Button className="min-h-11 w-full gap-2" onClick={() => onPay(p)}>
           <Banknote className="h-4 w-4" aria-hidden /> Pagar salário

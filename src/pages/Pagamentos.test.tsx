@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const state = vi.hoisted(() => ({
@@ -34,10 +34,12 @@ vi.mock("@/integrations/supabase/client", () => {
 
 import Pagamentos from "./Pagamentos";
 
+function Where() { const l = useLocation(); return <div data-testid="onde">{l.pathname + l.search}</div>; }
+
 const renderPage = () => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <MemoryRouter initialEntries={["/pagamentos"]}>
-      <Routes><Route path="/pagamentos" element={<Pagamentos />} /><Route path="/" element={<div>INICIO</div>} /></Routes>
+      <Routes><Route path="/pagamentos" element={<Pagamentos />} /><Route path="/" element={<div>INICIO</div>} /><Route path="/relatorios" element={<Where />} /></Routes>
     </MemoryRouter>
   </QueryClientProvider>,
 );
@@ -202,5 +204,16 @@ describe("Pagamentos (só o dono)", () => {
     state.tables.employee_pay_profiles = { data: [], error: { message: "permission denied" } };
     renderPage();
     await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/permission denied/));
+  });
+  it("botão Pagar comissão leva para Relatórios > Comissões com o técnico e a loja, só para quem tem comissão a pagar", async () => {
+    renderPage();
+    const btn = await screen.findByRole("button", { name: "Pagar comissão de Bruno" });
+    expect(screen.queryByRole("button", { name: "Pagar comissão de Carla" })).toBeNull();
+    fireEvent.click(btn);
+    const where = (await screen.findByTestId("onde")).textContent ?? "";
+    expect(where).toContain("/relatorios?");
+    expect(where).toContain("tab=comissoes");
+    expect(where).toContain("pagar=u2");
+    expect(where).toContain("loja=s1");
   });
 });

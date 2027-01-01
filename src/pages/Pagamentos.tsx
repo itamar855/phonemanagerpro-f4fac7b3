@@ -3,7 +3,7 @@
 // SÓ para o dono (a trava de verdade está no banco; aqui só se esconde a tela). Nesta etapa ainda não paga:
 // mostra, cadastra o salário e sugere o desconto do vale (primeiro do salário, depois da comissão).
 import { useMemo, useState } from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, Users } from "lucide-react";
@@ -20,6 +20,7 @@ import { PaySalaryDialog } from "@/components/features/folha/PaySalaryDialog";
 import { CancelSalaryDialog } from "@/components/features/folha/CancelSalaryDialog";
 import { generateSalaryReceiptPDF } from "@/utils/salaryReceipt";
 import { currentMonthBrasilia } from "@/lib/agentCommission";
+import { commissionPayLink } from "@/lib/commissionPayLink";
 import { buildPayroll, payrollTotals, type PayProfile, type PayrollPerson, type SalaryPaymentRow } from "@/lib/payroll";
 
 const money = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -28,6 +29,7 @@ export default function Pagamentos() {
   const { user, activeStoreId, userDisplayName } = useAuth();
   const { isAgentOwner, loading } = useIsAgentOwner();
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const [month, setMonth] = useState(currentMonthBrasilia());
   const [storeId, setStoreId] = useState<string | null>(null);
   const [editing, setEditing] = useState<PayrollPerson | null>(null);
@@ -133,7 +135,8 @@ export default function Pagamentos() {
           {people.length === 0 ? (
             <Card className="flex items-center gap-2 p-6 text-sm text-muted-foreground"><Users className="h-5 w-5" aria-hidden /> Nenhuma pessoa cadastrada nesta loja.</Card>
           ) : (
-            <div className="grid gap-3 md:grid-cols-2">{people.map((p) => <PayrollPersonCard key={p.userId} p={p} onEdit={setEditing} onPay={setPaying} onReceipt={downloadReceipt} onCancel={setCancelling} />)}</div>
+            <div className="grid gap-3 md:grid-cols-2">{people.map((p) => <PayrollPersonCard key={p.userId} p={p} onEdit={setEditing} onPay={setPaying} onReceipt={downloadReceipt} onCancel={setCancelling}
+              onPayCommission={effectiveStore ? (x) => navigate(commissionPayLink(x.userId, effectiveStore)) : undefined} />)}</div>
           )}
         </>
       )}

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -44,6 +44,9 @@ import { openComprovante } from "@/lib/storageHelper";
 import { logAction } from "@/utils/auditLogger";
 
 export interface ComissoesTabProps {
+  /** Vem do atalho de Pagamentos: abre o pagamento deste técnico assim que as lojas carregarem. */
+  autoPayUserId?: string;
+  onAutoPayDone?: () => void;
   rankPeriod: string;
   setRankPeriod: (v: string) => void;
   rankSpecificDay: string;
@@ -98,10 +101,19 @@ export const ComissoesTab: React.FC<ComissoesTabProps> = ({
   settledOsIds,
   user,
   fetchRanking,
+  autoPayUserId,
+  onAutoPayDone,
 }) => {
   const [payoutModalOpen, setPayoutModalOpen] = useState(false);
   const [payoutUserId, setPayoutUserId] = useState<string>("");
   const [eapRefresh, setEapRefresh] = useState(0);
+
+  useEffect(() => {
+    if (!autoPayUserId || !canSettleCommissions || stores.length === 0) return;
+    setPayoutUserId(autoPayUserId);
+    setPayoutModalOpen(true);
+    onAutoPayDone?.();
+  }, [autoPayUserId, canSettleCommissions, stores.length, onAutoPayDone]);
   const [viewingSettlement, setViewingSettlement] = useState<CommissionSettlement | null>(null);
   const [viewingItems, setViewingItems] = useState<CommissionSettlementItem[]>([]);
   const [loadingItems, setLoadingItems] = useState(false);

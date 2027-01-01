@@ -1,5 +1,7 @@
 import { osExecutorId } from "@/lib/osExecutor";
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { parseCommissionPayLink } from "@/lib/commissionPayLink";
 import { sameRows } from "@/lib/sameRows";
 import { commissionOwner } from "@/lib/commissionTiers";
 import { prettyDescription } from "@/lib/prettyDescription";
@@ -71,11 +73,16 @@ const Relatorios = () => {
   // Mesma regra do banco (settle_commissions): admin, dono, ou gerente com a permissão financeira.
   const canSettleCommissions =
     isAdmin || userRole === "dono" || (userRole === "gerente" && userPermissions?.gerenciar_financeiro === true);
-  const [tab, setTab] = useState("dre");
+  // Atalho vindo de Pagamentos: abre em Comissões, na loja certa, e pede para abrir o pagamento do técnico.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [payRequest] = useState(() => parseCommissionPayLink(location.search));
+  const [autoPayUserId, setAutoPayUserId] = useState<string>(payRequest?.userId ?? "");
+  const [tab, setTab] = useState(payRequest ? "comissoes" : "dre");
   const [stores, setStores] = useState<any[]>([]);
   const [profiles, setProfiles] = useState<any[]>([]);
   const [period, setPeriod] = useState("today");
-  const [storeId, setStoreId] = useState("all");
+  const [storeId, setStoreId] = useState(payRequest?.storeId ?? "all");
   const [customStart, setCustomStart] = useState("");
   const [customEnd, setCustomEnd] = useState("");
   const [specificDay, setSpecificDay] = useState(new Date().toISOString().split("T")[0]);
@@ -992,6 +999,8 @@ const Relatorios = () => {
             settledSaleIds={settledSaleIds}
             settledOsIds={settledOsIds}
             user={user}
+            autoPayUserId={autoPayUserId}
+            onAutoPayDone={() => { setAutoPayUserId(""); navigate("/relatorios", { replace: true }); }}
             fetchRanking={() => {
               fetchRanking();
               fetchDRE();
