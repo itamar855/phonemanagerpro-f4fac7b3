@@ -835,15 +835,15 @@ const Relatorios = () => {
       </div>
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="flex flex-wrap h-auto gap-1 w-full">
-          <TabsTrigger value="diario" className="text-xs gap-1.5">📅 Diário</TabsTrigger>
-          <TabsTrigger value="dre" className="text-xs gap-1.5"><FileText className="h-3.5 w-3.5" /> DRE</TabsTrigger>
-          <TabsTrigger value="financeiro" className="text-xs gap-1.5"><Wallet className="h-3.5 w-3.5" /> Financeiro</TabsTrigger>
-          <TabsTrigger value="vendas" className="text-xs gap-1.5"><ShoppingBag className="h-3.5 w-3.5" /> Vendas</TabsTrigger>
-          <TabsTrigger value="os" className="text-xs gap-1.5"><Wrench className="h-3.5 w-3.5" /> OS</TabsTrigger>
-          <TabsTrigger value="caixa" className="text-xs gap-1.5"><Wallet className="h-3.5 w-3.5" /> Caixa</TabsTrigger>
-          <TabsTrigger value="ranking" className="text-xs gap-1.5"><Trophy className="h-3.5 w-3.5" /> Ranking</TabsTrigger>
-          <TabsTrigger value="comissoes" className="text-xs gap-1.5"><Star className="h-3.5 w-3.5" /> Comissoes</TabsTrigger>
-          <TabsTrigger value="leads" className="text-xs gap-1.5"><Users className="h-3.5 w-3.5" /> Leads</TabsTrigger>
+          <TabsTrigger value="diario" className="text-xs gap-1.5 min-h-10 sm:min-h-0">📅 Diário</TabsTrigger>
+          <TabsTrigger value="dre" className="text-xs gap-1.5 min-h-10 sm:min-h-0"><FileText className="h-3.5 w-3.5" /> DRE</TabsTrigger>
+          <TabsTrigger value="financeiro" className="text-xs gap-1.5 min-h-10 sm:min-h-0"><Wallet className="h-3.5 w-3.5" /> Financeiro</TabsTrigger>
+          <TabsTrigger value="vendas" className="text-xs gap-1.5 min-h-10 sm:min-h-0"><ShoppingBag className="h-3.5 w-3.5" /> Vendas</TabsTrigger>
+          <TabsTrigger value="os" className="text-xs gap-1.5 min-h-10 sm:min-h-0"><Wrench className="h-3.5 w-3.5" /> OS</TabsTrigger>
+          <TabsTrigger value="caixa" className="text-xs gap-1.5 min-h-10 sm:min-h-0"><Wallet className="h-3.5 w-3.5" /> Caixa</TabsTrigger>
+          <TabsTrigger value="ranking" className="text-xs gap-1.5 min-h-10 sm:min-h-0"><Trophy className="h-3.5 w-3.5" /> Ranking</TabsTrigger>
+          <TabsTrigger value="comissoes" className="text-xs gap-1.5 min-h-10 sm:min-h-0"><Star className="h-3.5 w-3.5" /> Comissoes</TabsTrigger>
+          <TabsTrigger value="leads" className="text-xs gap-1.5 min-h-10 sm:min-h-0"><Users className="h-3.5 w-3.5" /> Leads</TabsTrigger>
         </TabsList>
 
         {/* ── DIÁRIO ─────────────────────────────────────────── */}
