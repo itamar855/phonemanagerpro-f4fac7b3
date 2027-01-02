@@ -134,7 +134,7 @@ export const OsTab: React.FC<OsTabProps> = ({
               value={osSearch}
               onChange={(e) => setOsSearch(e.target.value)}
               placeholder="Cliente, aparelho, IMEI ou Nº OS..."
-              className="h-8 pl-8 text-xs bg-card"
+              className="h-10 pl-8 text-xs bg-card sm:h-8"
             />
           </div>
         </div>
@@ -143,7 +143,7 @@ export const OsTab: React.FC<OsTabProps> = ({
           <Button
             variant="ghost"
             size="sm"
-            className="h-8 text-xs self-end text-muted-foreground hover:text-foreground"
+            className="h-10 sm:h-8 text-xs self-end text-muted-foreground hover:text-foreground"
             onClick={() => {
               setOsFilterTechId("all");
               setOsFilterStatus("all");

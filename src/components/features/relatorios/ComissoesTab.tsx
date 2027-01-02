@@ -285,7 +285,7 @@ export const ComissoesTab: React.FC<ComissoesTabProps> = ({
                 type="date"
                 value={rankSpecificDay}
                 onChange={(e) => setRankSpecificDay(e.target.value)}
-                className="h-9 w-36"
+                className="h-11 w-36 sm:h-9"
               />
             </div>
           )}
@@ -293,7 +293,7 @@ export const ComissoesTab: React.FC<ComissoesTabProps> = ({
             <div className="space-y-1">
               <Label className="text-xs">Loja</Label>
               <Select value={storeId} onValueChange={setStoreId}>
-                <SelectTrigger className="h-9 w-40">
+                <SelectTrigger className="h-11 w-40 sm:h-9">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -312,7 +312,7 @@ export const ComissoesTab: React.FC<ComissoesTabProps> = ({
           {canSettleCommissions && (
             <Button
               size="sm"
-              className="gap-1.5 h-9 text-xs bg-primary text-primary-foreground font-semibold shadow-sm hover:bg-primary/90"
+              className="gap-1.5 h-11 sm:h-9 text-xs bg-primary text-primary-foreground font-semibold shadow-sm hover:bg-primary/90"
               onClick={() => setPayoutModalOpen(true)}
             >
               <DollarSign className="h-3.5 w-3.5" /> Liquidar Comissões
@@ -422,7 +422,7 @@ export const ComissoesTab: React.FC<ComissoesTabProps> = ({
                           <Button
                             size="sm"
                             variant="outline"
-                            className="h-7 px-2.5 text-[11px] font-semibold gap-1 border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 cursor-pointer shadow-xs"
+                            className="h-11 sm:h-7 px-3 sm:px-2.5 text-[11px] font-semibold gap-1 border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 cursor-pointer shadow-xs"
                             onClick={() => {
                               setPayoutUserId(v.uid);
                               setPayoutModalOpen(true);
