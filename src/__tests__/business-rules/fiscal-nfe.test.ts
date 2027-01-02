@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import {
   isValidCnpj,
   formatCnpj,
@@ -99,11 +99,26 @@ describe("Módulo Fiscal — Chave de Acesso SEFAZ e Módulo 11", () => {
   });
 });
 
+// Em alguns Node o `localStorage` global vem indefinido mesmo no jsdom (o teste quebrava em localStorage.clear()).
+// Um armazenamento em memória garante o mesmo comportamento em qualquer ambiente.
+function installMemoryStorage() {
+  const mem = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (k: string) => (mem.has(k) ? mem.get(k)! : null),
+    setItem: (k: string, v: string) => { mem.set(k, String(v)); },
+    removeItem: (k: string) => { mem.delete(k); },
+    clear: () => mem.clear(),
+    key: (i: number) => [...mem.keys()][i] ?? null,
+    get length() { return mem.size; },
+  });
+}
+
 // TODO: 5 testes abaixo em skip (falham no CI; módulo fiscal em pausa até o CNPJ da loja ser regularizado). Reativar depois.
 describe("Módulo Fiscal — Emissão de Notas (NFC-e, NF-e e Entrada Trade-In)", () => {
   const testStoreId = "store-test-fiscal-01";
 
   beforeEach(() => {
+    installMemoryStorage();
     localStorage.clear();
   });
 
@@ -195,6 +210,7 @@ describe("Módulo Fiscal — Trava de Cancelamento SEFAZ (24 Horas)", () => {
   const testStoreId = "store-test-cancel-01";
 
   beforeEach(() => {
+    installMemoryStorage();
     localStorage.clear();
   });
 
